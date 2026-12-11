@@ -164,6 +164,11 @@ export function lineCommentArgs(target: CommentTarget, sessionId: string): strin
   return args;
 }
 
+/** The runPitwall call's input. bb's RPC refuses an undefined value, so stdin is left out when there is none. */
+export function runPitwallInput(project: { hostId: string; path: string }, args: string[], stdin?: string) {
+  return { hostId: project.hostId, cwd: project.path, args, ...(stdin === undefined ? {} : { stdin }) };
+}
+
 /** pitwall queue's arguments for a request typed in the page, its @N numbered with these folds open. */
 export function requestArgs(sessionId: string, openFolds: readonly string[]): string[] {
   return ["queue", "--session", sessionId, ...openFolds.flatMap((key) => ["--open", key])];

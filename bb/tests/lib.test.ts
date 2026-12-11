@@ -14,6 +14,7 @@ import {
   lineCommentArgs,
   pitwallProjectFolderIn,
   requestArgs,
+  runPitwallInput,
   type SessionInfo,
 } from "../lib/pitwall";
 import { fileReferences } from "../lib/references";
@@ -55,6 +56,12 @@ describe("pitwall queue's arguments", () => {
 
   it("queues a request with the folds the page has open", () => {
     expect(requestArgs("s", ["First step", "Other"])).toEqual(["queue", "--session", "s", "--open", "First step", "--open", "Other"]);
+  });
+
+  it("leaves stdin out of a pitwall call that has none, since bb's RPC refuses undefined", () => {
+    const project = { hostId: "h", path: "/r" };
+    expect(runPitwallInput(project, ["status", "--json"])).toStrictEqual({ hostId: "h", cwd: "/r", args: ["status", "--json"] });
+    expect(runPitwallInput(project, ["queue"], "do it")).toStrictEqual({ hostId: "h", cwd: "/r", args: ["queue"], stdin: "do it" });
   });
 
   it("decides a plan with a note only when one is written", () => {

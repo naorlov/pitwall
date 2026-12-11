@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
 import type { Project, pageContract } from "../contract";
 import { FOLDER_CHANGED_CHANNEL } from "../lib/channels";
+import { runPitwallInput } from "../lib/pitwall";
 
 interface Entry {
   value?: unknown;
@@ -84,7 +85,7 @@ export function usePitwallRpc(): Rpc {
 
 /** Runs pitwall on the project's machine in its folder; rejects with what pitwall said when it fails. */
 export async function runPitwall(rpc: Rpc, project: Project, args: string[], stdin?: string): Promise<string> {
-  const result = await rpc.call("runPitwall", { hostId: project.hostId, cwd: project.path, args, stdin });
+  const result = await rpc.call("runPitwall", runPitwallInput(project, args, stdin));
   if (result.exitCode !== 0) {
     throw new Error(result.stderr.trim().replace(/^pitwall [a-z]+: /, "") || `pitwall ${args[0]} failed`);
   }
