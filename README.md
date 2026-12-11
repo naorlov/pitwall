@@ -622,6 +622,12 @@ for the end-of-turn check and for waking an idle session with a request.
 - `pitwall inbox-wait <session id>` does the same without the plugin: it exits as soon as the
   inbox has something in it, printing the requests. Run as a background command, its exit
   wakes the session.
+- `pitwall queue --session <session id> <file>:<line>[-<line>]` queues the comment on its stdin,
+  on those lines of the file, as a comment typed on them in the Changes tab:
+  `@file <path>:<line> ("the line") …`, the path shown from the directory the session started in.
+  `--old` marks lines of a diff's old side, `--range <base>..<source>` names the revisions a diff
+  compares, and `--line-text` gives the first line as the editor shows it, else it is read from the
+  file. An editor plugin runs it.
 
 [`docs/how-it-works.md`](docs/how-it-works.md) explains how the parts fit together and how the viewer lays
 out and draws the pane.

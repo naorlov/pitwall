@@ -566,9 +566,12 @@ func (s *Session) Read(statusFile string, now time.Time) []RepoChanges {
 
 // ShownPath is path as the agent reads it best: from the session's directory if inside it, else
 // from ~.
-func (s *Session) ShownPath(path string) string {
-	if cwd := s.Snapshot().FirstCwd; cwd != "" && isWithin(path, cwd) {
-		relative, _ := filepath.Rel(cwd, path)
+func (s *Session) ShownPath(path string) string { return ShownPathFrom(s.Snapshot().FirstCwd, path) }
+
+// ShownPathFrom is path as an agent working in dir reads it best: from dir if inside it, else from ~.
+func ShownPathFrom(dir, path string) string {
+	if dir != "" && isWithin(path, dir) {
+		relative, _ := filepath.Rel(dir, path)
 		return relative
 	}
 	return TildePath(path)

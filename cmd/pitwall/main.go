@@ -42,6 +42,7 @@ const usage = `usage: pitwall [<session id> | --resume [<session id>]]
        pitwall start [--agent claude|kimi]
        pitwall statusline [-- <command>]
        pitwall inbox-wait <session id>
+       pitwall queue --session <session id> [--old] [--range <base>..<source>] [--line-text <text>] <file>:<line>[-<line>]
        pitwall paths [<session id>]
        pitwall project move <from> <to>
        pitwall migrate [--force]
@@ -70,6 +71,9 @@ follows the session whose status was written last.
                 then runs <command>, the status line it wraps, on the same input; prints only
                 what that prints
   inbox-wait    wait for requests queued in the pane, and print them
+  queue         queue the comment on stdin, on lines of a file, for the session, as one typed on
+                lines of a diff in the pane: --old for lines of a diff's old side, --range for
+                the revisions it compares, --line-text for the first line as the editor shows it
   paths         print the session's status file and folders, and its project's: this session's
                 ($CLAUDE_CODE_SESSION_ID or $KIMI_CODE_SESSION_ID) with no session id; the Later
                 list is that of the project of the directory it runs in
@@ -151,6 +155,8 @@ func run(args []string) int {
 		if len(args) == 2 {
 			return hooks.InboxWait(args[1], os.Stdout)
 		}
+	case "queue":
+		return queue(args[1:], os.Stdin)
 	case "paths":
 		if len(args) <= 2 {
 			return printPaths(args[1:])

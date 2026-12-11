@@ -33,7 +33,7 @@ them: `ProjectName()`, `FindCheckout()`, `SessionDir()`, which finds a session's
 | `<session>/status.md` | the agent | The status: `# Goal`, `# Waiting on you`, `# Steps` |
 | `<session>/start-dir` | hook | The directory the session started in, which named its project |
 | `<session>/agents/<name>.md` | a subagent | The steps of a step handed over to the subagent `<name>`, in the status file's format; only that subagent writes it |
-| `<session>/inbox` | viewer | Requests you sent that the agent hasn't been given yet, one per line, with each `@N` already followed by its item's text |
+| `<session>/inbox` | viewer, `pitwall queue` | Requests you sent that the agent hasn't been given yet, one per line, with each `@N` already followed by its item's text |
 | `<session>/delivered` | plugin or waiter | Requests handed to the agent, shown dimmed until it next rewrites the status; the viewer then deletes the file |
 | `<session>/history` | viewer | What you sent, as typed, for ↑/↓ |
 | `<session>/draft` | viewer | A half-typed line, saved on every key |
@@ -113,6 +113,7 @@ timer in `~/.config/systemd/user/` and enables the timer, both with the PATH of 
 ## Delivering a request
 
 1. You type a line in the pane and press Enter. The viewer replaces each `@N` with `@N ("item text")`, so the reference still means the same item after the plan changes, and appends the line to `inbox` in the session's folder.
+   An editor plugin's comment comes the same way: `pitwall queue` writes it as a comment on those lines in the Changes tab, `ui.fileCommentRequest()`, and appends it with the pane's `appendLine()`.
 2. The `pitwall-inbox` plugin checks the inbox. Only between Claude's own turns, background agents running or not, does it rename the inbox to `inbox.taken`, submit its lines as a prompt, and append them to `delivered`. It finds the session's folder by listing the state dir's projects for one holding a folder named by the session's id. Renaming first means a line typed meanwhile goes into a fresh inbox instead of being lost.
 3. Without the plugin, `pitwall inbox-wait`, run in the background, does the same: it waits until the inbox has something in it, prints it, and exits, which wakes the session.
 4. Whenever a turn ends with requests in the inbox, `pitwall gate` hands them over itself, even with the plugin running. The plugin waits for Claude's turn to end, and a run of back-to-back turns, such as subagent reports arriving one after another, can put that off for long. The chat then shows them as a Stop hook message rather than as typed.

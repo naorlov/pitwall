@@ -200,7 +200,7 @@ func addHunks(text []string, lines *ChangeLines, rows []string, path, fileRefere
 			lines.Add(hunkHeading, hunkHeading, ChangeLine{Reference: fmt.Sprintf("%s:%d", fileReference, newLine), Root: root})
 			inHunk = true
 		} else if inHunk && isDiffLine(row) {
-			quoted := strings.ReplaceAll(prefixRunes(strip(row[1:]), 80), `"`, "'")
+			quoted := QuotedLine(row[1:])
 			// A fence inside the diff would end the code block it is drawn in.
 			if fencePattern.MatchString(row) {
 				row = "\u200b" + row
@@ -305,7 +305,7 @@ func addSideBySideHunks(text []string, lines *ChangeLines, rows []string, path, 
 				row.Text = SideBySideMark + "\u200b" + strings.TrimPrefix(row.Text, SideBySideMark)
 			}
 			text = append(text, row.Text)
-			quoted := strings.ReplaceAll(prefixRunes(strip(row.LineText), 80), `"`, "'")
+			quoted := QuotedLine(row.LineText)
 			lines.Add(hunkHeading, strip(row.Text), ChangeLine{Reference: fmt.Sprintf(`%s:%s ("%s")`, fileReference, row.WhereInFile, quoted), Root: root})
 		}
 		text = append(text, "```", "")
@@ -346,6 +346,25 @@ func FileDiffDocument(file *ScopedFile, diff string, shownPath func(string) stri
 		lines = withCommitRangeInReferences(lines, reference, rangeName)
 	}
 	return Document{strings.Join(text, "\n"), lines}
+}
+
+// QuotedLine is a line of a file as a comment on it quotes it: trimmed, its first 80 characters, with " as '.
+func QuotedLine(line string) string {
+	return strings.ReplaceAll(prefixRunes(strip(line), 80), `"`, "'")
+}
+
+// FileLineReference is what a comment on a line of a file is sent with, as a diff's line is: the
+// file's path, the line's number, marked (old) on a diff's old side, the range the diff compares
+// when it has one, and the line quoted: @file path:12 (old) (main..feature-x) ("the line").
+func FileLineReference(path string, number int, old bool, rangeName, line string) string {
+	whereInFile := strconv.Itoa(number)
+	if old {
+		whereInFile += " (old)"
+	}
+	if rangeName != "" {
+		whereInFile += " (" + rangeName + ")"
+	}
+	return fmt.Sprintf(`@file %s:%s ("%s")`, path, whereInFile, QuotedLine(line))
 }
 
 var lineNumberPattern = regexp.MustCompile(`^:\d+(?: \(old\))?`)
