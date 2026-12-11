@@ -65,6 +65,29 @@ func Lines(text string, joinWrapped bool) []Line {
 	return found
 }
 
+// UnderTickedItemByLine is, for each line, whether it is nested under a ticked list item: indented
+// deeper than the item, before the next line outside code that is not. Blank and code lines are
+// never marked.
+func UnderTickedItemByLine(lines []Line) []bool {
+	under := make([]bool, len(lines))
+	tickedIndent := -1
+	for index, line := range lines {
+		if line.InCode || strip(line.Text) == "" {
+			continue
+		}
+		indent := len(line.Text) - len(lstrip(line.Text))
+		if tickedIndent >= 0 && indent > tickedIndent {
+			under[index] = true
+			continue
+		}
+		tickedIndent = -1
+		if item := ListItemPattern.FindStringSubmatch(line.Text); item != nil && strings.ToLower(item[2]) == "x" {
+			tickedIndent = len(item[1])
+		}
+	}
+	return under
+}
+
 // startsBlock is whether a line starts something of its own in Markdown, rather than continuing the paragraph above it.
 func startsBlock(source string) bool {
 	return HeadingPattern.MatchString(source) || ListItemStartPattern.MatchString(source) || quoteOrTableRow(source) || CommitGraphRowPattern.MatchString(source)

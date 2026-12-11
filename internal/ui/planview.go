@@ -161,6 +161,7 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 		visible = append(visible, visibleLine{line, heading != nil})
 		lines = append(lines, line)
 	}
+	underTicked := plans.UnderTickedItemByLine(lines)
 	nonBlank := 0
 	texts := make([]string, len(visible))
 	for i, line := range visible {
@@ -307,6 +308,9 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 			render.Rows = append(render.Rows, grid.border("├", "┼", "┤"))
 		}
 		shown, style := plans.StyleLine(source, line.InCode)
+		if underTicked[index] {
+			style |= plans.Dim
+		}
 		code, highlighted := codeRows[index]
 		if highlighted {
 			shown, style = code.text, style&^plans.Dim

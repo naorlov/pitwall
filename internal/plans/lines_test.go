@@ -98,6 +98,20 @@ func TestMentionedLinesAreInPlanOrder(t *testing.T) {
 	}
 }
 
+func TestUnderTickedItemByLineMarksWhatIsNestedUnderATickedItem(t *testing.T) {
+	text := "- [x] Settled?\n  - why\n\n    more\n  ```\n  code\n  ```\n  - [ ] still open\n- [ ] Open?\n  - why\n- [x] Last\n# Heading\n  indented"
+	lines := Lines(text, true)
+	var under []string
+	for index, marked := range UnderTickedItemByLine(lines) {
+		if marked {
+			under = append(under, lines[index].Text)
+		}
+	}
+	if want := []string{"  - why", "    more", "  - [ ] still open"}; !reflect.DeepEqual(under, want) {
+		t.Errorf("got %q, want %q", under, want)
+	}
+}
+
 func TestStyleLine(t *testing.T) {
 	for _, c := range []struct {
 		source string
