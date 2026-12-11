@@ -5,10 +5,17 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
+	"pitwall/internal/agents"
+	"pitwall/internal/artifacts"
 	"pitwall/internal/changes"
+	"pitwall/internal/plans"
+	"pitwall/internal/rounds"
 	"pitwall/internal/state"
+	"pitwall/internal/status"
 )
 
 // LineComment is a comment on lines of a file, as an editor sends it with pitwall queue.
@@ -25,19 +32,153 @@ type LineComment struct {
 	Comment       string
 }
 
-// QueueComment queues the comment for the session as the pane queues one typed on a line of the
-// changes: in its inbox, as @file <path>:<line> ("<the line>") <comment>.
+// QueueComment queues the comment for the session as the pane queues one typed on the lines it is
+// on: on a plan under review or an artifact, in its rounds, for the pane of the session that owns it
+// to hand over in its turn, taken over by the session when that one no longer runs; on any other
+// file, in the session's inbox, as @file <path>:<line> ("<the line>") <comment>.
 func QueueComment(sessionID string, comment LineComment) error {
 	if strings.TrimSpace(comment.Comment) == "" {
 		return errors.New("the comment is empty")
 	}
-	dir := state.SessionDir(sessionID)
-	if dir == "" {
-		return fmt.Errorf("no session %s", sessionID)
+	if document, ok := planOrArtifactAt(comment.File); ok {
+		return document.queue(sessionID, comment, time.Now())
 	}
-	statusFile := filepath.Join(dir, state.StatusFileName)
+	statusFile, err := statusFileOf(sessionID)
+	if err != nil {
+		return err
+	}
 	appendLine(state.SessionFile(statusFile, "inbox"), fileCommentRequest(state.StartDir(statusFile), comment))
 	return nil
+}
+
+func statusFileOf(sessionID string) (string, error) {
+	if sessionID == "" {
+		return "", errors.New("no session given")
+	}
+	dir := state.SessionDir(sessionID)
+	if dir == "" {
+		return "", fmt.Errorf("no session %s", sessionID)
+	}
+	return filepath.Join(dir, state.StatusFileName), nil
+}
+
+// planOrArtifact is a plan under review or an artifact, whose comments the pane hands over one at a time.
+type planOrArtifact struct {
+	file   string
+	isPlan bool
+}
+
+// planOrArtifactAt is the plan under review or the artifact file is, in a project's folder; false
+// for any other file, a decided plan's or an archived artifact's among them.
+func planOrArtifactAt(file string) (planOrArtifact, bool) {
+	dir := filepath.Dir(file)
+	stateDir, err := os.Stat(state.Dir())
+	if projectsDir, statErr := os.Stat(filepath.Dir(filepath.Dir(dir))); err != nil || statErr != nil || !os.SameFile(stateDir, projectsDir) || filepath.Ext(file) != ".md" {
+		return planOrArtifact{}, false
+	}
+	switch filepath.Base(dir) {
+	case "plans":
+		planState, _ := plans.StateOf(file)
+		return planOrArtifact{file, true}, planState == plans.States[".md"]
+	case "artifacts":
+		return planOrArtifact{file, false}, true
+	}
+	return planOrArtifact{}, false
+}
+
+func (d planOrArtifact) ownerFile() string {
+	if d.isPlan {
+		return plans.OwnerFile(d.file)
+	}
+	return artifacts.OwnerFile(d.file)
+}
+
+func (d planOrArtifact) roundsFile() string {
+	if d.isPlan {
+		return plans.RoundsFile(d.file)
+	}
+	return artifacts.RoundsFile(d.file)
+}
+
+// queue adds the comment to the document's rounds: for the session that owns it while that one runs,
+// else for the session given, which takes it over.
+func (d planOrArtifact) queue(sessionID string, comment LineComment, now time.Time) error {
+	if owner := state.Owner(d.ownerFile()); owner != "" && agents.SessionRunning(owner) {
+		sessionID = owner
+	}
+	statusFile, err := statusFileOf(sessionID)
+	if err != nil {
+		return err
+	}
+	text, err := os.ReadFile(d.file)
+	if err != nil {
+		return err
+	}
+	sent, line, ok := documentCommentRequest(statusFile, string(text), comment)
+	if !ok {
+		return fmt.Errorf("line %d of %s takes no comment", comment.First, filepath.Base(d.file))
+	}
+	owns, tookOver := takeOverCommentsIfFree(d.ownerFile(), sessionID, agents.SessionRunning)
+	if !owns {
+		return fmt.Errorf("%s belongs to a session that still runs", filepath.Base(d.file))
+	}
+	answered := rounds.AnsweredNumbersIn(artifacts.AnsweredFile(d.file))
+	if d.isPlan {
+		answered = planCommentNumbersUsed(statusFile, plans.PlansUnderReview(statusFile))
+	}
+	moved := false
+	_, err = rounds.UpdateRoundsFile(d.roundsFile(), func(r *rounds.Rounds) bool {
+		// A plan decided meanwhile has moved, with its rounds.
+		if moved = !state.Exists(d.file); moved {
+			return false
+		}
+		if tookOver {
+			r.RequeueAnswering()
+		}
+		r.Queue(sent, line, string(text), answered, now)
+		return true
+	})
+	if err == nil && moved {
+		return fmt.Errorf("%s was decided or removed meanwhile", filepath.Base(d.file))
+	}
+	return err
+}
+
+// documentCommentRequest is the comment on lines of a plan or an artifact as the pane sends it, its
+// @N or @N-M followed by the text of its first line, and that line; false when no line of them takes a
+// comment. The items numbered before the document's are the goal and the questions in statusFile.
+func documentCommentRequest(statusFile, text string, comment LineComment) (sent, line string, ok bool) {
+	selectable := selectablePlanLines(text)
+	first, last := -1, -1
+	next := 0
+	for number, source := range splitLines(text) {
+		if next < len(selectable) && strings.TrimSpace(source) == selectable[next] {
+			if number+1 >= comment.First && number+1 <= comment.Last {
+				if first < 0 {
+					first = next
+				}
+				last = next
+			}
+			next++
+		}
+	}
+	if first < 0 {
+		return "", "", false
+	}
+	statusText, _ := os.ReadFile(statusFile)
+	shownStatus := status.Parse(string(statusText))
+	numberedItems := RenderStatus(status.Status{Goal: shownStatus.Goal, WaitingOnYou: shownStatus.WaitingOnYou}, StatusRenderOptions{}).NumberedItems
+	reference := "@" + strconv.Itoa(len(numberedItems)+first+1)
+	if last > first {
+		reference += "-" + strconv.Itoa(len(numberedItems)+last+1)
+	}
+	shortQuotes := map[string]string{}
+	for _, item := range selectable {
+		if quote := plans.ShortQuote(item); quote != item {
+			shortQuotes[item] = quote
+		}
+	}
+	return ExpandReferences(reference+" "+comment.Comment, append(numberedItems, selectable...), shortQuotes), selectable[first], true
 }
 
 // fileCommentRequest is the request a comment on lines of a file is sent as, its path shown from startDir.

@@ -1,11 +1,14 @@
 package ui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"pitwall/internal/artifacts"
+	"pitwall/internal/rounds"
 	"pitwall/internal/state"
 )
 
@@ -60,7 +63,94 @@ func TestAQueuedCommentNeedsASessionThatExistsAndSomeText(t *testing.T) {
 	if err := QueueComment(p.session, LineComment{File: file, First: 1, Last: 1, Comment: " \n"}); err == nil {
 		t.Fatal("an empty comment was queued")
 	}
+	if err := QueueComment("", LineComment{File: file, First: 1, Last: 1, Comment: "ok"}); err == nil || err.Error() != "no session given" {
+		t.Fatalf("a comment on a file for no session gave %v", err)
+	}
 	if _, err := os.Stat(p.SessionFile(".inbox")); err == nil {
 		t.Fatal("a refused comment reached the inbox")
+	}
+}
+
+func TestACommentQueuedFromAnEditorOnAPlanJoinsItsRoundsAsOneTypedInThePane(t *testing.T) {
+	p := paneWithPlan(t)
+	if err := QueueComment(p.session, LineComment{File: p.SessionFile(".plan"), First: 4, Last: 4, Comment: "why apart?"}); err != nil {
+		t.Fatal(err)
+	}
+	checkCommentUnder(t, strings.Split(p.WaitFor(contains("▶ why apart?")), "\n"), "▶ why apart?", "Keep the plan apart from the status.")
+	p.inboxIs(`@plan-comment plan 1: @4 ("Keep the plan apart from the status.") why apart?` + "\n")
+}
+
+func TestACommentOnAPlansLinesNamesTheItemsThePaneWouldSelect(t *testing.T) {
+	statusFile := filepath.Join(resolvedTempDir(t), "status.md")
+	os.WriteFile(statusFile, []byte("# Goal\nTest\n\n# Waiting on you\n- Pick one\n  - red\n"), 0o644)
+	plan := testPlan + "\nA first sentence here. And a second one.\n"
+	for _, c := range []struct {
+		first, last int
+		want        string
+	}{
+		{4, 4, `@6 ("Keep the plan apart from the status.") ok`},
+		{5, 7, `@7-8 ("## Open questions") ok`},
+		{10, 10, `@10 ("A first sentence here. …") ok`},
+		{2, 2, ""},
+	} {
+		sent, _, ok := documentCommentRequest(statusFile, plan, LineComment{First: c.first, Last: c.last, Comment: "ok"})
+		if sent != c.want || ok != (c.want != "") {
+			t.Errorf("lines %d-%d: got %q %v, want %q", c.first, c.last, sent, ok, c.want)
+		}
+	}
+}
+
+func TestAnEditorCommentOnAnEndedSessionsArtifactTakesItOverAndRequeuesTheAnsweringComment(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(2, "")
+	file := p.artifactFile("merge")
+	p.Write(file, testArtifact)
+	p.Write(artifacts.OwnerFile(file), "zz-test-ended\n")
+	before := "before"
+	asked := rounds.Rounds{Rounds: []rounds.Round{{Number: 1, Comment: `@3 ("- [ ] ai-01 on main") first?`, Line: "- [ ] ai-01 on main", PlanBefore: &before}}}
+	asked.WriteRoundsFile(artifacts.RoundsFile(file))
+	if err := QueueComment(p.session, LineComment{File: file, First: 3, Last: 3, Comment: "merged?"}); err != nil {
+		t.Fatal(err)
+	}
+	if owner := state.Owner(artifacts.OwnerFile(file)); owner != p.session {
+		t.Fatalf("the artifact's owner is %q", owner)
+	}
+	p.Open()
+	p.Text()
+	p.inboxIs(`@artifact-comment merge 1: @3 ("- [ ] ai-01 on main") first?` + "\n")
+	if kept := rounds.ReadRoundsFile(artifacts.RoundsFile(file)).Rounds; len(kept) != 2 || !kept[1].Waiting() || kept[1].Comment != `@3 ("- [ ] ai-01 on main") merged?` {
+		t.Fatalf("the rounds kept: %+v", kept)
+	}
+}
+
+func TestACommentFromAnEditorOnAnArtifactWhoseSessionRunsGoesToItWithNoSessionGiven(t *testing.T) {
+	p := newTestPaneInItsOwnHome(t)
+	p.Write(filepath.Join(p.home, ".claude", "sessions", fmt.Sprintf("%d.json", os.Getpid())), `{"sessionId":"writer"}`)
+	p.WriteSteps(2, "")
+	p.Write(p.statusFileOf("writer"), "# Goal\nWrite the merge plan\n")
+	file := p.artifactFile("merge")
+	p.Write(file, testArtifact)
+	p.Write(artifacts.OwnerFile(file), "writer\n")
+	if err := QueueComment("", LineComment{File: file, First: 3, Last: 3, Comment: "merged?"}); err != nil {
+		t.Fatal(err)
+	}
+	if kept := rounds.ReadRoundsFile(artifacts.RoundsFile(file)).Rounds; len(kept) != 1 || kept[0].Comment != `@3 ("- [ ] ai-01 on main") merged?` {
+		t.Fatalf("the rounds kept: %+v", kept)
+	}
+	if owner := state.Owner(artifacts.OwnerFile(file)); owner != "writer" {
+		t.Fatalf("the artifact's owner is %q", owner)
+	}
+}
+
+func TestADecidedPlanIsCommentedOnAsAFile(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(2, "")
+	decided := filepath.Join(filepath.Dir(p.SessionFile(".plans/x.md")), "1-x.approved.md")
+	p.Write(decided, "# X\n\nDone.\n")
+	if err := QueueComment(p.session, LineComment{File: decided, First: 3, Last: 3, Comment: "ok"}); err != nil {
+		t.Fatal(err)
+	}
+	if inbox := p.Read(p.SessionFile(".inbox")); !strings.HasPrefix(inbox, "@file ~/") || !strings.HasSuffix(inbox, `1-x.approved.md:3 ("Done.") ok`+"\n") {
+		t.Fatalf("the inbox holds %q", inbox)
 	}
 }

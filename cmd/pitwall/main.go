@@ -42,7 +42,7 @@ const usage = `usage: pitwall [<session id> | --resume [<session id>]]
        pitwall start [--agent claude|kimi]
        pitwall statusline [-- <command>]
        pitwall inbox-wait <session id>
-       pitwall queue --session <session id> [--old] [--range <base>..<source>] [--line-text <text>] <file>:<line>[-<line>]
+       pitwall queue [--session <session id>] [--old] [--range <base>..<source>] [--line-text <text>] <file>:<line>[-<line>]
        pitwall paths [<session id>]
        pitwall project move <from> <to>
        pitwall migrate [--force]
@@ -73,7 +73,10 @@ follows the session whose status was written last.
   inbox-wait    wait for requests queued in the pane, and print them
   queue         queue the comment on stdin, on lines of a file, for the session, as one typed on
                 lines of a diff in the pane: --old for lines of a diff's old side, --range for
-                the revisions it compares, --line-text for the first line as the editor shows it
+                the revisions it compares, --line-text for the first line as the editor shows it.
+                On a plan under review or an artifact, the comment joins its comments, as one typed
+                in the Plan or Artifacts tab, for the session that owns it, which needs no
+                --session while it runs, else for the session given, which takes it over
   paths         print the session's status file and folders, and its project's: this session's
                 ($CLAUDE_CODE_SESSION_ID or $KIMI_CODE_SESSION_ID) with no session id; the Later
                 list is that of the project of the directory it runs in
