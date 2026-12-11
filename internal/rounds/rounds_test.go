@@ -118,3 +118,39 @@ func TestRenumberUnansweredForReviewHandsCommentsOverAgainUnderNumbersNotUsed(t 
 		t.Errorf("rounds = %+v", got)
 	}
 }
+
+func TestUpdateRereadsTheFileAndLosesNoConcurrentChange(t *testing.T) {
+	plan := filepath.Join(t.TempDir(), "plan.md")
+	now := time.Date(2026, 12, 11, 16, 0, 0, 0, time.UTC)
+	var r Rounds
+	r.Queue("first", "A", "v1", nil, now)
+	r.Write(plan)
+	stale := Read(plan)
+	var queued Rounds
+	queued.Queue("first", "A", "v1", nil, now)
+	queued.Queue("second", "B", "v1", nil, now)
+	queued.Write(plan)
+	stale.Rounds[0].Comment = "lost"
+	kept, err := Update(plan, func(r *Rounds) bool { return len(r.Rounds) == 2 })
+	if err != nil || len(kept.Rounds) != 2 || kept.Rounds[0].Comment != "first" {
+		t.Fatalf("the update didn't start from the rounds as kept: %+v, %v", kept.Rounds, err)
+	}
+	done := make(chan error)
+	for range 20 {
+		go func() {
+			_, err := Update(plan, func(r *Rounds) bool {
+				r.Queue("more", "C", "v1", nil, now)
+				return true
+			})
+			done <- err
+		}()
+	}
+	for range 20 {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := len(Read(plan).Rounds); got != 22 {
+		t.Fatalf("%d rounds kept of 22 written", got)
+	}
+}

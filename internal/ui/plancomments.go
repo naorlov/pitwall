@@ -42,9 +42,12 @@ func (m *Model) queuePlanComment(sent string) bool {
 	if line == "" {
 		return false
 	}
-	r := rounds.Read(f.planFile)
-	r.Queue(sent, line, shown, planCommentNumbersUsed(m.path, f.plansUnderReview), m.now())
-	return r.Write(f.planFile) == nil
+	used := planCommentNumbersUsed(m.path, f.plansUnderReview)
+	_, err := rounds.Update(f.planFile, func(r *rounds.Rounds) bool {
+		r.Queue(sent, line, shown, used, m.now())
+		return true
+	})
+	return err == nil
 }
 
 // planCommentNumbersUsed are the numbers the comments on the plans under review have had and the
@@ -85,8 +88,10 @@ func (m *Model) handOverPlanComments(planFiles []string) map[string]rounds.Round
 		text, err := os.ReadFile(file)
 		if len(r.Rounds) > 0 && err == nil {
 			texts[file] = string(text)
-			if r.RecordAnswered(string(text), rounds.AnsweredNumbersIn(plans.AnsweredFile(file)), m.now()) {
-				r.Write(file)
+			answered, now := rounds.AnsweredNumbersIn(plans.AnsweredFile(file)), m.now()
+			// Read every frame, the rounds are changed only once they need to be.
+			if r.RecordAnswered(string(text), answered, now) {
+				r, _ = rounds.Update(file, func(r *rounds.Rounds) bool { return r.RecordAnswered(string(text), answered, now) })
 			}
 			answering = answering || r.IsAnswering()
 		}
@@ -102,31 +107,42 @@ func (m *Model) handOverPlanComments(planFiles []string) map[string]rounds.Round
 	if answering || next == "" {
 		return found
 	}
-	r := found[next]
-	if round := r.HandOverNext(texts[next], m.now()); r.Write(next) == nil {
+	var round *rounds.Round
+	r, err := rounds.Update(next, func(r *rounds.Rounds) bool {
+		if !r.IsAnswering() {
+			round = r.HandOverNext(texts[next], m.now())
+		}
+		return round != nil
+	})
+	if err == nil && round != nil {
 		appendLine(m.line.Inbox, rounds.Request(plans.Name(next), *round))
+		found[next] = r
 	}
-	found[next] = r
 	return found
 }
 
 // handOverWaitingPlanComments hands the agent, at once, the comments on a plan under review it
 // hasn't had yet: it is being decided, after which none is handed over.
 func (m *Model) handOverWaitingPlanComments(planFile string) {
-	r := rounds.Read(planFile)
 	text, err := os.ReadFile(planFile)
-	if len(r.Waiting()) == 0 || err != nil {
+	if len(rounds.Read(planFile).Waiting()) == 0 || err != nil {
 		return
 	}
 	now := m.now()
-	for i := range r.Rounds {
-		if round := &r.Rounds[i]; round.Waiting() {
-			planBefore := string(text)
-			round.PlanBefore, round.HandedOver = &planBefore, now
-			appendLine(m.line.Inbox, rounds.Request(plans.Name(planFile), *round))
+	var handedOver []rounds.Round
+	rounds.Update(planFile, func(r *rounds.Rounds) bool {
+		for i := range r.Rounds {
+			if round := &r.Rounds[i]; round.Waiting() {
+				planBefore := string(text)
+				round.PlanBefore, round.HandedOver = &planBefore, now
+				handedOver = append(handedOver, *round)
+			}
 		}
+		return len(handedOver) > 0
+	})
+	for _, round := range handedOver {
+		appendLine(m.line.Inbox, rounds.Request(plans.Name(planFile), round))
 	}
-	r.Write(planFile)
 }
 
 // movePlan moves a plan under review to where a decided plan is kept, with its rounds, its
@@ -348,16 +364,21 @@ func (m *Model) setEveryChangeFolded(folded bool) {
 func (m *Model) reviewSelectedPlanLine() {
 	f := &m.frame
 	change := m.selectedPlanChange()
-	r := rounds.Read(f.planFile)
-	if change == nil || r.Reviewed == nil {
+	if change == nil {
 		return
 	}
-	r.Reviewed.Text = rounds.WithLineChangeApplied(r.Reviewed.Text, *f.document, *change)
-	if left := comparePlans(r.Reviewed.Text, *f.document).Changes; len(left) == 0 {
-		// The next comment's changes are counted afresh.
-		r.Reviewed.Time = m.now()
-	}
-	if r.Write(f.planFile) != nil {
+	r, err := rounds.Update(f.planFile, func(r *rounds.Rounds) bool {
+		if r.Reviewed == nil {
+			return false
+		}
+		r.Reviewed.Text = rounds.WithLineChangeApplied(r.Reviewed.Text, *f.document, *change)
+		if left := comparePlans(r.Reviewed.Text, *f.document).Changes; len(left) == 0 {
+			// The next comment's changes are counted afresh.
+			r.Reviewed.Time = m.now()
+		}
+		return true
+	})
+	if err != nil || r.Reviewed == nil {
 		return
 	}
 	changes := f.planChanges.Changes
@@ -374,10 +395,14 @@ func (m *Model) reviewSelectedPlanLine() {
 // reviewAllPlanChanges makes the plan under review, as shown, the reviewed version: no line is marked.
 func (m *Model) reviewAllPlanChanges() {
 	f := &m.frame
-	r := rounds.Read(f.planFile)
-	if r.Reviewed == nil || f.document == nil {
+	if f.document == nil {
 		return
 	}
-	r.Reviewed = &rounds.PlanVersion{Text: *f.document, Time: m.now()}
-	r.Write(f.planFile)
+	rounds.Update(f.planFile, func(r *rounds.Rounds) bool {
+		if r.Reviewed == nil {
+			return false
+		}
+		r.Reviewed = &rounds.PlanVersion{Text: *f.document, Time: m.now()}
+		return true
+	})
 }

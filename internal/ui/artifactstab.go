@@ -172,16 +172,31 @@ func (m *Model) stepArtifactVersionBack() {
 func (m *Model) handOverArtifactComments(file string) {
 	roundsFile := artifacts.RoundsFile(file)
 	r := rounds.ReadRoundsFile(roundsFile)
-	if !slices.ContainsFunc(r.Rounds, func(round rounds.Round) bool { return !round.IsAnswered() }) ||
-		!m.takeOverCommentsIfFree(artifacts.OwnerFile(file), &r) {
+	if !slices.ContainsFunc(r.Rounds, func(round rounds.Round) bool { return !round.IsAnswered() }) {
 		return
 	}
+	owns, tookOver := m.takeOverCommentsIfFree(artifacts.OwnerFile(file))
 	text, err := os.ReadFile(file)
-	if err != nil {
+	if !owns || err != nil {
 		return
 	}
-	next, changed := r.Advance(string(text), rounds.AnsweredNumbersIn(artifacts.AnsweredFile(file)), m.now())
-	if changed && r.WriteRoundsFile(roundsFile) == nil && next != nil {
+	answered, now := rounds.AnsweredNumbersIn(artifacts.AnsweredFile(file)), m.now()
+	advance := func(r *rounds.Rounds) (*rounds.Round, bool) {
+		if tookOver {
+			r.RequeueAnswering()
+		}
+		return r.Advance(string(text), answered, now)
+	}
+	// Read every frame, the rounds are changed only once they need to be.
+	if _, changed := advance(&r); !changed {
+		return
+	}
+	var next *rounds.Round
+	_, err = rounds.UpdateRoundsFile(roundsFile, func(r *rounds.Rounds) (changed bool) {
+		next, changed = advance(r)
+		return changed
+	})
+	if err == nil && next != nil {
 		appendLine(m.line.Inbox, artifacts.Request(artifacts.Name(file), next.Number, next.Comment))
 	}
 }
@@ -198,11 +213,17 @@ func (m *Model) queueArtifactComment(sent string) bool {
 		return false
 	}
 	file := f.shownPlanFile
-	r := rounds.ReadRoundsFile(artifacts.RoundsFile(file))
 	// Typed here, it is this session's to answer, unless the session that owns the artifact still runs.
-	m.takeOverCommentsIfFree(artifacts.OwnerFile(file), &r)
-	r.Queue(sent, line, *f.document, rounds.AnsweredNumbersIn(artifacts.AnsweredFile(file)), m.now())
-	return r.WriteRoundsFile(artifacts.RoundsFile(file)) == nil
+	_, tookOver := m.takeOverCommentsIfFree(artifacts.OwnerFile(file))
+	answered := rounds.AnsweredNumbersIn(artifacts.AnsweredFile(file))
+	_, err := rounds.UpdateRoundsFile(artifacts.RoundsFile(file), func(r *rounds.Rounds) bool {
+		if tookOver {
+			r.RequeueAnswering()
+		}
+		r.Queue(sent, line, *f.document, answered, m.now())
+		return true
+	})
+	return err == nil
 }
 
 // toggleSelectedBox ticks or unticks the box of the artifact line selected, in its file. With several

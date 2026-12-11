@@ -91,7 +91,10 @@ func (m *Model) unstashPlan(idea string) bool {
 		os.Rename(thoughts, plans.ThoughtsFile(planFile))
 	}
 	if len(r.Rounds) > 0 || r.Reviewed != nil {
-		r.Write(planFile)
+		rounds.Update(planFile, func(kept *rounds.Rounds) bool {
+			*kept = r
+			return true
+		})
 	}
 	os.Remove(plans.RoundsFile(stashed))
 	if os.Rename(stashed, planFile) != nil {

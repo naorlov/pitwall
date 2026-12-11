@@ -6,11 +6,13 @@ package rounds
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"pitwall/internal/plans"
@@ -124,6 +126,41 @@ func (r Rounds) WriteRoundsFile(file string) error {
 		return err
 	}
 	return os.Rename(file+".writing", file)
+}
+
+// Update changes the plan's rounds as UpdateRoundsFile does.
+func Update(planFile string, change func(*Rounds) bool) (Rounds, error) {
+	return UpdateRoundsFile(File(planFile), change)
+}
+
+// UpdateRoundsFile gives change the rounds kept in file, read afresh, and keeps them when change says
+// it changed them, all under a lock on file's directory that every writer of a rounds file takes, so
+// that none writes over a change another made meanwhile. It gives the rounds as they are kept.
+func UpdateRoundsFile(file string, change func(*Rounds) bool) (Rounds, error) {
+	dir, err := os.Open(filepath.Dir(file))
+	if err != nil {
+		return Rounds{}, err
+	}
+	defer dir.Close()
+	if err := syscall.Flock(int(dir.Fd()), syscall.LOCK_EX); err != nil {
+		return Rounds{}, err
+	}
+	defer syscall.Flock(int(dir.Fd()), syscall.LOCK_UN)
+	r := decode(file)
+	if !change(&r) {
+		return r, nil
+	}
+	return r, r.WriteRoundsFile(file)
+}
+
+// RequeueAnswering makes the round being answered wait to be handed over again, as to a session taking the
+// comments over from one that ended without answering it.
+func (r *Rounds) RequeueAnswering() {
+	for i := range r.Rounds {
+		if r.Rounds[i].Answering() {
+			r.Rounds[i].PlanBefore, r.Rounds[i].HandedOver = nil, time.Time{}
+		}
+	}
 }
 
 // AnsweredNumbersIn are the numbers the agent has marked answered in file, one on a line.
