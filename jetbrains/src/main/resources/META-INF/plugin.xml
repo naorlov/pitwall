@@ -1,0 +1,28 @@
+<idea-plugin>
+  <id>dev.naorlov.pitwall</id>
+  <name>pitwall</name>
+  <vendor>pitwall</vendor>
+  <description>Comment on lines in the editor for a Claude Code session pitwall keeps, as in pitwall's pane: Ctrl+Shift+X turns comment mode on, and then typing writes a comment on the caret's line.</description>
+  <depends>com.intellij.modules.platform</depends>
+  <depends>com.intellij.modules.vcs</depends>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <rawEditorTypedHandler implementationClass="pitwall.CommentModeTypedHandler"/>
+    <editorActionHandler action="EditorEscape" implementationClass="pitwall.CommentModeEscapeHandler" order="first"/>
+    <statusBarWidgetFactory id="pitwall" implementation="pitwall.PitwallWidgetFactory"/>
+  </extensions>
+
+  <actions>
+    <action id="pitwall.ToggleCommentMode" class="pitwall.ToggleCommentModeAction" text="Comment for Claude Mode"
+            description="Turn comment mode on or off: typing in an editor comments on the caret's line for Claude">
+      <keyboard-shortcut keymap="$default" first-keystroke="control shift X"/>
+      <keyboard-shortcut keymap="Mac OS X" first-keystroke="control shift X"/>
+      <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="control shift X"/>
+    </action>
+    <action id="pitwall.CommentForClaude" class="pitwall.CommentForClaudeAction" text="Comment for Claude"
+            description="Comment on the caret's line or the selected lines for the Claude session pitwall keeps">
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+      <add-to-group group-id="Diff.EditorPopupMenu" anchor="last"/>
+    </action>
+  </actions>
+</idea-plugin>

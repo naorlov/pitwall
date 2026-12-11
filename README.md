@@ -475,6 +475,37 @@ result. A long tool call, such as a test suite, still holds it until the call en
 the line turns to `Paused` once it has stopped. Ask what you like meanwhile, then `/resume` lets it
 carry on with the current step. Before it has stopped, `/resume` cancels the pause.
 
+## Commenting from a JetBrains IDE
+
+`jetbrains/` holds a plugin for IntelliJ IDEA, GoLand, PyCharm and the other JetBrains IDEs, from
+2025.3 on, that comments on lines in the editor as the pane's select mode does. Ctrl+Shift+X turns
+comment mode on in every editor: the caret's line, or the lines selected, is highlighted, files are
+read-only, and typing opens a box under the lines starting with what you typed. Enter sends the
+comment, Shift+Enter starts a new line, and Esc closes the box, keeping what you wrote for the next
+time you open it on those lines. Esc in the editor, with no lines selected, or Ctrl+Shift+X again,
+turns comment mode off. Out of it, **Comment for Claude** in the editor's right-click menu opens the
+same box.
+
+The comment goes to the live session of the project's directory through `pitwall queue`: on a file,
+as a comment typed on its lines in the Changes tab; in a diff, on the old side or the new, with the
+revisions it compares; on a plan under review or an artifact, as a comment typed in the Plan or
+Artifacts tab. The status bar shows the session comments go to and whether comment mode is on; with
+several live, a click on it, or the list in the box, picks one.
+
+Gradle fetches a JDK 21 and the IDE to build against itself, about 1.5 GB the first time:
+
+```sh
+cd jetbrains && ./gradlew buildPlugin
+```
+
+Install `jetbrains/build/distributions/pitwall-jetbrains-0.1.0.zip` in each IDE with Settings →
+Plugins → ⚙ → Install Plugin from Disk, and restart it: the plugin changes how the editor takes
+typing, which an IDE sets up only as it starts.
+
+On macOS, Ctrl+Shift+X is free. On Linux and Windows, the IDE's own keymap also gives it to Code
+Review's New Comment, which comments on a GitHub or GitLab pull request reviewed in the editor;
+Settings → Keymap → Comment for Claude Mode moves pitwall's if they clash.
+
 ## Usage with Rex
 
 In [Rex](https://www.superlogical.com/rex), `rex/claude-with-pitwall.lua` defines an action
@@ -630,7 +661,8 @@ for the end-of-turn check and for waking an idle session with a request.
   file. On a plan under review or an artifact, the comment joins its comments as one typed in the
   Plan or Artifacts tab, for the pane of the session that owns it to hand over in its turn; while
   that session runs, `--session` isn't needed, and once it has ended, the session given takes it
-  over. A line the pane gives no comment, such as a blank one, takes none. An editor plugin runs it.
+  over. A line the pane gives no comment, such as a blank one, takes none. The
+  [JetBrains plugin](#commenting-from-a-jetbrains-ide) runs it.
 
 [`docs/how-it-works.md`](docs/how-it-works.md) explains how the parts fit together and how the viewer lays
 out and draws the pane.
@@ -657,6 +689,14 @@ seconds. Run them once a feature is done, before its last commit:
 
 ```sh
 uv run --no-project --with pytest --with pytest-xdist pytest tests -n auto
+```
+
+The JetBrains plugin's tests run against IntelliJ IDEA 2025.3, its editor headless, and
+`verifyPlugin` checks it against IDEs installed here:
+
+```sh
+cd jetbrains && ./gradlew test
+cd jetbrains && ./gradlew verifyPlugin -PverifyIn=/Applications/GoLand.app,/Applications/PyCharm.app
 ```
 
 `plugin/hooks/*.test.tsx` and `request-view-plugin/hooks/*.test.tsx` test the plugins' drawing:
