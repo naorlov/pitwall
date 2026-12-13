@@ -508,32 +508,32 @@ Settings → Keymap → Comment for Claude Mode moves pitwall's if they clash.
 
 ## The pane in bb
 
-`bb/` holds a plugin that shows the pane as a page, **Pitwall** in the sidebar of
-[bb.app](https://getbb.app), an app that runs coding agents. The page's own sidebar picks one of
-bb's projects, one of its pitwall sessions and a file.
-The page has the pane's tabs, Status, Replies, Plans, Artifacts, Later and Changes, and Files:
+`bb/` holds a plugin that shows a session's changes and the project's files as a page, **Pitwall**
+in the sidebar of [bb.app](https://getbb.app), an app that runs coding agents, for reviewing them
+with comments on their lines. The session's status, replies, plans and Later list stay in the pane.
+The page's own sidebar picks one of bb's projects, one of its pitwall sessions and a file, and a box
+at the page's foot queues a request for the session as one typed in the pane: Enter sends it,
+Shift+Enter starts a new line. It has two tabs:
 
-- Status is the status file as the pane draws it, folds opened by a click, each item's `@N` a chip
-  that puts it in the request box, and a **Pick** beside each option of a question. Enter in the box
-  queues the request as one typed in the pane.
-- Replies are the agent's replies, newest first, each with **Dismiss**.
-- Plans and Artifacts show one at a time, as lines or rendered, with its comments, the lines changed
-  since you reviewed it, and Approve, Reject and Stash for a plan under review.
-- Later lists the project's ideas and adds one.
-- Changes has the pane's four scopes and each file's diff.
+- Changes has the pane's four scopes and each file's diff. In the branch scope, a bar above the
+  list shows each repo's range: its base and its source open the menus `/base` and `/source` open
+  in the pane, which typing filters, and Enter takes the entry chosen or what is typed as a revision,
+  a jj revset such as `trunk()` or `@-` in a jj repo. **Swap** swaps the two, **From merge base** and
+  **Base to source** are `/scope branch` and `/scope branch exact`, and **Reset** goes back to the
+  defaults. The range is the session's, in its `ranges` file, so the pane shows it too.
 - Files is a file of the project, read-only.
 
-In a plan, an artifact, a diff or a file, the **+** in the gutter, or line numbers selected and
-then `c`, opens a comment box under the lines: Enter sends the comment through `pitwall queue` to
-the session chosen, Shift+Enter starts a new line, and Esc closes the box, keeping what you wrote.
-A comment on a diff names its side and, in the branch scope, the revisions the pane names; in the
-commits scope, `<commit>^..<commit>`. A path a reply or a document names, and a diff's file name,
-opens the file at its line, and ⌘-click (Ctrl-click) on a name in a file looks for its definition
-with ripgrep, opening it when there is one.
+In a diff or a file, the **+** in the gutter, or line numbers selected and then `c`, opens a comment
+box under the lines: Enter sends the comment through `pitwall queue` to the session chosen,
+Shift+Enter starts a new line, and Esc closes the box, keeping what you wrote. A comment on a diff
+names its side and, in the branch scope, the revisions the pane names; in the commits scope,
+`<commit>^..<commit>`. A diff's file name opens the file at its line, and ⌘-click (Ctrl-click) on a
+name in a file looks for its definition with ripgrep, opening it when there is one.
 
 The page reads through the `--json` commands below, run on the machine the project is on, and reads
-again when a file changes in the project, or in pitwall's folder for it. It finds `pitwall` at
-`$PITWALL_BIN`, else `~/.claude/bin/pitwall`, else on `PATH`, and needs `rg` for definitions.
+again when a file changes in the project, in pitwall's folder for it, or in a repo the session's
+changes list. It finds `pitwall` at `$PITWALL_BIN`, else `~/.claude/bin/pitwall`, else on `PATH`,
+and needs `rg` for definitions.
 
 bb builds the plugin from its folder on install, with the plugin SDK its `package.json` pins:
 
@@ -786,7 +786,7 @@ cd jetbrains && ./gradlew test
 cd jetbrains && ./gradlew verifyPlugin -PverifyIn=/Applications/GoLand.app,/Applications/PyCharm.app
 ```
 
-The bb plugin's tests run its helpers, its host entry against the `pitwall` installed here in a
+The bb plugin's tests run its helpers, its host entry against a `pitwall` built from this tree in a
 scratch state dir, and its server entry in the plugin SDK's fake host:
 
 ```sh

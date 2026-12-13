@@ -14,84 +14,6 @@ export interface SessionInfo {
   questionCount: number;
 }
 
-export type StatusLineKind = "goal" | "blank" | "waitingHeading" | "question" | "option" | "step" | "fold" | "subagent";
-
-export interface StatusLine {
-  kind: StatusLineKind;
-  text: string;
-  number?: number;
-  state?: string;
-  contradicted?: boolean;
-  foldKey?: string;
-  marginNote?: string;
-  subagent?: string;
-  subagentFileWritten?: string;
-}
-
-export interface StatusJSON {
-  sessionId: string;
-  statusFile: string;
-  progress: string;
-  contradictions: string[];
-  questions: { text: string; options: string[] }[];
-  lines: StatusLine[];
-  queued: string[];
-}
-
-export interface Reply {
-  question: string;
-  text: string;
-  dismissed: boolean;
-}
-
-export interface Round {
-  number: number;
-  comment: string;
-  line: string;
-  state: "waiting" | "answering" | "answered";
-  written: string;
-  handedOver?: string;
-  answered?: string;
-}
-
-export interface CommentableLine {
-  lineNumber: number;
-  lastLineNumber: number;
-  text: string;
-  number: number;
-}
-
-export interface ChangeSinceReview {
-  kind: "added" | "removed" | "changed";
-  old?: string;
-  new?: string;
-  lineNumber: number;
-}
-
-export interface DocumentJSON {
-  name: string;
-  file: string;
-  title: string;
-  text: string;
-  owner?: string;
-  commentableLines: CommentableLine[];
-  rounds: Round[];
-  reviewedText?: string;
-  changesSinceReviewed: ChangeSinceReview[];
-}
-
-export interface PlanJSON extends DocumentJSON {
-  state: "under-review" | "approved" | "rejected";
-  decidedNumber?: number;
-  openQuestions: number;
-  thoughts?: string;
-}
-
-export interface ArtifactJSON extends DocumentJSON {
-  archived?: boolean;
-  versions?: { time: string; text?: string }[];
-}
-
 export interface ChangedFile {
   path: string;
   counts: string;
@@ -115,6 +37,8 @@ export interface BranchRange {
   source?: string;
   sourceCommit?: string;
   exact?: boolean;
+  /** Whether the range differs from the defaults. */
+  chosen?: boolean;
 }
 
 export interface RepoChanges {
@@ -132,13 +56,6 @@ export interface ChangesJSON {
   sessionWorkingDirectory?: string;
   hiddenRepos: string[];
   repos: RepoChanges[];
-}
-
-export interface LaterItem {
-  file: string;
-  title: string;
-  text: string;
-  stashedPlan?: string;
 }
 
 /** The lines of a file a comment is on, as `pitwall queue` names them; lines count from 1. */
@@ -169,16 +86,9 @@ export function runPitwallInput(project: { hostId: string; path: string }, args:
   return { hostId: project.hostId, cwd: project.path, args, ...(stdin === undefined ? {} : { stdin }) };
 }
 
-/** pitwall queue's arguments for a request typed in the page, its @N numbered with these folds open. */
-export function requestArgs(sessionId: string, openFolds: readonly string[]): string[] {
-  return ["queue", "--session", sessionId, ...openFolds.flatMap((key) => ["--open", key])];
-}
-
-export function decidePlanArgs(sessionId: string, decision: "approve" | "reject" | "stash", name: string, note: string): string[] {
-  const args = ["plan", decision, "--session", sessionId];
-  if (note.trim() !== "") args.push("--note", note.trim());
-  args.push(name);
-  return args;
+/** pitwall queue's arguments for a request typed in the page. */
+export function requestArgs(sessionId: string): string[] {
+  return ["queue", "--session", sessionId];
 }
 
 /** The revisions a diff of a file in the branch scope compares, as the pane names them; none in the others. */
@@ -198,6 +108,43 @@ export function pitwallProjectFolderIn(pathsOutput: string): string | null {
     if (match) return match[1];
   }
   return null;
+}
+
+/** A revision /base or /source offers: a branch, a jj bookmark, a tag or a recent commit, whose label is then its subject. */
+export interface Revision {
+  name: string;
+  label: string;
+}
+
+/** The files on disk, as the source of a range names them. */
+export const WORKING_COPY = "working-copy";
+
+/**
+ * What a revision menu lists for typed: as the pane's, the revisions whose name holds it, ignoring
+ * case; then, unless one is named exactly that, what is typed, taken as a revision (a jj revset in a
+ * jj repo) when picked.
+ */
+export function matchingRevisions(offered: readonly Revision[], typed: string): Revision[] {
+  const wanted = typed.trim();
+  const found = offered.filter((revision) => revision.name.toLowerCase().includes(wanted.toLowerCase()));
+  if (wanted !== "" && !offered.some((revision) => revision.name === wanted)) found.push({ name: wanted, label: "as typed" });
+  return found;
+}
+
+/** pitwall range's arguments for a change to the branch scope's range of the repo at root. */
+export function rangeArgs(
+  sessionId: string,
+  root: string,
+  change: { base: string } | { source: string } | { exact: boolean } | "swap" | "default",
+): string[] {
+  const args = ["range", "--session", sessionId];
+  if (change === "swap") args.push("--swap");
+  else if (change === "default") args.push("--default");
+  else if ("base" in change) args.push("--base", change.base);
+  else if ("source" in change) args.push("--source", change.source);
+  else args.push(change.exact ? "--exact" : "--fork");
+  args.push(root);
+  return args;
 }
 
 /** The session the page opens with: the live one most recently active, else the newest. */

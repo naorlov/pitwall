@@ -1,8 +1,6 @@
-// Small pieces every tab uses.
+// Small pieces both tabs use.
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Icon } from "@/components/ui/icon";
-import type { FileReference } from "../lib/references";
 
 /** The dashed box bb's own pages use for loading and empty states. */
 export function EmptyState({ children }: { children: ReactNode }) {
@@ -51,26 +49,6 @@ export function Chip({ children, className, onClick, title }: { children: ReactN
     <span className={classes} title={title}>
       {children}
     </span>
-  );
-}
-
-/** Links to the files a text names, each opening the file at its line. */
-export function FileReferenceLinks({ references, onOpen }: { references: FileReference[]; onOpen: (path: string, line: number | null) => void }) {
-  if (references.length === 0) return null;
-  return (
-    <div className="mt-2 flex flex-wrap gap-1.5">
-      {references.map((reference) => (
-        <Chip
-          key={`${reference.path}:${reference.line ?? ""}`}
-          onClick={() => onOpen(reference.path, reference.line)}
-          title="Open the file"
-        >
-          <Icon name="FileText" className="mr-1 size-3" />
-          {reference.path}
-          {reference.line === null ? "" : `:${reference.line}`}
-        </Chip>
-      ))}
-    </div>
   );
 }
 

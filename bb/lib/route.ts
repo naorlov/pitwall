@@ -1,8 +1,8 @@
 // Where the page is, kept in the panel's subPath so the sidebar and the page agree and back and
-// forward walk it: <project id>/<session id or ->/<tab>/<item>, the item a plan's or an artifact's
-// name, or a file's path from the project's folder.
+// forward walk it: <project id>/<session id or ->/<tab>/<item>, the item a file's path from the
+// project's folder.
 
-export const tabs = ["status", "replies", "plans", "artifacts", "later", "changes", "files"] as const;
+export const tabs = ["changes", "files"] as const;
 export type Tab = (typeof tabs)[number];
 
 export interface Route {
@@ -27,7 +27,7 @@ export function parseRoute(subPath: string): Route {
   return {
     projectId: projectId ?? null,
     sessionId: sessionId === undefined || sessionId === "-" ? null : sessionId,
-    tab: tabs.includes(tab as Tab) ? (tab as Tab) : "status",
+    tab: tabs.includes(tab as Tab) ? (tab as Tab) : "changes",
     item: item.length > 0 ? item.join("/") : null,
   };
 }

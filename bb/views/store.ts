@@ -116,21 +116,23 @@ export function useFileContent(project: Project | undefined, path: string | null
   return useCachedLoad(key, project?.hostId ?? null, () => rpc.call("readFile", { hostId: project!.hostId, path: path! }));
 }
 
-/**
- * Keeps the host watching the project's folder and pitwall's folder for it, while the page is open,
- * and reads again what changed when it says so.
- */
-export function useReloadOnFolderChange(project: Project | undefined, pitwallProjectFolder: string | null) {
+/** Keeps the host watching these folders while the component is mounted; a change in any reloads the page (useReloadOnFolderChange). */
+export function useWatchFolders(project: Project | undefined, folders: readonly (string | null | undefined)[]) {
   const rpc = usePitwallRpc();
-  const roots = [project?.path, pitwallProjectFolder].filter((root): root is string => typeof root === "string");
+  const roots = [...new Set(folders.filter((root): root is string => typeof root === "string" && root !== ""))].sort();
   const rootsKey = roots.join("\n");
   useEffect(() => {
     if (project === undefined || roots.length === 0) return;
     const watch = () => void rpc.call("watch", { hostId: project.hostId, roots }).catch(() => {});
     watch();
+    // The host drops a watch nobody renews.
     const timer = setInterval(watch, 60_000);
     return () => clearInterval(timer);
   }, [project?.hostId, rootsKey]);
+}
+
+/** Reads again what the page shows when the host says a watched folder of the project's machine changed. */
+export function useReloadOnFolderChange(project: Project | undefined) {
   const lastRead = useRef(0);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onChanged = useCallback(

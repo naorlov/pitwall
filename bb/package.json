@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "type": "module",
   "private": true,
-  "description": "Pitwall's pane in bb: a session's status, replies, plans, artifacts, Later list and changes, the project's files, and comments on their lines.",
+  "description": "Pitwall's pane in bb: a session's changes and the project's files, with comments on their lines.",
   "engines": {
     "bb": ">=0.52",
     "bbPluginSdk": ">=0.6.255"
   },
   "bb": {
     "name": "Pitwall",
-    "description": "Pitwall's pane in bb: a session's status, plans, changes and files, with comments on their lines.",
+    "description": "Pitwall's pane in bb: a session's changes and the project's files, with comments on their lines.",
     "branding": {
       "icon": "Radar"
     },

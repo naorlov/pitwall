@@ -3,6 +3,19 @@
 
 export const symbolPattern = /^[A-Za-z_$][\w$]*$/;
 
+/** The name text has at offset, or just before it, or null when there is none there. */
+export function nameAt(text: string, offset: number): string | null {
+  const isNameChar = (char: string | undefined) => char !== undefined && /[\w$]/.test(char);
+  let start = Math.min(Math.max(offset, 0), text.length);
+  if (!isNameChar(text[start]) && isNameChar(text[start - 1])) start--;
+  if (!isNameChar(text[start])) return null;
+  let end = start;
+  while (isNameChar(text[start - 1])) start--;
+  while (isNameChar(text[end])) end++;
+  const name = text.slice(start, end);
+  return symbolPattern.test(name) ? name : null;
+}
+
 /** The patterns, for rg -e, of lines that define symbol. */
 export function definitionPatterns(symbol: string): string[] {
   const name = symbol.replace(/\$/g, "\\$");

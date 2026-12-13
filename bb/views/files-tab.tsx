@@ -31,7 +31,13 @@ export function FilesTab({
   const file = useFileContent(project, absolute);
   const [definitions, setDefinitions] = useState<Definitions | null>(null);
   const [searchError, setSearchError] = useState<string | undefined>();
-  if (path === null || absolute === null) return <EmptyState>Choose a file in the sidebar.</EmptyState>;
+  if (path === null || absolute === null) {
+    return (
+      <div className="p-4">
+        <EmptyState>Choose a file in the sidebar.</EmptyState>
+      </div>
+    );
+  }
   const content = file.data?.content ?? null;
   const lines = content?.split("\n") ?? [];
   const onComment: SendComment | undefined =

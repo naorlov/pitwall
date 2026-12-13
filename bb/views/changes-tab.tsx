@@ -1,6 +1,6 @@
 // The session's changes as the pane's Changes tab scopes them, each file's diff with comments on
 // its lines: on the new side, or the old with (old), and the revisions it compares where the pane
-// names them.
+// names them. In the branch scope each repo's base and source are picked above the list.
 import { useState } from "react";
 import { cn, formatHomePathForDisplay } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
@@ -15,7 +15,8 @@ import {
   type SessionInfo,
 } from "../lib/pitwall";
 import { DiffView, type SendComment } from "./code";
-import { invalidate, runPitwall, usePitwallJSON, usePitwallRpc } from "./store";
+import { RangeBar } from "./range-bar";
+import { invalidate, runPitwall, usePitwallJSON, usePitwallRpc, useWatchFolders } from "./store";
 import { Chip, EmptyState, LoadedContent, SegmentedControl } from "./shared";
 
 const scopes: readonly { value: ChangesScope; label: string }[] = [
@@ -57,6 +58,8 @@ export function ChangesTab({
   );
   const [selected, setSelected] = useState<string | null>(null);
   const rpc = usePitwallRpc();
+  // The session may change repos other than the project, such as ~/.claude.
+  useWatchFolders(project, changes.data?.repos.map((repo) => repo.root) ?? []);
   if (session === undefined) return <EmptyState>No session chosen.</EmptyState>;
 
   const diffs: ShownDiff[] = [];
@@ -107,6 +110,15 @@ export function ChangesTab({
           <span className="text-xs text-muted-foreground">{changes.data.hiddenRepos.length} repos hidden in the pane</span>
         ) : null}
       </div>
+      {scope === "branch" && changes.data !== undefined ? (
+        <div className="flex flex-col gap-1 border-b border-border px-4 py-2">
+          {changes.data.repos.map((repo) =>
+            repo.branchRange === undefined ? null : (
+              <RangeBar key={repo.root} project={project} sessionId={session.id} root={repo.root} range={repo.branchRange} />
+            ),
+          )}
+        </div>
+      ) : null}
       <div className="flex min-h-0 flex-1">
         <nav className="w-72 shrink-0 overflow-y-auto border-r border-border py-2 text-sm">
           <LoadedContent

@@ -52,7 +52,7 @@ export function PitwallSidebar({ subPath }: PluginNavPanelProps) {
           <button
             key={candidate.id}
             type="button"
-            onClick={() => state.navigate({ sessionId: candidate.id, tab: route.tab === "files" ? "status" : route.tab })}
+            onClick={() => state.navigate({ sessionId: candidate.id })}
             className={cn("block w-full px-3 py-1 text-left hover:bg-state-hover", candidate.id === session?.id && "bg-state-hover")}
             title={candidate.goal}
           >

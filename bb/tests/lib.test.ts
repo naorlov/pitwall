@@ -4,41 +4,39 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { pitwallRefusalReason } from "../lib/commands";
-import { sortByCloseness, definitionPatterns, parseRgMatches } from "../lib/definitions";
+import { sortByCloseness, definitionPatterns, nameAt, parseRgMatches } from "../lib/definitions";
 import { patchLineText, splitPatch } from "../lib/patch";
 import {
   branchRangeName,
   commitRangeName,
-  decidePlanArgs,
   defaultSession,
   lineCommentArgs,
+  matchingRevisions,
   pitwallProjectFolderIn,
+  rangeArgs,
   requestArgs,
   runPitwallInput,
   type SessionInfo,
 } from "../lib/pitwall";
-import { fileReferences } from "../lib/references";
 import { lineFromSearch, parseRoute, routeSubPath } from "../lib/route";
 import { fileTree, foldersAbove } from "../lib/tree";
 
 describe("the pitwall commands the page may run", () => {
-  it("allows the JSON reads and the pane's actions", () => {
+  it("allows its JSON reads, queueing and the branch scope's range", () => {
     for (const args of [
-      ["status", "--json", "--session", "s"],
       ["sessions", "--json"],
       ["changes", "--json", "--scope", "branch"],
+      ["revisions", "--json", "--side", "source", "/r"],
       ["queue", "--session", "s"],
-      ["plan", "approve", "--session", "s", "name"],
-      ["replies", "dismiss", "--session", "s", "q"],
-      ["later", "add"],
+      ["range", "--session", "s", "--base", "main", "/r"],
       ["paths", "s"],
     ]) {
       expect(pitwallRefusalReason(args), args.join(" ")).toBeNull();
     }
   });
 
-  it("refuses the hooks, updates, sync and reads without --json", () => {
-    for (const args of [[], ["gate"], ["update"], ["sync"], ["migrate", "--force"], ["status"], ["plan", "delete"], ["later"]]) {
+  it("refuses the hooks, updates, sync, the pane's other actions and reads without --json", () => {
+    for (const args of [[], ["gate"], ["update"], ["sync"], ["migrate", "--force"], ["status", "--json"], ["plan", "approve", "p"], ["replies", "dismiss", "q"], ["later", "add"], ["changes"]]) {
       expect(pitwallRefusalReason(args), args.join(" ")).not.toBeNull();
     }
   });
@@ -54,19 +52,14 @@ describe("pitwall queue's arguments", () => {
     ).toEqual(["queue", "--session", "s", "--old", "--range", "main..working-copy", "--line-text", "", "/r/a.go:3-5"]);
   });
 
-  it("queues a request with the folds the page has open", () => {
-    expect(requestArgs("s", ["First step", "Other"])).toEqual(["queue", "--session", "s", "--open", "First step", "--open", "Other"]);
+  it("queues a request for the session", () => {
+    expect(requestArgs("s")).toEqual(["queue", "--session", "s"]);
   });
 
   it("leaves stdin out of a pitwall call that has none, since bb's RPC refuses undefined", () => {
     const project = { hostId: "h", path: "/r" };
-    expect(runPitwallInput(project, ["status", "--json"])).toStrictEqual({ hostId: "h", cwd: "/r", args: ["status", "--json"] });
+    expect(runPitwallInput(project, ["changes", "--json"])).toStrictEqual({ hostId: "h", cwd: "/r", args: ["changes", "--json"] });
     expect(runPitwallInput(project, ["queue"], "do it")).toStrictEqual({ hostId: "h", cwd: "/r", args: ["queue"], stdin: "do it" });
-  });
-
-  it("decides a plan with a note only when one is written", () => {
-    expect(decidePlanArgs("s", "approve", "p", "  ")).toEqual(["plan", "approve", "--session", "s", "p"]);
-    expect(decidePlanArgs("s", "reject", "p", " not now ")).toEqual(["plan", "reject", "--session", "s", "--note", "not now", "p"]);
   });
 
   it("names the branch scope's range as the pane does, and a commit's from its parent", () => {
@@ -74,6 +67,31 @@ describe("pitwall queue's arguments", () => {
     expect(branchRangeName({ baseRef: "main" })).toBe("main..working-copy");
     expect(branchRangeName({ baseRef: "main", source: "feature", exact: true })).toBe("main..feature exact");
     expect(commitRangeName("abc123")).toBe("abc123^..abc123");
+  });
+});
+
+describe("the branch scope's range", () => {
+  const offered = [
+    { name: "working-copy", label: "the files as they are on disk" },
+    { name: "main", label: "" },
+    { name: "feature-main", label: "" },
+    { name: "abc123", label: "Fix the parser" },
+  ];
+
+  it("lists the revisions whose name holds what is typed, then what is typed as a revision", () => {
+    expect(matchingRevisions(offered, "").map((revision) => revision.name)).toEqual(["working-copy", "main", "feature-main", "abc123"]);
+    expect(matchingRevisions(offered, " MAIN").map((revision) => revision.name)).toEqual(["main", "feature-main", "MAIN"]);
+    expect(matchingRevisions(offered, "main").map((revision) => revision.name)).toEqual(["main", "feature-main"]);
+    expect(matchingRevisions(offered, "trunk()")).toEqual([{ name: "trunk()", label: "as typed" }]);
+  });
+
+  it("changes one end, the comparison, or swaps or resets them, for one repo", () => {
+    expect(rangeArgs("s", "/r", { base: "trunk()" })).toEqual(["range", "--session", "s", "--base", "trunk()", "/r"]);
+    expect(rangeArgs("s", "/r", { source: "@-" })).toEqual(["range", "--session", "s", "--source", "@-", "/r"]);
+    expect(rangeArgs("s", "/r", { exact: true })).toEqual(["range", "--session", "s", "--exact", "/r"]);
+    expect(rangeArgs("s", "/r", { exact: false })).toEqual(["range", "--session", "s", "--fork", "/r"]);
+    expect(rangeArgs("s", "/r", "swap")).toEqual(["range", "--session", "s", "--swap", "/r"]);
+    expect(rangeArgs("s", "/r", "default")).toEqual(["range", "--session", "s", "--default", "/r"]);
   });
 });
 
@@ -104,9 +122,9 @@ describe("the page's route", () => {
     expect(parseRoute(subPath)).toEqual(route);
   });
 
-  it("opens the Status tab with nothing chosen", () => {
-    expect(parseRoute("")).toEqual({ projectId: null, sessionId: null, tab: "status", item: null });
-    expect(parseRoute("p/-/nonsense")).toEqual({ projectId: "p", sessionId: null, tab: "status", item: null });
+  it("opens the Changes tab with nothing chosen", () => {
+    expect(parseRoute("")).toEqual({ projectId: null, sessionId: null, tab: "changes", item: null });
+    expect(parseRoute("p/-/status")).toEqual({ projectId: "p", sessionId: null, tab: "changes", item: null });
   });
 
   it("reads the line from the search", () => {
@@ -149,25 +167,6 @@ describe("patches", () => {
   });
 });
 
-describe("file references", () => {
-  const files = ["cmd/pitwall/main.go", "internal/ui/frame.go", "README.md", "internal/ui/main.go"];
-
-  it("finds the project's paths, with their lines, each once", () => {
-    const text = "See `cmd/pitwall/main.go:43` and /repo/internal/ui/frame.go, then cmd/pitwall/main.go:43 again, and README.md.";
-    expect(fileReferences(text, "/repo", files)).toEqual([
-      { path: "cmd/pitwall/main.go", line: 43 },
-      { path: "internal/ui/frame.go", line: null },
-      { path: "README.md", line: null },
-    ]);
-  });
-
-  it("skips paths outside the project, and bare file names that two files share", () => {
-    expect(fileReferences("other/x.go:1 and main.go:3 and frame.go:2", "/repo", files)).toEqual([
-      { path: "internal/ui/frame.go", line: 2 },
-    ]);
-  });
-});
-
 describe("the file tree", () => {
   it("nests folders and sorts them", () => {
     const tree = fileTree(["b.txt", "src/z.ts", "src/lib/a.ts", "a.txt"]);
@@ -200,6 +199,14 @@ describe("go-to-definition", () => {
     expect(definitions("Model")).toEqual(["b.ts:2", "pkg/a.go:7"]);
     expect(definitions("render")).toEqual(["b.ts:1", "c.py:1"]);
     expect(definitions("MODEL")).toEqual(["c.py:4"]);
+  });
+
+  it("finds the name at the offset, or just before it", () => {
+    expect(nameAt("\tdefer selfupdate.RecordPane(ui.CloneDir())()", 35)).toBe("CloneDir");
+    expect(nameAt("ui.CloneDir()", 11)).toBe("CloneDir");
+    expect(nameAt("ui.CloneDir()", 12)).toBeNull();
+    expect(nameAt("x := 42", 5)).toBeNull();
+    expect(nameAt("", 0)).toBeNull();
   });
 
   it("puts definitions near the clicked file first", () => {

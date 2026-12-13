@@ -2,11 +2,12 @@
 // the "+" in the gutter opens a box under the line, and a selection of line numbers opens one under
 // its last line. bb's own source and diff viewers offer no hook for this outside a thread, so these
 // use the renderer bb shares with plugins, Pierre, with bb's code theme.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { File as PierreFile, PatchDiff, type SelectedLineRange } from "@pierre/diffs/react";
 import { experimental_useCodeTheme } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { nameAt, symbolPattern } from "../lib/definitions";
 
 const codeStyle = {
   "--diffs-font-size": "12px",
@@ -120,6 +121,48 @@ function lineElement(container: HTMLElement, line: number): HTMLElement | null {
   return null;
 }
 
+/**
+ * Scrolls the nearest ancestor that scrolls up and down to put element in its middle. scrollIntoView
+ * would also scroll the code sideways, a line wider than the view having its start brought to the
+ * view's left edge, under the line numbers' sticky column.
+ */
+function scrollVerticallyToMiddle(element: HTMLElement) {
+  let node: Node | null = element.parentNode;
+  while (node !== null) {
+    if (node instanceof ShadowRoot) {
+      node = node.host;
+      continue;
+    }
+    if (node instanceof HTMLElement && /(auto|scroll)/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) {
+      const box = node.getBoundingClientRect();
+      const line = element.getBoundingClientRect();
+      node.scrollTop += line.top + line.height / 2 - (box.top + box.height / 2);
+      return;
+    }
+    node = node.parentNode;
+  }
+}
+
+/**
+ * The name at the clicked position in the code, and its line. Pierre's own onTokenClick needs tokens it marks
+ * only when its highlighter is set up to, and bb's shared one isn't, so this reads the click itself.
+ */
+function clickedName(event: MouseEvent): { name: string; line: number } | null {
+  const path = event.composedPath();
+  const lineElement = path.find((node): node is HTMLElement => node instanceof HTMLElement && node.hasAttribute("data-line"));
+  const line = Number(lineElement?.dataset.line);
+  if (lineElement === undefined || !Number.isInteger(line)) return null;
+  const root = lineElement.getRootNode();
+  const caret = document.caretPositionFromPoint?.(event.clientX, event.clientY, root instanceof ShadowRoot ? { shadowRoots: [root] } : undefined);
+  if (caret != null && lineElement.contains(caret.offsetNode)) {
+    const name = nameAt(caret.offsetNode.textContent ?? "", caret.offset);
+    return name === null ? null : { name, line };
+  }
+  const token = path[0];
+  const name = token instanceof HTMLElement && token !== lineElement ? (token.textContent ?? "").trim() : "";
+  return symbolPattern.test(name) ? { name, line } : null;
+}
+
 function SelectionBar({ selection, onComment, onClear }: { selection: CommentLines; onComment: () => void; onClear: () => void }) {
   return (
     <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-card px-3 py-1 text-xs">
@@ -181,14 +224,17 @@ export function CodeView({
     const timer = setInterval(() => {
       const element = container.current === null ? null : lineElement(container.current, line);
       if (element !== null || ++tries > 20) {
-        element?.scrollIntoView({ block: "center" });
+        if (element !== null) scrollVerticallyToMiddle(element);
         clearInterval(timer);
       }
     }, 100);
     return () => clearInterval(timer);
   }, [line, path, content]);
-  const onDefinitionRef = useRef(onDefinition);
-  onDefinitionRef.current = onDefinition;
+  const onClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (onDefinition === undefined || !(event.metaKey || event.ctrlKey)) return;
+    const clicked = clickedName(event.nativeEvent);
+    if (clicked !== null) onDefinition(clicked.name, clicked.line);
+  };
   const options = useMemo(
     () => ({
       ...theme,
@@ -202,18 +248,12 @@ export function CodeView({
         setMarked(range);
         setSelection(range === null ? null : linesOf(range));
       },
-      onTokenClick: (token: { tokenText: string; lineNumber: number }, event: MouseEvent) => {
-        if ((event.metaKey || event.ctrlKey) && onDefinitionRef.current) {
-          const name = token.tokenText.trim();
-          if (/^[A-Za-z_$][\w$]*$/.test(name)) onDefinitionRef.current(name, token.lineNumber);
-        }
-      },
     }),
     [theme.theme, theme.themeType, onComment !== undefined],
   );
   const annotations = commenting === null ? [] : [{ lineNumber: commenting.last }];
   return (
-    <div ref={container} tabIndex={-1} onKeyDown={onKeyDown} className="relative min-h-0 outline-none" style={codeStyle}>
+    <div ref={container} tabIndex={-1} onKeyDown={onKeyDown} onClick={onClick} className="relative min-h-0 outline-none" style={codeStyle}>
       {selection !== null && onComment !== undefined && commenting === null ? (
         <SelectionBar
           selection={selection}
