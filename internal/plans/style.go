@@ -18,7 +18,7 @@ const (
 )
 
 // StyleLine is a plan line as drawn: a heading at the left edge without its #s, anything else two
-// columns in.
+// columns in. A heading's level shows in its style: # and ## underlined, ### bold only, deeper dimmed.
 func StyleLine(source string, inCode bool) (string, Style) {
 	styled := styledLineCache.Get(styledLineKey{source, inCode}, func(key styledLineKey) styledLine {
 		text, style := styleLine(key.source, key.inCode)
@@ -45,10 +45,14 @@ func styleLine(source string, inCode bool) (string, Style) {
 	}
 	source = withoutInlineMarkup(source)
 	if heading := HeadingPattern.FindStringSubmatch(source); heading != nil {
-		if len(heading[1]) == 1 {
+		switch len(heading[1]) {
+		case 1, 2:
 			return heading[2], Bold | Underline
+		case 3:
+			return heading[2], Bold
+		default:
+			return heading[2], Bold | Dim
 		}
-		return heading[2], Bold
 	}
 	if item := ListItemPattern.FindStringSubmatchIndex(source); item != nil {
 		indent, text := source[item[2]:item[3]], source[item[6]:item[7]]

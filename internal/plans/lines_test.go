@@ -121,7 +121,10 @@ func TestStyleLine(t *testing.T) {
 	}{
 		{"1. **Keep it** in `<id>.plan`, as `**` reads.", false, "  1. Keep it in <id>.plan, as ** reads.", 0},
 		{"# Plan", false, "Plan", Bold | Underline},
-		{"## **Decision**", false, "Decision", Bold},
+		{"## **Decision**", false, "Decision", Bold | Underline},
+		{"### Order of work", false, "Order of work", Bold},
+		{"#### Playback", false, "Playback", Bold | Dim},
+		{"###### Deepest", false, "Deepest", Bold | Dim},
 		{"- [ ] Keep every approved plan?", false, "  ○ Keep every approved plan?", 0},
 		{"  - [x] Name of the file", false, "    ✓ Name of the file", Dim},
 		{"* item", false, "  • item", 0},

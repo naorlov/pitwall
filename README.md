@@ -341,7 +341,8 @@ steps, grouped by the file or commit they are on, until Claude has them.
 Ask the agent for a plan to review and it writes one, ADR-like, to
 `plans/<name>.md` in the project's folder, named for what it is about; several can be under
 review at once, each in its own session's Plan tab, and comments on it go to the session that wrote it,
-which `<name>.owner` beside it names. The pane shows it as Markdown in place of the status; the
+which `<name>.owner` beside it names. The pane shows it as Markdown in place of the status, a
+heading's level in its style: `##` underlined, `###` bold only and deeper ones dimmed; the
 questions that wait on you stay in the Status tab. ↑/↓ select a line, Shift+↑/↓ or Shift+click extend
 the selection from it to another line, and ↑/↓, a click or Esc go back to one; Alt+↑/↓ go to the previous or next section, Shift+←/→ fold and unfold the section the line is in, and Ctrl+O folds or opens
 them all. The session's plans are listed beside the plan from 120 columns, as the files are beside a
