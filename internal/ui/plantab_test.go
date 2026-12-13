@@ -273,6 +273,26 @@ func TestShiftLeftFoldsTheSelectedLinesSectionAndRightUnfoldsIt(t *testing.T) {
 	p.WaitFor(contains("Keep the plan apart"))
 }
 
+func TestFoldAllAndOpenAllFoldAndOpenEveryPlanSection(t *testing.T) {
+	p := paneWithPlan(t)
+	p.Type("/fold-all")
+	p.Press("Enter")
+	p.WaitFor(func(text string) bool {
+		return !strings.Contains(text, "Keep the plan apart") && !strings.Contains(text, "Keep every approved plan?")
+	})
+	p.Type("/open-all")
+	p.Press("Enter")
+	p.WaitFor(contains("Keep the plan apart", "Keep every approved plan?"))
+}
+
+func TestThePlansFooterShowsCtrlOFoldAllThenOpenAll(t *testing.T) {
+	p := paneWithPlan(t)
+	p.Resize(120, testHeight)
+	p.WaitFor(contains("Ctrl+O fold all · Alt+↑↓ section"))
+	p.Press("C-o")
+	p.WaitFor(contains("Ctrl+O open all · Alt+↑↓ section"))
+}
+
 func TestAPlanDrawsBoldAndCodeWithoutTheirMarks(t *testing.T) {
 	p := newParallelTestPane(t)
 	p.WriteSteps(2, "")

@@ -79,24 +79,7 @@ func (m *Model) press(key Key) {
 	case key.Is("alt+y", "alt+Y", "alt+shift+y", "ctrl+shift+y") && tab == "Changes" && len(f.filesInScope) > 0:
 		m.markFilesReviewed(f.filesInScope)
 	case key.Is("ctrl+o") && f.document != nil:
-		// Every section open if any is folded, else every section but the first folded.
-		anyFolded := slices.ContainsFunc(items, func(item string) bool { return m.foldedSections[item] }) || len(m.foldedChanges) > 0
-		m.setEveryChangeFolded(!anyFolded)
-		if anyFolded {
-			for _, item := range items {
-				delete(m.foldedSections, item)
-			}
-		} else {
-			for _, heading := range f.plan.HeadingOf[min(1, len(f.plan.HeadingOf)):] {
-				if heading > 0 {
-					m.foldedSections[items[heading]] = true
-				}
-			}
-			if m.selected < len(f.plan.HeadingOf) && f.plan.HeadingOf[m.selected] >= 0 {
-				m.selected = f.plan.HeadingOf[m.selected]
-			}
-		}
-		m.scrollToSelection = true
+		m.setEverySectionFolded(!m.anySectionFolded(f))
 	case key.Is("ctrl+o"):
 		folds := map[string]bool{}
 		for _, fold := range f.render.FoldKeyByLine {
@@ -701,6 +684,8 @@ func (m *Model) run(command string) {
 		m.reviewInStatus = !m.reviewInStatus
 	case "/centre":
 		m.centredScrolling, m.scrollToSelection = !m.centredScrolling, true
+	case "/fold-all", "/open-all":
+		m.setEverySectionFolded(command == "/fold-all")
 	case "/notify":
 		m.notifyLevel = nextNotifyLevel(m.notifyLevel)
 	case "/trust":

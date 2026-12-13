@@ -50,6 +50,8 @@ type CommandContext struct {
 	// A move is offered above the view.
 	Offer                  bool
 	NotDismissedReplyCount int
+	// A plan, an artifact, the replies or a diff is shown, whose sections fold.
+	FoldableDocumentShown bool
 	// The Changes tab shows a file's diff, and how many of the session's repos are hidden from it.
 	FileShown       bool
 	HiddenRepoCount int
@@ -81,6 +83,9 @@ func SlashCommands(c CommandContext) []Command {
 	}
 	if c.ArtifactChangesToReview {
 		found = append(found, Command{"/review-all", "Mark every changed line in the artifact as reviewed"})
+	}
+	if c.FoldableDocumentShown {
+		found = append(found, Command{"/fold-all", "Fold every section; Ctrl+O folds them all, or opens them if one is folded"}, Command{"/open-all", "Open every section"})
 	}
 	if c.PlanUnderReview && !c.ChangesShown {
 		found = append(found, Command{"/build", "Approve and build the plan: " + agent + " implements it"}, Command{"/reject", "Reject the plan and tell " + agent + " not to implement it"})
@@ -273,7 +278,7 @@ var ShortcutsText = []string{
 	"← → Ctrl+E  move in the line, Alt+←→ by word, Home/End or Ctrl+A/E to a row's ends; Ctrl+W deletes a word",
 	"Tab         next question to answer; Shift+Tab previous",
 	"Ctrl+V      paste an image; a long paste goes in as [Pasted text #N], which Backspace removes whole",
-	"Ctrl+O      open or fold every run of finished steps, or every section of the plan or a diff",
+	"Ctrl+O      open or fold every run of finished steps, or every section of the plan or a diff; /fold-all, /open-all",
 	"Shift+←→    fold or open the section of the selected line in a plan or a commit",
 	"←           in a plan, the list of plans",
 	"Shift+↑↓    select a range of lines (or Shift+click); ↑↓, click or Esc: back to one line",

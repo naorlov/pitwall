@@ -345,7 +345,7 @@ which `<name>.owner` beside it names. The pane shows it as Markdown in place of 
 heading's level in its style: `##` underlined, `###` bold only and deeper ones dimmed; the
 questions that wait on you stay in the Status tab. ↑/↓ select a line, Shift+↑/↓ or Shift+click extend
 the selection from it to another line, and ↑/↓, a click or Esc go back to one; Alt+↑/↓ go to the previous or next section, Shift+←/→ fold and unfold the section the line is in, and Ctrl+O folds or opens
-them all. The session's plans are listed beside the plan from 120 columns, as the files are beside a
+them all, as `/fold-all` and `/open-all` do; the footer shows Ctrl+O in place of ↑/↓. The session's plans are listed beside the plan from 120 columns, as the files are beside a
 diff: ← or Ctrl+F moves to the list, ↑/↓ there show another plan, and →, Enter or Ctrl+F go back; on a
 narrower pane ← shows the list in place of the plan. Start typing and you write a comment on the selected line, just
 under it; on several lines selected, it names them `@N-M`, lines N to M, followed by the quoted text of line N only. An `@N` of plan lines in the comment selects them all instead. Enter queues the comment with

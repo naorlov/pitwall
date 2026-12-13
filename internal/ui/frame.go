@@ -924,6 +924,7 @@ func (m *Model) render() {
 		HasReplies: len(f.replies) > 0, NotDismissedReplyCount: waitingIn["Replies"],
 		PauseState: pauseState, NotifyLevel: m.notifyLevel, UsageView: m.usageView, UsagePlace: m.usagePlace, AgentName: agentName, Offer: f.offer != nil,
 		HasStartedAgent: m.claude != nil, ClaudeShown: tab == "Claude", TrustAsked: m.trustAsked, CanSwitchAgent: m.claude != nil && m.StartAgent != nil, FileShown: f.shownFile != nil, HiddenRepoCount: f.hiddenRepoCount,
+		FoldableDocumentShown: f.document != nil && m.tab != "Later" && !f.planDraftShown,
 	}
 	if m.revisionPicker != nil {
 		f.commands = m.revisionPicker.matching(m.line.Draft)
@@ -1234,7 +1235,12 @@ func (m *Model) footerKeys(f *frame) []string {
 		if f.planListAvailable {
 			fourth = "← plans"
 		}
-		keys = []string{"↑↓ pick", "Alt+↑↓ section", third, fourth}
+		first := "Ctrl+O fold all"
+		if m.anySectionFolded(f) {
+			first = "Ctrl+O open all"
+		}
+		// ↑↓ are the keys most likely to be tried unprompted, so they give up their place to Ctrl+O.
+		keys = []string{first, "Alt+↑↓ section", third, fourth}
 		if m.selectedPlanChange() != nil {
 			keys[1] = "Ctrl+Y reviewed"
 		}

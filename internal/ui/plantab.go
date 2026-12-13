@@ -217,6 +217,34 @@ func (m *Model) planTitleState(f *frame) string {
 	return state.Mark + " " + state.Label
 }
 
+// anySectionFolded is whether a section or a change of the document f shows is folded.
+func (m *Model) anySectionFolded(f *frame) bool {
+	return slices.ContainsFunc(f.plan.SelectableLines, func(item string) bool { return m.foldedSections[item] }) || len(m.foldedChanges) > 0
+}
+
+// setEverySectionFolded folds every section of the document shown but its title, and every change
+// with them, or opens them all; Ctrl+O, /fold-all and /open-all.
+func (m *Model) setEverySectionFolded(folded bool) {
+	f := &m.frame
+	items := f.plan.SelectableLines
+	m.setEveryChangeFolded(folded)
+	if folded {
+		for _, heading := range f.plan.HeadingOf[min(1, len(f.plan.HeadingOf)):] {
+			if heading > 0 {
+				m.foldedSections[items[heading]] = true
+			}
+		}
+		if m.selected < len(f.plan.HeadingOf) && f.plan.HeadingOf[m.selected] >= 0 {
+			m.selected = f.plan.HeadingOf[m.selected]
+		}
+	} else {
+		for _, item := range items {
+			delete(m.foldedSections, item)
+		}
+	}
+	m.scrollToSelection = true
+}
+
 // moveIdeaToDraft makes the idea at the caret a new plan draft, which the Plan tab opens.
 func (m *Model) moveIdeaToDraft() {
 	if m.editor == nil || !m.editor.EditsIdeas() {
