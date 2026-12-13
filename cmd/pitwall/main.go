@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
@@ -35,10 +36,22 @@ import (
 	"pitwall/internal/ui"
 )
 
-// resetLineFeedNewLineMode turns off LNM, under which a line feed also returns the carriage. The
-// renderer moves down a row with a bare line feed and counts on the column staying put. bb.app's
-// terminal, xterm.js with convertEol, starts with LNM set, and rows drawn there went to column 0.
-var resetLineFeedNewLineMode = ansi.ResetModeLineFeedNewLine
+// lineFeedAsIndWriter wraps the renderer's output, sending each line feed as IND (ESC D). The
+// renderer moves down a row with a bare line feed and counts on the column staying put, but a
+// terminal in newline mode (LNM, ANSI mode 20), such as bb.app's (xterm.js with convertEol), also
+// returns the carriage, and resetting the mode would leave the terminal changed after pitwall exits.
+// IND moves down and keeps the column in any mode.
+type lineFeedAsIndWriter struct{ *os.File }
+
+func (t lineFeedAsIndWriter) Write(p []byte) (int, error) {
+	if bytes.IndexByte(p, '\n') < 0 {
+		return t.File.Write(p)
+	}
+	if _, err := t.File.Write(bytes.ReplaceAll(p, []byte{'\n'}, []byte(ansi.Index))); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
 
 const usage = `usage: pitwall [<session id> | --resume [<session id>]]
        pitwall claude|kimi [--resume [<session id>]]
@@ -272,8 +285,7 @@ func view(sessionID, agent, resumeSessionID string) int {
 	if address := os.Getenv("PITWALL_PPROF"); address != "" {
 		go http.ListenAndServe(address, nil)
 	}
-	fmt.Print(resetLineFeedNewLineMode)
-	program := tea.NewProgram(model)
+	program := tea.NewProgram(model, tea.WithOutput(lineFeedAsIndWriter{os.Stdout}))
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGUSR1)
 	go func() {
