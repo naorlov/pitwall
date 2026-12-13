@@ -10,13 +10,14 @@ import (
 
 // openClaudeWithLongOutput shows the Claude tab with a Claude without mouse reporting that, once the tab has
 // given it its size, prints more lines than fit, then "ready", keeps what it is sent in sent, and
-// prints two more lines once the file more exists.
+// prints two more lines once the file more exists. It turns echo off before "ready": a key sent on
+// seeing it could otherwise arrive while echo is still on, and be echoed onto the screen.
 func (p *testPane) openClaudeWithLongOutput() (sent, more string) {
 	p.t.Helper()
 	sent, more, sized := filepath.Join(p.scratchDir, "sent"), filepath.Join(p.scratchDir, "more"), filepath.Join(p.scratchDir, "sized")
 	waitFor := func(file string) string { return fmt.Sprintf(`while [ ! -e %q ]; do sleep 0.02; done`, file) }
 	p.WriteSteps(1, "")
-	p.OpenWithClaude(fmt.Sprintf(`%s; for i in $(seq 1 100); do printf 'line %%d\r\n' $i; done; printf ready; stty raw -echo; (%s; printf '\r\nlater 1\r\nlater 2') & cat > %q`,
+	p.OpenWithClaude(fmt.Sprintf(`%s; for i in $(seq 1 100); do printf 'line %%d\r\n' $i; done; stty raw -echo; printf ready; (%s; printf '\r\nlater 1\r\nlater 2') & cat > %q`,
 		waitFor(sized), waitFor(more), sent))
 	p.Press("C-S-t")
 	p.Rows()
