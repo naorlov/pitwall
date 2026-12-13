@@ -23,11 +23,11 @@ func (m *Model) projectLabel() string {
 	case strings.HasPrefix(namedFrom, "~") || filepath.IsAbs(namedFrom):
 		return namedFrom
 	}
-	address := state.RemoteHostPath(namedFrom)
-	if host, path, ok := strings.Cut(address, ":"); ok {
+	hostPath := state.RemoteHostPath(namedFrom)
+	if host, path, ok := strings.Cut(hostPath, ":"); ok {
 		return strings.TrimSuffix(host, ".com") + ":" + path
 	}
-	return address
+	return hostPath
 }
 
 // projectOnTabsLine is whether the project shows on the tabs' line while tab is shown.
