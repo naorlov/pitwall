@@ -169,6 +169,13 @@ type branchRangeJSON struct {
 	Source          string `json:"source,omitempty"`
 	SourceCommit    string `json:"sourceCommit,omitempty"`
 	Exact           bool   `json:"exact"`
+	// Whether the range differs from the defaults.
+	Chosen bool `json:"chosen"`
+}
+
+type revisionJSON struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
 }
 
 type changedFileJSON struct {
@@ -232,6 +239,27 @@ func readCommand(what string, args []string) (code int, ok bool) {
 		return printJSON(readChanges(statusFile, changes.Scope(*scope), time.Now())), true
 	}
 	return 0, false
+}
+
+// revisionsCommand prints as JSON what the /base or /source menu offers in the repo; ok is false for
+// arguments it doesn't take.
+func revisionsCommand(args []string) (code int, ok bool) {
+	flags := flag.NewFlagSet("revisions", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	asJSON := flags.Bool("json", false, "")
+	side := flags.String("side", "base", "")
+	if flags.Parse(args) != nil || flags.NArg() != 1 || !*asJSON || *side != "base" && *side != "source" {
+		return 0, false
+	}
+	if info, err := os.Stat(flags.Arg(0)); err != nil || !info.IsDir() {
+		fmt.Fprintf(os.Stderr, "pitwall revisions: no directory %s\n", flags.Arg(0))
+		return 1, true
+	}
+	offered := []revisionJSON{}
+	for _, revision := range changes.OfferedRevisions(flags.Arg(0), *side) {
+		offered = append(offered, revisionJSON{revision.Name, revision.Label})
+	}
+	return printJSON(offered), true
 }
 
 // repeated is a flag given any number of times.
@@ -467,7 +495,7 @@ func readChanges(statusFile string, scope changes.Scope, now time.Time) changesJ
 	for _, repo := range repos {
 		shown := repoJSON{Root: repo.Root, StartCommit: snapshot.StartCommits[repo.Root], Files: []changedFileJSON{}, Commits: []commitJSON{}}
 		if r, ok := snapshot.BranchRanges[repo.Root]; ok {
-			shown.BranchRange = &branchRangeJSON{r.BaseRef, r.BaseCommit, r.MissingRevision, r.Source, r.SourceCommit, r.Exact}
+			shown.BranchRange = &branchRangeJSON{r.BaseRef, r.BaseCommit, r.MissingRevision, r.Source, r.SourceCommit, r.Exact, r.Chosen}
 		}
 		for _, file := range changes.FilesInScope([]changes.RepoChanges{repo}, scope) {
 			shown.Files = append(shown.Files, changedFileJSON{file.Path, file.Counts(), file.Base, file.Source, file.Reviewed, changes.FileDiff(file, scope)})

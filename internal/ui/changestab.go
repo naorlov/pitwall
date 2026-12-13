@@ -420,11 +420,7 @@ func (m *Model) openRevisionPicker(rangeSide string) {
 	if root == "" {
 		return
 	}
-	offered := changes.Revisions(root)
-	if rangeSide == "source" {
-		offered = append([]changes.Revision{{Name: changes.WorkingCopy, Label: "the files as they are on disk"}}, offered...)
-	}
-	m.revisionPicker = &revisionPicker{rangeSide, offered}
+	m.revisionPicker = &revisionPicker{rangeSide, changes.OfferedRevisions(root, rangeSide)}
 	m.line.Set("", 0)
 	m.commandChoice = 0
 }
@@ -449,16 +445,10 @@ func (m *Model) pickRevision() {
 	})
 }
 
-// swapRange swaps the base and the source of the repo shown; the working copy, never a base, swaps as HEAD.
+// swapRange swaps the base and the source of the repo shown.
 func (m *Model) swapRange() {
 	m.revisionPicker = nil
 	m.line.Set("", 0)
 	base := m.changes.Snapshot().BranchRanges[m.selectedRepoRoot()].BaseRef
-	m.changeRange(func(r *changes.ChosenRange) {
-		source := r.Source
-		if source == "" {
-			source = "HEAD"
-		}
-		r.Base, r.Source = source, base
-	})
+	m.changeRange(func(r *changes.ChosenRange) { r.Swap(base) })
 }

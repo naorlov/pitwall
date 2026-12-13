@@ -73,6 +73,8 @@ const usage = `usage: pitwall [<session id> | --resume [<session id>]]
        pitwall plan approve|reject|stash [--session <session id>] [--note <text>] <name>
        pitwall replies dismiss [--session <session id>] <question>
        pitwall later add
+       pitwall revisions --json [--side base|source] <repo>
+       pitwall range [--session <session id>] [--default] [--base <revision>] [--source <revision>] [--exact|--fork] [--swap] <repo>
 
 Shows an agent session's live status, plans, changes and ideas put off for later, and takes
 requests for it. With no session id, inside Rex it follows the Claude Code or Kimi Code session
@@ -132,6 +134,13 @@ follows the session whose status was written last.
                 goes in the Later list of the project of the directory it runs in
   replies dismiss  dismiss the session's reply to <question>, as /dismiss does
   later add     add the idea on stdin to the Later list of the directory's project
+  revisions     print as JSON what /base or /source offers in <repo>: its branches, jj bookmarks,
+                tags and recent commits, each a name and a label, with the files on disk first
+                for --side source
+  range         change the session's range of the branch scope in <repo>, which the pane shows
+                too, as /base, /source, /scope branch exact|default and Ctrl+R in their menu do:
+                --default first goes back to the defaults, --exact compares the two ends and
+                --fork from where the source forked, and --swap, last, swaps base and source
   -h, --help    show this`
 
 func main() {
@@ -242,6 +251,12 @@ func run(args []string) int {
 		}
 	case "plan":
 		return planCommand(args[1:])
+	case "revisions":
+		if code, ok := revisionsCommand(args[1:]); ok {
+			return code
+		}
+	case "range":
+		return rangeCommand(args[1:])
 	default:
 		if strings.HasPrefix(args[0], "-") {
 			fmt.Fprintf(os.Stderr, "pitwall: unknown option %s\n\n%s\n", args[0], usage)

@@ -88,6 +88,32 @@ func Revisions(root string) []Revision {
 	return found
 }
 
+// OfferedRevisions is what the menu for rangeSide, "base" or "source", offers: the repo's revisions,
+// with the files on disk first for the source.
+func OfferedRevisions(root, rangeSide string) []Revision {
+	offered := Revisions(root)
+	if rangeSide == "source" {
+		offered = append([]Revision{{Name: WorkingCopy, Label: "the files as they are on disk"}}, offered...)
+	}
+	return offered
+}
+
+// Swap swaps the range's base and source, baseRef being the base it compares with now; the working
+// copy, never a base, swaps as HEAD.
+func (r *ChosenRange) Swap(baseRef string) {
+	source := r.Source
+	if source == "" {
+		source = "HEAD"
+	}
+	r.Base, r.Source = source, baseRef
+}
+
+// BaseRefOf is the base the chosen range compares with in the repo: the one chosen, else the first
+// of the defaults that the repo has.
+func BaseRefOf(root string, chosen ChosenRange) string {
+	return branchRangeOf(root, chosen).BaseRef
+}
+
 func isJJRepo(root string) bool {
 	_, err := os.Stat(filepath.Join(root, ".jj"))
 	return err == nil

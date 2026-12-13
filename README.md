@@ -732,7 +732,10 @@ for the end-of-turn check and for waking an idle session with a request.
     `diff` from `base`, or `source`, to the file; `commits` are those made since the session
     started, `{hash, subject, files, diff}`, `diff` only in the commits scope. `branchRange` is what
     the branch scope compares, jj's revisions included: `{baseRef, baseCommit, missingRevision,
-    source, sourceCommit, exact}`.
+    source, sourceCommit, exact, chosen}`, `chosen` whether it differs from the defaults.
+  - `pitwall revisions --json [--side base|source] <repo>`: what `/base`, or `/source`, offers in
+    the repo, `[{name, label}]`: its branches, jj bookmarks, tags and recent commits, `label` saying
+    which, or a commit's subject; for the source, the files on disk first, named `working-copy`.
   - `pitwall later --json`: the Later list of the directory's project, `[{file, title, text,
     stashedPlan}]`, `stashedPlan` the file of a plan set aside in it.
   - `pitwall queue [--open <fold key>]…`, with no lines named, queues the request on its stdin, each
@@ -742,6 +745,11 @@ for the end-of-turn check and for waking an idle session with a request.
     directory's project.
   - `pitwall replies dismiss <question>` dismisses a reply, and `pitwall later add` adds the idea on
     its stdin to the directory's Later list.
+  - `pitwall range [--default] [--base <revision>] [--source <revision>] [--exact|--fork] [--swap]
+    <repo>` changes the branch scope's range in the repo, which the pane shows too, as `/base`,
+    `/source`, `/scope branch exact|default` and Ctrl+R in their menu do: `--default` first goes
+    back to the defaults, `--exact` compares the two ends and `--fork` from where the source forked,
+    and `--swap`, last, swaps the base and the source.
 
 [`docs/how-it-works.md`](docs/how-it-works.md) explains how the parts fit together and how the viewer lays
 out and draws the pane.

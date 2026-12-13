@@ -6,11 +6,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"pitwall/internal/artifacts"
+	"pitwall/internal/changes"
 	"pitwall/internal/plans"
 	"pitwall/internal/state"
 )
@@ -276,5 +278,60 @@ func TestSessionsJSONListsTheDirectorysSessions(t *testing.T) {
 	}
 	if code, _ := runPitwall(t, "", "sessions", "--json", "--nope"); code != 2 {
 		t.Fatalf("an unknown flag exited %d", code)
+	}
+}
+
+func TestRevisionsJSONOffersWhatTheMenuDoesAndRangeChangesTheRangeThePaneShows(t *testing.T) {
+	statusFile, repo := sessionInRepo(t, "zz-test-range")
+	writeTestFile(t, filepath.Join(repo, "parser.py"), "one\n")
+	git(t, repo, "add", ".")
+	git(t, repo, "commit", "-q", "-m", "First")
+	git(t, repo, "branch", "feature")
+	git(t, repo, "tag", "v1")
+	writeTestFile(t, filepath.Join(repo, "parser.py"), "one\ntwo\n")
+	record, _ := json.Marshal(map[string]any{"cwd": repo, "timestamp": "2026-12-13T10:00:00Z", "message": map[string]any{"content": []any{
+		map[string]any{"type": "tool_use", "name": "Edit", "input": map[string]any{"file_path": filepath.Join(repo, "parser.py")}},
+	}}})
+	writeTestFile(t, filepath.Join(os.Getenv("HOME"), ".claude", "projects", "p", "zz-test-range.jsonl"), string(record)+"\n")
+	// Ranges are kept by the root git names, which on macOS is the temp dir with its symlinks resolved.
+	root := strings.TrimSpace(changes.Git(repo, "rev-parse", "--show-toplevel"))
+
+	offered := readJSON[[]revisionJSON](t, "revisions", "--json", "--side", "source", repo)
+	names := []string{}
+	for _, revision := range offered {
+		names = append(names, revision.Name)
+	}
+	if len(names) < 4 || names[0] != changes.WorkingCopy || !slices.Contains(names, "feature") || !slices.Contains(names, "main") || !slices.Contains(names, "v1") {
+		t.Fatalf("revisions offered for the source: %v", names)
+	}
+	if base := readJSON[[]revisionJSON](t, "revisions", "--json", repo); base[0].Name == changes.WorkingCopy {
+		t.Fatalf("the base was offered the files on disk: %v", base)
+	}
+
+	rangeIn := func(args ...string) changes.ChosenRange {
+		t.Helper()
+		if code, _ := runPitwall(t, "", append(append([]string{"range", "--session", "zz-test-range"}, args...), repo)...); code != 0 {
+			t.Fatalf("pitwall range %v exited %d", args, code)
+		}
+		return changes.ReadChosenRanges(statusFile)[root]
+	}
+	if chosen := rangeIn("--base", "feature", "--exact"); chosen != (changes.ChosenRange{Base: "feature", Exact: true}) {
+		t.Fatalf("after --base feature --exact: %+v", chosen)
+	}
+	if chosen := rangeIn("--fork", "--swap"); chosen != (changes.ChosenRange{Base: "HEAD", Source: "feature"}) {
+		t.Fatalf("after --fork --swap: %+v", chosen)
+	}
+	read := readJSON[changesJSON](t, "changes", "--json", "--session", "zz-test-range", "--scope", "branch")
+	if len(read.Repos) != 1 || read.Repos[0].BranchRange == nil || !read.Repos[0].BranchRange.Chosen || read.Repos[0].BranchRange.Source != "feature" {
+		t.Fatalf("changes --json after the range was chosen: %+v", read)
+	}
+	if _, kept := changes.ReadChosenRanges(statusFile)[root]; rangeIn("--default") != (changes.ChosenRange{}) || !kept {
+		t.Fatal("--default didn't go back to the defaults")
+	}
+	if _, kept := changes.ReadChosenRanges(statusFile)[root]; kept {
+		t.Fatal("the defaults were kept as a chosen range")
+	}
+	if code, _ := runPitwall(t, "", "range", "--session", "zz-test-range", "--exact", "--fork", repo); code != 2 {
+		t.Fatalf("--exact with --fork exited %d", code)
 	}
 }

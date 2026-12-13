@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"pitwall/internal/changes"
 	"pitwall/internal/later"
 	"pitwall/internal/plans"
 	"pitwall/internal/replies"
@@ -112,6 +113,52 @@ func repliesCommand(args []string) (code int, ok bool) {
 		}
 		return replies.SetDismissed(statusFile, flags.Arg(0), true)
 	}), true
+}
+
+// rangeCommand changes the session's range of the Branch scope in the repo, as /base, /source,
+// /scope branch exact|default and Ctrl+R in their menu do in the pane, which shows it too.
+func rangeCommand(args []string) int {
+	flags := flag.NewFlagSet("range", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	sessionID := flags.String("session", "", "")
+	toDefaults := flags.Bool("default", false, "")
+	base := flags.String("base", "", "")
+	source := flags.String("source", "", "")
+	exact := flags.Bool("exact", false, "")
+	fork := flags.Bool("fork", false, "")
+	swap := flags.Bool("swap", false, "")
+	if flags.Parse(args) != nil || flags.NArg() != 1 || *exact && *fork {
+		fmt.Fprintln(os.Stderr, usage)
+		return 2
+	}
+	return runAction("range", func() error {
+		statusFile, err := sessionStatusFile(*sessionID)
+		if err != nil {
+			return err
+		}
+		// Kept by the repo's root as git names it, as the pane keeps it.
+		root := strings.TrimSpace(changes.Git(flags.Arg(0), "rev-parse", "--show-toplevel"))
+		if root == "" {
+			return fmt.Errorf("no repo at %s", flags.Arg(0))
+		}
+		return changes.ChangeChosenRange(statusFile, root, func(r *changes.ChosenRange) {
+			if *toDefaults {
+				*r = changes.ChosenRange{}
+			}
+			if *base != "" {
+				r.Base = *base
+			}
+			if *source != "" {
+				r.Source = *source
+			}
+			if *exact || *fork {
+				r.Exact = *exact
+			}
+			if *swap {
+				r.Swap(changes.BaseRefOf(root, *r))
+			}
+		})
+	})
 }
 
 // runAction does what the command asks, and prints why it couldn't.
