@@ -63,6 +63,22 @@ func TestAReplyCardLetsTypingThroughCtrlYDismissesItAndEnterOpensTheRepliesTab(t
 	p.WaitFor(showsButNot([]string{"The plan's.", "Why are the tests slow?"}, "╭─"))
 }
 
+func TestWithSelectionOnEnterOpensTheRepliesTabFromAReplyCardButStillPicksASelectedOption(t *testing.T) {
+	p := selectingPane(t)
+	p.Append(p.SessionFile(".replies.md"), "## Which tab draws it?\n\nThe plan's.\n")
+	p.WaitFor(contains("╭─ Which tab draws it? "))
+	p.Press("Enter")
+	p.WaitFor(showsButNot([]string{"The plan's."}, "╭─"))
+
+	p = selectingPane(t)
+	p.Append(p.SessionFile(".replies.md"), "## Which tab draws it?\n\nThe plan's.\n")
+	p.WaitFor(contains("╭─ Which tab draws it? "))
+	p.Press("Up", "Up", "Up")
+	p.Press("Enter")
+	p.WaitFor(contains("▶ blue", "╭─ Which tab draws it? "))
+	p.inboxIs(`@4 ("Pick one: › blue")` + "\n")
+}
+
 func TestInTheRepliesTabShiftArrowsFoldAndOpenADismissedReplyAndCtrlYResetsItsFold(t *testing.T) {
 	p := paneWithReplies(t, twoReplies)
 	p.openRepliesTab()

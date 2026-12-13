@@ -281,7 +281,7 @@ func (m *Model) press(key Key) {
 			m.currentFile = &f.fileKeys[next]
 		}
 		m.currentDirectory, m.selected, m.scroll, m.scrollToSelection = nil, 0, 0, true
-	case tab == "Status" && f.replyCardShown && !f.selecting && strings.TrimSpace(m.line.Draft) == "" && key.IsEnter():
+	case tab == "Status" && f.replyCardShown && !m.selectionIsQuestionOrOption() && strings.TrimSpace(m.line.Draft) == "" && key.IsEnter():
 		m.setTab("Replies")
 	case m.fileListFocused && strings.TrimSpace(m.line.Draft) == "" && key.IsEnter():
 		m.fileListFocused, m.currentDirectory = false, nil
@@ -576,6 +576,18 @@ func (m *Model) escape() {
 		// An opened commit stays, for the Changes tab to show again.
 		m.tab, m.selected, m.scroll, m.scrollToSelection = "Status", 0, 0, true
 	}
+}
+
+// selectionIsQuestionOrOption is whether the selected Status item is a question, on which Enter opens
+// its answer box, or an option, which Enter picks. On any other item Enter does nothing, so a reply
+// card can take it.
+func (m *Model) selectionIsQuestionOrOption() bool {
+	f := &m.frame
+	if !f.selecting || len(f.render.Selectable) == 0 || !slices.Contains(f.numberedItems, m.selectedKey) {
+		return false
+	}
+	_, isQuestion := optionsOf(f.openQuestions, m.selectedKey)
+	return isQuestion || strings.Contains(m.selectedKey, " › ")
 }
 
 // commandToRun is the command Enter runs: the one chosen in the menu, else the one the line starts with.
