@@ -18,6 +18,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"pitwall/internal/agents"
 	"pitwall/internal/artifacts"
@@ -33,6 +34,11 @@ import (
 	"pitwall/internal/status"
 	"pitwall/internal/ui"
 )
+
+// resetLineFeedNewLineMode turns off LNM, under which a line feed also returns the carriage. The
+// renderer moves down a row with a bare line feed and counts on the column staying put. bb.app's
+// terminal, xterm.js with convertEol, starts with LNM set, and rows drawn there went to column 0.
+var resetLineFeedNewLineMode = ansi.ResetModeLineFeedNewLine
 
 const usage = `usage: pitwall [<session id> | --resume [<session id>]]
        pitwall claude|kimi [--resume [<session id>]]
@@ -266,6 +272,7 @@ func view(sessionID, agent, resumeSessionID string) int {
 	if address := os.Getenv("PITWALL_PPROF"); address != "" {
 		go http.ListenAndServe(address, nil)
 	}
+	fmt.Print(resetLineFeedNewLineMode)
 	program := tea.NewProgram(model)
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGUSR1)
