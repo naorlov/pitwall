@@ -12,7 +12,7 @@ paths with the file tools, and never `cd` into the state dir: a session started 
 stay there. The status file holds a `# Goal` line, a `# Waiting on you` list,
 and a `# Steps` checklist of `- [x]` done, `- [>]` in progress, `- [~]` paused (the
 current step while the session is idle) and `- [ ]` planned items, one short line each,
-with substeps indented under the current step. Keep finished steps in the file; the viewer
+with substeps indented under the current step, two spaces a level, three levels at most. Keep finished steps in the file; the viewer
 folds them. Show it in a pane beside yours with `~/.claude/bin/pitwall <session id>`;
 in Rex, `rex split -b "$REX_BLOCK" --split=right -- ~/.claude/bin/pitwall <session id>`, then
 give it two thirds of the width with `rex api call session.resize_pane` (`direction` horizontal,
