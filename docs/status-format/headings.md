@@ -14,7 +14,7 @@ Any heading level, in any case, names a section
 # Steps
   - [x] A substep before any step is a step
 - [x] Done
-      - [ ] Any indent makes a substep, one level deep
+      - [ ] Any indent makes a substep
 - [X] A capital X is no step
 -[x] Nor is a missing space
 * [x] Nor a star

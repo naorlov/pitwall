@@ -17,7 +17,7 @@
       "substeps": [
         {
           "state": " ",
-          "text": "Any indent makes a substep, one level deep"
+          "text": "Any indent makes a substep"
         }
       ]
     },

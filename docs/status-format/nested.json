@@ -1,0 +1,137 @@
+{
+  "goal": "Move the archive to the new box",
+  "questions": [],
+  "nothing_waits": [],
+  "steps": [
+    {
+      "state": "x",
+      "text": "Plan the move",
+      "substeps": [
+        {
+          "state": "x",
+          "text": "Hidden, as a step that is not current shows no substeps"
+        }
+      ]
+    },
+    {
+      "state": "\u003e",
+      "text": "Copy the folders",
+      "substeps": [
+        {
+          "state": "x",
+          "text": "List them"
+        },
+        {
+          "state": "~",
+          "text": "Copy each, a substep one level in",
+          "substeps": [
+            {
+              "state": "x",
+              "text": "photos/, two levels in, under an odd indent"
+            },
+            {
+              "state": "x",
+              "text": "music/"
+            },
+            {
+              "state": "x",
+              "text": "books/"
+            },
+            {
+              "state": "\u003e",
+              "text": "archive/",
+              "substeps": [
+                {
+                  "state": "\u003e",
+                  "text": "its first half, three levels in, under a tab and two spaces"
+                },
+                {
+                  "state": " ",
+                  "text": "its second half"
+                }
+              ]
+            },
+            {
+              "state": " ",
+              "text": "cloud/, two levels in again: its tab reaches four columns, short of five"
+            }
+          ]
+        },
+        {
+          "state": "~",
+          "text": "Check the copies, all of whose substeps are done",
+          "substeps": [
+            {
+              "state": "x",
+              "text": "sizes",
+              "substeps": [
+                {
+                  "state": "x",
+                  "text": "Hidden, as sizes is not current"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "state": "x",
+          "text": "Clean up, done while a substep is still in progress",
+          "substeps": [
+            {
+              "state": "\u003e",
+              "text": "the temp folder"
+            }
+          ]
+        },
+        {
+          "state": " ",
+          "text": "Hidden substeps follow, as this step is not current",
+          "substeps": [
+            {
+              "state": " ",
+              "text": "two levels in",
+              "substeps": [
+                {
+                  "state": " ",
+                  "text": "three levels in"
+                },
+                {
+                  "state": " ",
+                  "text": "four levels in, read as the third"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "state": " ",
+      "text": "Delete the originals"
+    }
+  ],
+  "contradictions": [
+    "`Check the copies, all of whose substeps are done` is not [x] although all its substeps are [x]",
+    "`Clean up, done while a substep is still in progress` is [x] while a substep is still [\u003e] or [~]"
+  ],
+  "progress": "1/3 ◼ Copy the folders › Copy each, a substep one level in › archive/ › its first half, three levels in, under a tab and two spaces › Check the copies, all of whose substeps are done",
+  "lines": [
+    "@1  Move the archive to the new box",
+    "    ",
+    "@2  ✓ Plan the move",
+    "@3  ▶ Copy the folders",
+    "@4     ✓ List them",
+    "@5     ▷ Copy each, a substep one level in",
+    "          ✓ 2 done: photos/, two levels in, under an odd indent · music/",
+    "@6        ✓ books/",
+    "@7        ▶ archive/",
+    "@8           ▶ its first half, three levels in, under a tab and two spaces",
+    "@9           ○ its second half",
+    "@10       ○ cloud/, two levels in again: its tab reaches four columns, short of five",
+    "@11    ! Check the copies, all of whose substeps are done",
+    "@12       ✓ sizes",
+    "@13    ! Clean up, done while a substep is still in progress",
+    "@14    ○ Hidden substeps follow, as this step is not current",
+    "@15 ○ Delete the originals"
+  ]
+}

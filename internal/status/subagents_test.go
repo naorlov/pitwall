@@ -94,3 +94,20 @@ func TestASubagentMayNotStopWithAStepInProgressOrStepsThatContradictThemselves(t
 		t.Errorf("a paused step is how a subagent stops early: %v", reasons)
 	}
 }
+
+func TestASubagentsStepsKeepTheirOwnNestingUnderTheHandedOverStep(t *testing.T) {
+	statusFile := writeStatusAndSubagentFiles(t, "# Steps\n- [>] Port → porter\n",
+		map[string]string{"porter": "# Steps\n- [>] Status tests\n  - [>] the clock\n    - [~] its zone\n      - [ ] summer time\n"})
+	s := Parse(mustRead(t, statusFile))
+	s.ReadSubagentFiles(statusFile)
+	var texts []string
+	for _, line := range Layout(s, LayoutOptions{Width: 80}) {
+		texts = append(texts, line.Text)
+	}
+	if strings.Join(texts, "\n") != "▶ Port → porter\n   porter\n   ▶ Status tests\n      ▶ the clock\n         ▷ its zone\n            ○ summer time" {
+		t.Fatalf("laid out\n%s", strings.Join(texts, "\n"))
+	}
+	if got := s.Progress(); got != "0/1 ◼ Port → porter › Status tests › the clock › its zone" {
+		t.Fatalf("progress %q", got)
+	}
+}

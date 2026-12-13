@@ -79,6 +79,13 @@ def test_steps_that_contradict_themselves_block_the_turn(home: Path) -> None:
     assert "contradict themselves" in claude_block_reason(run_gate(home, {"transcript_path": str(transcript)}))
 
 
+def test_a_substep_that_contradicts_its_own_substeps_blocks_the_turn(home: Path) -> None:
+    status_file(home).write_text("# Goal\nShip it\n\n# Waiting on you\n- Which parser?\n\n# Steps\n- [>] Write the parser\n  - [~] Its tests\n    - [x] the clock\n")
+    mark_waiter_running(home)
+    transcript = claude_transcript(home, ("Write", {"file_path": str(status_file(home))}))
+    assert "`Its tests` is not [x] although all its substeps are [x]" in claude_block_reason(run_gate(home, {"transcript_path": str(transcript)}))
+
+
 def test_a_current_step_with_nothing_under_waiting_on_you_blocks_the_turn(home: Path) -> None:
     status_file(home).write_text("# Goal\nShip it\n\n# Waiting on you\n\n# Steps\n- [>] Write the parser\n")
     mark_waiter_running(home)

@@ -48,9 +48,14 @@ var (
 		`( (at the moment|right now|for now|yet|so far|currently|at this time|pending|needed|required|waiting|to do|from you))*\)?[.!]?|[-—–]+)$`)
 )
 
+// deepestSubstep is how many levels substeps nest under a top-level step; a deeper indent reads as the last.
+const deepestSubstep = 3
+
 func Parse(text string) Status {
 	var status Status
 	section := ""
+	// The indents of the substeps a deeper one would go under, outermost first: each the last substep of the one before.
+	var openIndents []int
 	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
 		step := stepPattern.FindStringSubmatch(line)
 		trimmed := strings.TrimLeftFunc(line, unicode.IsSpace)
@@ -59,15 +64,25 @@ func Parse(text string) Status {
 			section = strings.ToLower(strings.TrimSpace(strings.TrimLeft(line, "# ")))
 		case step != nil && section == "steps":
 			added := Step{State: step[2], Text: step[3]}
-			if step[1] != "" && len(status.Steps) > 0 {
-				last := &status.Steps[len(status.Steps)-1]
-				last.Substeps = append(last.Substeps, added)
-			} else {
+			indent := columns(step[1])
+			if indent == 0 || len(status.Steps) == 0 {
 				if handedOver := handedOverPattern.FindStringSubmatch(added.Text); handedOver != nil {
 					added.Subagent = handedOver[1]
 				}
 				status.Steps = append(status.Steps, added)
+				openIndents = nil
+				break
 			}
+			for len(openIndents) > 0 && openIndents[len(openIndents)-1] >= indent {
+				openIndents = openIndents[:len(openIndents)-1]
+			}
+			openIndents = openIndents[:min(len(openIndents), deepestSubstep-1)]
+			parent := &status.Steps[len(status.Steps)-1]
+			for range openIndents {
+				parent = &parent.Substeps[len(parent.Substeps)-1]
+			}
+			parent.Substeps = append(parent.Substeps, added)
+			openIndents = append(openIndents, indent)
 		case section == "waiting on you" && strings.HasPrefix(trimmed, "- "):
 			indent := ""
 			if trimmed != line {
@@ -96,6 +111,19 @@ func Parse(text string) Status {
 	}
 	status.WaitingOnYou = questionsOnly
 	return status
+}
+
+// columns is how far in an indent reaches, a tab to the next multiple of four, as in Markdown.
+func columns(indent string) int {
+	reach := 0
+	for _, r := range indent {
+		if r == '\t' {
+			reach += 4 - reach%4
+		} else {
+			reach++
+		}
+	}
+	return reach
 }
 
 func isOption(item string) bool {
@@ -127,7 +155,7 @@ func (s Status) CurrentSteps() []Step {
 	return current
 }
 
-// StepContradiction says how a top-level step contradicts its substeps, or is empty.
+// StepContradiction says how a step contradicts its substeps, or is empty.
 func StepContradiction(step Step) string {
 	if len(step.Substeps) == 0 {
 		return ""
@@ -146,8 +174,9 @@ func StepContradiction(step Step) string {
 	return ""
 }
 
-// Contradictions are what make the main agent's steps contradict themselves, one line each. A step
-// handed over to a subagent takes its state from the subagent's file, so it is left to that file's own.
+// Contradictions are what make the main agent's steps contradict themselves, one line each, at every
+// level. A step handed over to a subagent takes its state from the subagent's file, so it is left to that
+// file's own.
 func (s Status) Contradictions() []string {
 	var found []string
 	if current := s.CurrentSteps(); len(current) > 1 {
@@ -157,31 +186,42 @@ func (s Status) Contradictions() []string {
 		}
 		found = append(found, fmt.Sprintf("%d top-level steps are [>] or [~]: %s", len(current), strings.Join(quoted, "; ")))
 	}
-	for _, step := range s.Steps {
-		if contradiction := StepContradiction(step); contradiction != "" && !step.IsHandedOver() {
-			found = append(found, contradiction)
+	var check func(steps []Step)
+	check = func(steps []Step) {
+		for _, step := range steps {
+			if step.IsHandedOver() {
+				continue
+			}
+			if contradiction := StepContradiction(step); contradiction != "" {
+				found = append(found, contradiction)
+			}
+			check(step.Substeps)
 		}
 	}
+	check(s.Steps)
 	return found
 }
 
-// Progress is the top-level steps done out of the total, and the current step with its current substeps.
+// Progress is the top-level steps done out of the total, and the current step with its current
+// substeps, each followed by its own.
 func (s Status) Progress() string {
 	done := 0
-	var current []string
 	for _, step := range s.Steps {
 		if step.State == "x" {
 			done++
 		}
-		if step.IsCurrent() {
-			current = append(current, step.Text)
-			for _, sub := range step.Substeps {
-				if sub.IsCurrent() {
-					current = append(current, sub.Text)
-				}
+	}
+	var current []string
+	var addCurrent func(steps []Step)
+	addCurrent = func(steps []Step) {
+		for _, step := range steps {
+			if step.IsCurrent() {
+				current = append(current, step.Text)
+				addCurrent(step.Substeps)
 			}
 		}
 	}
+	addCurrent(s.Steps)
 	line := strings.Join(current, " › ")
 	if line == "" {
 		line = "no step in progress"

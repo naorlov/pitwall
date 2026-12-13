@@ -161,8 +161,8 @@ a comment on them names them `@N-M`, the first item to the last, followed by the
 first, and ↑/↓, a click or Esc go back to one. A line of only `@N` moves the selection to that item and leaves the line
 empty for the comment. Enter with nothing typed picks a selected option, or opens the answer box on a
 question; → opens a folded run and ← folds it again. A folded run's line takes no comment: with it
-selected, the input line shows only once you type, and what you type is a request. ← on the current
-step, or on any line under it, folds its substeps away, leaving its line with `▶` in the margin and
+selected, the input line shows only once you type, and what you type is a request. ← on a current
+step, or on any line under it, folds away the substeps of the innermost one, leaving its line with `▶` in the margin and
 how many of them are done, `· 4 of 12 done`; → opens them again, and so does a click on its mark. Esc or Ctrl+R turns selection off, and ↑/↓ recall
 earlier requests again. Set `PITWALL_SELECTION=on` in the environment to start every pane with
 selection on.

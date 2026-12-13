@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -39,15 +40,17 @@ type stepWithItem struct {
 	step status.Step
 }
 
-// everyStep is each step and substep with its item, as status.Layout names it.
+// everyStep is each step and substep, at every level, with its item, as status.Layout names it.
 func everyStep(s status.Status) []stepWithItem {
 	var steps []stepWithItem
-	for _, step := range s.Steps {
-		steps = append(steps, stepWithItem{step.Text, step})
-		for _, substep := range step.Substeps {
-			steps = append(steps, stepWithItem{status.StepItem(substep.Text, step.Subagent), substep})
+	var add func(from []status.Step, subagent string)
+	add = func(from []status.Step, subagent string) {
+		for _, step := range from {
+			steps = append(steps, stepWithItem{status.StepItem(step.Text, subagent), step})
+			add(step.Substeps, cmp.Or(subagent, step.Subagent))
 		}
 	}
+	add(s.Steps, "")
 	return steps
 }
 

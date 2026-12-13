@@ -212,6 +212,33 @@ func TestLeftFoldsACurrentStepFromAnyOfItsSubstepsAndRightOpensIt(t *testing.T) 
 	p.WaitFor(contains("○ next", "4 done: sub 1"))
 }
 
+func TestLeftFoldsTheInnermostCurrentStepAboveTheSelectedLineEachLevelThreeColumnsIn(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.Write(p.StatusFile(), "# Steps\n- [>] Copy\n  - [x] list\n  - [~] each\n    - [x] photos\n    - [>] archive\n- [ ] Delete\n")
+	p.Open()
+	rows := strings.Split(p.WaitFor(contains("▶ archive")), "\n")
+	for text, in := range map[string]int{"✓ list": 3, "✓ photos": 6} {
+		if row, copying := rows[yOfRowWith(t, rows, text)], rows[yOfRowWith(t, rows, "▶ Copy")]; DisplayWidth(row[:strings.Index(row, text)])-DisplayWidth(copying[:strings.Index(copying, "▶ Copy")]) != in {
+			t.Fatalf("%q isn't %d columns in from its top-level step:\n%s", text, in, strings.Join(rows, "\n"))
+		}
+	}
+	p.clickRow(yOfRowWith(t, rows, "✓ photos"))
+	p.Press("Left")
+	if text := p.WaitFor(contains("▷ each · 1 of 2 done")); strings.Contains(text, "photos") || !strings.Contains(text, "✓ list") {
+		t.Fatalf("not the inner step folded:\n%s", text)
+	}
+	if highlighted := p.HighlightedRows(); len(highlighted) != 1 || !strings.Contains(highlighted[0], "▷ each") {
+		t.Fatalf("selected %q, not the folded step", highlighted)
+	}
+	p.Press("Up")
+	p.Press("Left")
+	p.WaitFor(contains("▶ Copy · 1 of 2 done"))
+	p.Press("Right")
+	if text := p.WaitFor(contains("✓ list")); !strings.Contains(text, "▷ each · 1 of 2 done") {
+		t.Fatalf("opening the step opened the one under it:\n%s", text)
+	}
+}
+
 func TestAClickOnACurrentStepsMarkFoldsItAndOneOnItsTextOnlySelectsIt(t *testing.T) {
 	p := paneWithFinishedSubsteps(t)
 	y := yOfRowWith(t, p.Rows(), "▶ C")
