@@ -29,6 +29,8 @@ type HookInput struct {
 	ToolInput      json.RawMessage `json:"tool_input"`
 	ToolOutput     json.RawMessage `json:"tool_output"`
 	Cwd            string          `json:"cwd"`
+	// Set when a Claude Code subagent made the tool call.
+	AgentID string `json:"agent_id"`
 }
 
 type Agent interface {

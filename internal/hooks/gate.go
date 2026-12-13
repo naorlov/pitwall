@@ -32,9 +32,10 @@ const InboxHeader = "The user queued these requests in the pitwall pane:"
 // not gated, nor is a turn the user paused from the pane. Each turn's end, and each status write in
 // Kimi, first hands the agent the next comment on a plan or an artifact once it has answered the last.
 //
-// Kimi Code, having no plugin, also runs it before and after tool calls, as PreToolUse and
-// PostToolUse: to deny every call while a pause waits, and to hand over the inbox with the result
-// of a status write.
+// Both agents also run it before tool calls, as PreToolUse: to deny every call but a read or a status write while requests
+// delivered since the last status write wait to be taken into the status file. Kimi Code, having no
+// plugin, also runs it there to deny every call while a pause waits, and after tool calls, as
+// PostToolUse, to hand over the inbox with the result of a status write.
 func Gate(agent agents.Agent, stdin io.Reader, stdout, stderr io.Writer) int {
 	var input agents.HookInput
 	if err := json.NewDecoder(stdin).Decode(&input); err != nil {
@@ -47,7 +48,7 @@ func Gate(agent agents.Agent, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	switch {
 	case input.HookEventName == "PreToolUse":
-		if !denyWhilePaused(path, stdout) {
+		if !denyWhilePaused(path, stdout) && !denyToolCallsBeforeStatusRewrite(agent, input, path, stdout) {
 			denyBuiltinTaskTrackingTools(agent, input, path, stdout)
 		}
 	case input.HookEventName == "PostToolUse":
@@ -180,6 +181,45 @@ func denyWhilePaused(path string, stdout io.Writer) bool {
 		"permissionDecisionReason": "The user paused this session from the pitwall pane. Make no more tool calls, and end your turn now.",
 	}})
 	return true
+}
+
+// denyToolCallsBeforeStatusRewrite denies every tool call but a read or a status write, once requests were delivered after
+// the status file was last written, so the pane shows what the agent made of them before it acts on
+// them. A subagent can't write the status file, so its calls go through.
+func denyToolCallsBeforeStatusRewrite(agent agents.Agent, input agents.HookInput, path string, stdout io.Writer) bool {
+	if input.AgentID != "" || agent.ReadingTools()[input.ToolName] || isStatusUpkeep(toolCallFromHookInput(input)) {
+		return false
+	}
+	delivered, err := os.Stat(state.SessionFile(path, "delivered"))
+	if err != nil {
+		return false
+	}
+	if written, err := os.Stat(path); err != nil || !delivered.ModTime().After(written.ModTime()) {
+		return false
+	}
+	agents.WriteJSON(stdout, map[string]any{"hookSpecificOutput": map[string]string{
+		"permissionDecision": "deny",
+		"permissionDecisionReason": fmt.Sprintf("Requests from the pane reached you after your last write to the live status file %s. "+
+			"Rewrite it first: take the answered questions out of Waiting on you, and add, change or tick the steps "+
+			"the requests settle; put the reply to a request that only asks for information in replies.md. Then carry on.", path),
+	}})
+	return true
+}
+
+// toolCallFromHookInput is the call a PreToolUse hook asks about; Claude Code names its file file_path, and
+// Kimi Code path, often relative.
+func toolCallFromHookInput(input agents.HookInput) agents.ToolCall {
+	var toolInput struct {
+		FilePath string `json:"file_path"`
+		Path     string `json:"path"`
+		Command  string `json:"command"`
+	}
+	json.Unmarshal(input.ToolInput, &toolInput)
+	call := agents.ToolCall{Name: input.ToolName, FilePath: toolInput.FilePath, Command: toolInput.Command}
+	if toolInput.Path != "" {
+		call.FilePath = editedFile(input)
+	}
+	return call
 }
 
 func denyBuiltinTaskTrackingTools(agent agents.Agent, input agents.HookInput, path string, stdout io.Writer) {

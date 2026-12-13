@@ -239,6 +239,38 @@ def test_kimi_a_subagents_stop_is_not_gated_and_leaves_the_inbox(home: Path) -> 
     assert kimi_status_file(home).with_suffix(".inbox").exists()
 
 
+def deliver_after_the_status_write(status: Path) -> None:
+    status.with_suffix(".delivered").write_text("also parse dates\n")
+    written = status.stat().st_mtime
+    os.utime(status.with_suffix(".delivered"), (written + 1, written + 1))
+
+
+def permission_decision(result: subprocess.CompletedProcess) -> str:
+    return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"] if result.stdout.strip() else ""
+
+
+def test_edit_is_denied_until_status_is_rewritten_after_delivered_requests(home: Path) -> None:
+    status_file(home).write_text(FINISHED_STATUS)
+    deliver_after_the_status_write(status_file(home))
+    edit = {"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": {"file_path": str(home / "parser.py")}}
+    result = run_gate(home, edit)
+    assert permission_decision(result) == "deny"
+    assert "Rewrite it first" in json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+    for allowed in ({"tool_name": "Read", "tool_input": {"file_path": str(home / "parser.py")}},
+                    {"tool_name": "Write", "tool_input": {"file_path": str(status_file(home))}},
+                    {"tool_name": "Edit", "tool_input": {"file_path": str(home / "parser.py")}, "agent_id": "subagent-1"}):
+        assert permission_decision(run_gate(home, {"hook_event_name": "PreToolUse", **allowed})) == ""
+    later = status_file(home).with_suffix(".delivered").stat().st_mtime + 1
+    os.utime(status_file(home), (later, later))
+    assert permission_decision(run_gate(home, edit)) == ""
+
+
+def test_work_is_not_denied_when_nothing_was_delivered(home: Path) -> None:
+    status_file(home).write_text(FINISHED_STATUS)
+    edit = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "make"}}
+    assert permission_decision(run_gate(home, edit)) == ""
+
+
 def test_kimi_a_status_write_delivers_the_inbox_with_its_result(home: Path) -> None:
     kimi_status_file(home).write_text(FINISHED_STATUS)
     kimi_status_file(home).with_suffix(".inbox").write_text("also parse dates\n")
@@ -267,6 +299,17 @@ def test_kimi_a_pause_from_the_pane_denies_every_tool_call(home: Path) -> None:
     assert run_kimi_hook(home, read).stdout == ""
     kimi_status_file(home).with_suffix(".pause").touch()
     assert json.loads(run_kimi_hook(home, read).stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_kimi_requests_delivered_after_the_last_status_write_deny_an_edit_but_not_a_status_write(home: Path) -> None:
+    kimi_status_file(home).write_text(FINISHED_STATUS)
+    deliver_after_the_status_write(kimi_status_file(home))
+    call = json.loads(kimi_fixture(home, "hooks/PreToolUse.json"))
+    assert run_kimi_hook(home, call).stdout == ""
+    edit = call | {"tool_name": "Edit", "tool_input": {"path": "notes.txt"}}
+    assert permission_decision(run_kimi_hook(home, edit)) == "deny"
+    status_write = call | {"tool_name": "Write", "tool_input": {"path": str(kimi_status_file(home))}}
+    assert run_kimi_hook(home, status_write).stdout == ""
 
 
 @pytest.mark.parametrize("tool_name", ["CreateGoal", "TodoList"])

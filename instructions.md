@@ -25,7 +25,9 @@ user types in the pane is queued in `inbox` in the session's folder, and is hand
 emptied, as the end of this section says for each agent. Turn each
 item into plan changes (steps added, changed or ticked, or a question under Waiting on you), or,
 for a question that only asks for information, a reply in the replies file, below; never quote
-the user or say who asked for a step. An `@N` in a request is followed by the
+the user or say who asked for a step. Rewrite the status file before acting on what arrived,
+taking answered questions out of Waiting on you: until you do, the gate denies every tool call
+but reads and writes to pitwall's files. An `@N` in a request is followed by the
 quoted text of the item it named in the pane, which may show an older plan than the file's; go
 by that text, not by what item N is now, even if the item has since changed or gone. An `@N-M`
 names lines N to M and is followed by the quoted text of line N only; a diff's `<path>:<line>-<line>`
