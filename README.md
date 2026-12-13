@@ -219,6 +219,13 @@ an even pace (`+1@5h`; below zero is ahead of pace). `/usage-place` steps throug
 the tabs' line, the footer, both, or nowhere. Both choices are kept in `settings.json` as
 `usage_view` and `usage_place`. A figure more than 10 minutes old is dimmed whole.
 
+The session's project shows dimmed too, as what it is named after: its repo's origin as
+`github.com:naorlov/status-pane`, or the directory it started in outside a repo, such as `~`.
+`/project-place` steps through where: the end of the tabs' line, before the rate limits; the Claude
+tab's frame, after its working directory; the footer; the tabs' line only in Plan, Artifacts and
+Later, whose files are the project's; or nowhere. It is kept in `settings.json` as `project_place`,
+and gives way when the line has no room for it.
+
 Claude Code gives its rate limits only to the status line command, so the install sets
 `pitwall statusline` as it, which keeps them in `ratelimits.json` in the session's folder and prints nothing;
 a status line already set is wrapped, `pitwall statusline -- '<your command>'`, and still shows. An

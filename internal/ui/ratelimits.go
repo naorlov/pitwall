@@ -68,8 +68,8 @@ func (m *Model) rateLimitSegments() []Segment {
 }
 
 // drawRateLimits draws segments at the right end of row y, after the used columns: all of them, or
-// the first alone when they don't all fit, or none.
-func drawRateLimits(screen *Screen, y, usedColumns, width int, segments []Segment) {
+// the first alone when they don't all fit, or none. It returns the column they start at, width-1 for none.
+func drawRateLimits(screen *Screen, y, usedColumns, width int, segments []Segment) int {
 	for _, shown := range [][]Segment{segments, segments[:min(len(segments), 1)]} {
 		total := 0
 		for _, segment := range shown {
@@ -79,10 +79,12 @@ func drawRateLimits(screen *Screen, y, usedColumns, width int, segments []Segmen
 			continue
 		}
 		x := width - 1 - total
+		start := x
 		for _, segment := range shown {
 			screen.AddStr(y, x, segment.Text, segment.Attr)
 			x += DisplayWidth(segment.Text)
 		}
-		return
+		return start
 	}
+	return width - 1
 }

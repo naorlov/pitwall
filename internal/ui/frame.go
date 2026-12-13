@@ -922,7 +922,7 @@ func (m *Model) render() {
 		ArtifactsShown:          tab == "Artifacts", HasArtifacts: f.hasArtifacts(), ArtifactPicked: tab == "Artifacts" && fileExists(m.currentPlanEntry()),
 		HasThoughts: f.hasThoughts, LaterShown: tab == "Later", IdeaAtCaret: f.caretIdeaFile != "", RepliesShown: tab == "Replies",
 		HasReplies: len(f.replies) > 0, NotDismissedReplyCount: waitingIn["Replies"],
-		PauseState: pauseState, NotifyLevel: m.notifyLevel, UsageView: m.usageView, UsagePlace: m.usagePlace, AgentName: agentName, Offer: f.offer != nil,
+		PauseState: pauseState, NotifyLevel: m.notifyLevel, UsageView: m.usageView, UsagePlace: m.usagePlace, ProjectPlace: m.projectPlace, AgentName: agentName, Offer: f.offer != nil,
 		HasStartedAgent: m.claude != nil, ClaudeShown: tab == "Claude", TrustAsked: m.trustAsked, CanSwitchAgent: m.claude != nil && m.StartAgent != nil, FileShown: f.shownFile != nil, HiddenRepoCount: f.hiddenRepoCount,
 		FoldableDocumentShown: f.document != nil && m.tab != "Later" && !f.planDraftShown,
 	}
@@ -984,17 +984,28 @@ func (m *Model) render() {
 	endPart = m.profile.part("draw")
 	f.shown = Draw(screen, drawnBody, bottom, m.scroll, headerRows, options)
 	endPart()
+	tabsWidth, footerWidth := 0, DisplayWidth(bottom[len(bottom)-1].Text)
+	for _, segment := range tabs {
+		tabsWidth += DisplayWidth(segment.Text)
+	}
+	// Where the project ends on each line: the right edge, or two columns before the rate limits.
+	tabsRight, footerRight := width-1, width-1
 	if rateLimits := m.rateLimitSegments(); len(rateLimits) > 0 {
 		if m.usagePlace == "top" || m.usagePlace == "both" {
-			tabsWidth := 0
-			for _, segment := range tabs {
-				tabsWidth += DisplayWidth(segment.Text)
+			if x := drawRateLimits(screen, 0, tabsWidth, width, rateLimits); x < width-1 {
+				tabsRight = x - 2
 			}
-			drawRateLimits(screen, 0, tabsWidth, width, rateLimits)
 		}
 		if m.usagePlace == "footer" || m.usagePlace == "both" {
-			drawRateLimits(screen, height-1, DisplayWidth(bottom[len(bottom)-1].Text), width, rateLimits)
+			if x := drawRateLimits(screen, height-1, footerWidth, width, rateLimits); x < width-1 {
+				footerRight = x - 2
+			}
 		}
+	}
+	if m.projectOnTabsLine(tab) {
+		drawProject(screen, 0, tabsWidth, tabsRight, m.projectLabel())
+	} else if m.projectPlace == "footer" {
+		drawProject(screen, height-1, footerWidth, footerRight, m.projectLabel())
 	}
 	// The sides of the boxes take the border's look, not their text's.
 	if box.hasSides(width - 1) {

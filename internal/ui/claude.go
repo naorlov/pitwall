@@ -404,12 +404,16 @@ func (m *Model) drawClaude(f *frame, top, rows int) {
 	m.claudeSized = true
 	m.claude.Resize(width, height)
 	f.screen.AddStr(top, 0, "╭"+strings.Repeat("─", width)+"╮", Dim)
-	if path := changes.TildePath(m.sessionReader.LatestCwd); path != "" {
+	label := changes.TildePath(m.sessionReader.LatestCwd)
+	if project := m.projectLabel(); m.projectPlace == "agent-frame" && project != "" {
+		label = strings.TrimPrefix(label+" · "+project, " · ")
+	}
+	if label != "" {
 		room := width - 4
-		if overflow := DisplayWidth(path) - room; overflow > 0 {
-			path = ansi.TruncateLeft(path, overflow+1, "…")
+		if overflow := DisplayWidth(label) - room; overflow > 0 {
+			label = ansi.TruncateLeft(label, overflow+1, "…")
 		}
-		f.screen.AddNStr(top, 2, " "+path+" ", width-2, Dim)
+		f.screen.AddNStr(top, 2, " "+label+" ", width-2, Dim)
 	}
 	for y := range height {
 		f.screen.AddStr(top+1+y, 0, "│", Dim)

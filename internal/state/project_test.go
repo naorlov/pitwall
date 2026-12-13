@@ -26,6 +26,21 @@ func TestProjectNameOfRemoteNamesEveryAddressOfARepoAlike(t *testing.T) {
 	}
 }
 
+func TestRemoteHostPathWritesEveryAddressOfARepoAsHostColonPath(t *testing.T) {
+	for url, want := range map[string]string{
+		"git@github.com:team/app.git":           "github.com:team/app",
+		"https://github.com/team/app.git":       "github.com:team/app",
+		"https://user@GitHub.com/team/app.git/": "github.com:team/app",
+		"ssh://git@github.com:22/team/app.git":  "github.com:team/app",
+		"ssh://desktop/home/someone/src/app":    "desktop:home/someone/src/app",
+		"/srv/git/notes.git":                    "/srv/git/notes",
+	} {
+		if got := RemoteHostPath(url); got != want {
+			t.Errorf("RemoteHostPath(%q) = %q, want %q", url, got, want)
+		}
+	}
+}
+
 func TestTheHomeNamesTheSameProjectOnEveryMachine(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

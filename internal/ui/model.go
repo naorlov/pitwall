@@ -174,6 +174,8 @@ type Model struct {
 	settingsFile string
 	// How the rate-limit windows are worded and where they show, as settingsFile keeps them.
 	usageView, usagePlace string
+	// Where the session's project shows, as settingsFile keeps it.
+	projectPlace string
 	// Claude Code's rate limits as `pitwall statusline` last kept them for the session, and that file's mtime.
 	claudeRateLimits      ratelimits.Reading
 	claudeRateLimitsMtime time.Time
@@ -293,6 +295,7 @@ func newModel(path string, agent agents.Process) *Model {
 		update:                   newUpdateState(CloneDir()),
 		usageView:                saved.UsageView,
 		usagePlace:               saved.UsagePlace,
+		projectPlace:             saved.ProjectPlace,
 		settingsFile:             defaultSettingsPath(),
 		opener:                   linkOpener(),
 		now:                      time.Now,

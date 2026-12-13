@@ -18,7 +18,14 @@ type settings struct {
 	// ratelimits.Places, the first of each when unset.
 	UsageView  string `json:"usage_view,omitempty"`
 	UsagePlace string `json:"usage_place,omitempty"`
+	// Where the session's project shows: one of projectPlaces, the first when unset.
+	ProjectPlace string `json:"project_place,omitempty"`
 }
+
+// projectPlaces are where the pane shows the session's project, in the order /project-place steps
+// through them: the tabs' line, the Claude tab's frame, the footer, the tabs' line only in Plan,
+// Artifacts and Later, or nowhere.
+var projectPlaces = []string{"top", "agent-frame", "footer", "top-plan-artifacts-later", "none"}
 
 // defaultSettingsPath is settings.json, shared with the other machines the state dir syncs with,
 // unless this machine keeps its settings to itself.
@@ -37,6 +44,9 @@ func readSettings(path string) settings {
 	}
 	if indexOf(ratelimits.Places, saved.UsagePlace) < 0 {
 		saved.UsagePlace = ratelimits.Places[0]
+	}
+	if indexOf(projectPlaces, saved.ProjectPlace) < 0 {
+		saved.ProjectPlace = projectPlaces[0]
 	}
 	return saved
 }
@@ -74,4 +84,10 @@ func (m *Model) stepUsageView() {
 func (m *Model) stepUsagePlace() {
 	m.usagePlace = nextOf(ratelimits.Places, m.usagePlace)
 	m.saveSetting(func(saved *settings) { saved.UsagePlace = m.usagePlace })
+}
+
+// stepProjectPlace shows the session's project in the next place, and saves that.
+func (m *Model) stepProjectPlace() {
+	m.projectPlace = nextOf(projectPlaces, m.projectPlace)
+	m.saveSetting(func(saved *settings) { saved.ProjectPlace = m.projectPlace })
 }

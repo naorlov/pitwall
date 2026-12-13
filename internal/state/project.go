@@ -147,6 +147,26 @@ var scpLikeRemote = regexp.MustCompile(`^([^/:]+):(.*)$`)
 // ProjectNameOfRemote is a remote's URL as a project name: scheme, user, port and .git dropped, the
 // : of an scp-like address read as /, so every way of writing one repo's address names one project.
 func ProjectNameOfRemote(url string) string {
+	host, path := remoteHostAndPath(url)
+	if strings.HasPrefix(path, "/") {
+		return dashed(path)
+	}
+	return dashed(strings.Trim(host+"/"+path, "/"))
+}
+
+// RemoteHostPath is a remote's URL as host:path, scheme, user, port and .git dropped, however the URL
+// was written; a remote on this machine is its path.
+func RemoteHostPath(url string) string {
+	host, path := remoteHostAndPath(url)
+	if strings.HasPrefix(path, "/") || host == "" {
+		return path
+	}
+	return host + ":" + path
+}
+
+// remoteHostAndPath are a remote's host, in lower case, and its path there, without scheme, user,
+// port, .git or the slashes around it; a remote on this machine is only its path, from its /.
+func remoteHostAndPath(url string) (host, path string) {
 	address := strings.TrimSpace(url)
 	if scheme, rest, ok := strings.Cut(address, "://"); ok && !strings.Contains(scheme, "/") {
 		address = rest
@@ -154,13 +174,12 @@ func ProjectNameOfRemote(url string) string {
 		address = match[1] + "/" + match[2]
 	}
 	if strings.HasPrefix(address, "/") {
-		return dashed(strings.TrimSuffix(strings.TrimRight(address, "/"), ".git"))
+		return "", strings.TrimSuffix(strings.TrimRight(address, "/"), ".git")
 	}
-	host, path, _ := strings.Cut(address, "/")
+	host, path, _ = strings.Cut(address, "/")
 	host = host[strings.LastIndex(host, "@")+1:]
 	host, _, _ = strings.Cut(host, ":")
-	path = strings.TrimSuffix(strings.Trim(path, "/"), ".git")
-	return dashed(strings.Trim(strings.ToLower(host)+"/"+path, "/"))
+	return strings.ToLower(host), strings.TrimSuffix(strings.Trim(path, "/"), ".git")
 }
 
 // ProjectNameOfPath is a directory's project name when no remote names it: home, home-<path under

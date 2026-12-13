@@ -20,7 +20,7 @@ them: `ProjectName()`, `FindCheckout()`, `SessionDir()`, which finds a session's
 
 | File | Written by | Holds |
 | --- | --- | --- |
-| `<project>/project.json` | hook, migrate | The remote or path the project is named from, and its checkouts on each machine |
+| `<project>/project.json` | hook, migrate | The remote or path the project is named from, and its checkouts on each machine; the pane shows the first |
 | `<project>/moved-to` | `pitwall project move` | All a project moved into another keeps: the other's name, which `state.ProjectDir()` follows; its session folders leave links |
 | `<project>/plans/<name>.md` | the agent | A plan under review, in Markdown; it shows in its own session's Plan tab, in place of the status |
 | `<project>/plans/<n>-<name>.approved.md`, `.rejected.md` | viewer | A plan once decided, numbered within the project so none replaces another; every session's Plan tab lists the project's, its own first |
@@ -47,7 +47,7 @@ them: `ProjectName()`, `FindCheckout()`, `SessionDir()`, which finds a session's
 | `<session>/paused` | plugin or viewer | The pause took effect: the plugin renames `pause` to it as it ends the turn, the viewer when the turn ended without a tool call; `/resume` deletes it and queues a request to carry on |
 | `<session>/waiter.pid` | plugin or waiter | The pid of whatever delivers the inbox, so the hook knows something will |
 | `<session>/move-offer-answers`, `<session>/previous-project` | viewer, hook | The answers to the pane's offers to move the session into a repo's project, and the project a checkout's origin named before it changed |
-| `settings.json` | viewer | The choices every pane shares, such as where a tab shows its list and how the rate limits show; it syncs |
+| `settings.json` | viewer | The choices every pane shares, such as where a tab shows its list, how the rate limits show and where the project does; it syncs |
 | `settings.local.json` | `pitwall sync settings off` | Those choices on a machine that keeps them to itself; it never syncs |
 | `.gitignore` | `pitwall sync` | What of the state dir syncs; everything else is ignored |
 | `.git/pitwall-last-sync.json` | `pitwall sync` | When the last sync succeeded, and when the last one failed and why, for the Later tab's footer |

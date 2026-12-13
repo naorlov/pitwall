@@ -696,6 +696,8 @@ func (m *Model) run(command string) {
 		m.stepUsageView()
 	case "/usage-place":
 		m.stepUsagePlace()
+	case "/project-place":
+		m.stepProjectPlace()
 	case "/pause", "/resume":
 		TogglePause(m.pauseFile(), m.line, command)
 	case "/history":

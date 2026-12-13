@@ -46,7 +46,7 @@ type CommandContext struct {
 	ArtifactChangesToReview            bool
 	PauseState, NotifyLevel, AgentName string
 	// How the rate-limit windows are worded, and where they show.
-	UsageView, UsagePlace string
+	UsageView, UsagePlace, ProjectPlace string
 	// A move is offered above the view.
 	Offer                  bool
 	NotDismissedReplyCount int
@@ -165,6 +165,9 @@ func SlashCommands(c CommandContext) []Command {
 		"percent": "Word the rate limits as used and time passed, in percent: 42/50@5h", "delta": "Word the rate limits as how far ahead of pace: +8@5h"}[nextOf(ratelimits.Views, c.UsageView)]})
 	found = append(found, Command{"/usage-place", map[string]string{"top": "Show the rate limits on the tabs' line", "footer": "Show the rate limits in the footer",
 		"both": "Show the rate limits on the tabs' line and in the footer", "none": "Hide the rate limits"}[nextOf(ratelimits.Places, c.UsagePlace)]})
+	found = append(found, Command{"/project-place", map[string]string{"top": "Show the session's project on the tabs' line", "agent-frame": "Show the session's project on the frame of " + agent + "'s tab",
+		"footer": "Show the session's project in the footer", "top-plan-artifacts-later": "Show the session's project on the tabs' line only in Plan, Artifacts and Later",
+		"none": "Hide the session's project"}[nextOf(projectPlaces, c.ProjectPlace)]})
 	found = append(found, Command{"/notify", map[string]string{"questions": "Notify on questions only", "all": "Also notify when " + agent + " stops with steps left", "off": "Stop notifying"}[nextNotifyLevel(c.NotifyLevel)]})
 	if !c.PlanShown && !c.ArtifactsShown && !c.ChangesShown && !c.LaterShown && !c.RepliesShown {
 		if c.Selecting {
@@ -267,7 +270,7 @@ var HelpText = []string{
 	"Later holds ideas put off for later in this repo, as a list saved as you type: Enter starts the next idea, Tab makes a line a detail of the one above, Shift+← folds an idea's details and Shift+→ opens them, and Ctrl+A moves the idea at the caret into a new draft, or a stashed plan back under review. Ctrl+R or Esc goes to the input line for requests and commands. /stash in a draft puts it there, and /stash on a plan sets it aside there, whole.",
 	"When the pane started Claude itself, the Claude tab shows Claude's own screen, read-only; while Claude waits for a key, Ctrl+T goes there and keys go to Claude, and Ctrl+K there hands it every key until Ctrl+K again. Requests are typed into Claude's input; to a Kimi with no session yet, the first one is its first prompt. While the agent asks whether to trust its folder, no request is typed: answer it in its tab, or /trust picks the choice that trusts it. Ctrl+C twice ends Claude and the pane.",
 	"/sessions lists the directory's past sessions, with the goal and steps of each, and Enter takes one up in {agent}'s place.",
-	"The end of the tabs' line shows how much of the account's rate limits is used, such as 42%/2h10m@5h: 42% of the 5-hour window with 2h10m of it gone, in the warning colour when used faster than its time goes by. /usage-view words it another way, and /usage-place moves it.",
+	"The end of the tabs' line shows how much of the account's rate limits is used, such as 42%/2h10m@5h: 42% of the 5-hour window with 2h10m of it gone, in the warning colour when used faster than its time goes by. /usage-view words it another way, and /usage-place moves it. Before it is the session's project, which /project-place moves.",
 	"Typing / lists the commands. /shortcuts lists the keys.",
 }
 
