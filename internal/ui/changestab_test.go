@@ -446,6 +446,11 @@ func TestBaseAndSourcePickARevisionFromAMenuAndCtrlRSwapsThem(t *testing.T) {
 	p.Press("Enter")
 	p.Press("C-r")
 	p.WaitFor(contains("HEAD~0..v0 · 0 files"))
+	// Typed after /base and a space, the revisions are offered as they are in its menu.
+	p.Type("/base fea")
+	p.WaitFor(contains("❯ feature"))
+	p.Press("Enter")
+	p.WaitFor(contains("feature..v0"))
 }
 
 // clickTheArrow clicks the ◀ that shows the hidden file list.

@@ -110,11 +110,13 @@ type Model struct {
 	commandChoice int
 	// The revisions /base or /source offers in the menu, nil when neither is picking one.
 	revisionPicker *revisionPicker
-	sessionPicker  *sessionPicker
-	textBox        *TextBox
-	opener         string
-	pressedLink    *pressedLink
-	pendingBell    bool
+	// The revisions the menu offers after a typed /base or /source, kept while the line starts with it.
+	inlineRevisionPicker *revisionPicker
+	sessionPicker        *sessionPicker
+	textBox              *TextBox
+	opener               string
+	pressedLink          *pressedLink
+	pendingBell          bool
 	// The title the terminal tab and the Rex pane were last named after.
 	terminalTabTitle string
 	// The clock the pane goes by, time.Now but in tests, which move it on.

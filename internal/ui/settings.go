@@ -74,20 +74,20 @@ func (m *Model) saveSetting(change func(*settings)) {
 	}
 }
 
-// stepUsageView words the rate limits the next way, and saves that.
-func (m *Model) stepUsageView() {
-	m.usageView = nextOf(ratelimits.Views, m.usageView)
+// setUsageView words the rate limits as view says, and saves that.
+func (m *Model) setUsageView(view string) {
+	m.usageView = view
 	m.saveSetting(func(saved *settings) { saved.UsageView = m.usageView })
 }
 
-// stepUsagePlace shows the rate limits in the next place, and saves that.
-func (m *Model) stepUsagePlace() {
-	m.usagePlace = nextOf(ratelimits.Places, m.usagePlace)
+// setUsagePlace shows the rate limits in place, and saves that.
+func (m *Model) setUsagePlace(place string) {
+	m.usagePlace = place
 	m.saveSetting(func(saved *settings) { saved.UsagePlace = m.usagePlace })
 }
 
-// stepProjectPlace shows the session's project in the next place, and saves that.
-func (m *Model) stepProjectPlace() {
-	m.projectPlace = nextOf(projectPlaces, m.projectPlace)
+// setProjectPlace shows the session's project in place, and saves that.
+func (m *Model) setProjectPlace(place string) {
+	m.projectPlace = place
 	m.saveSetting(func(saved *settings) { saved.ProjectPlace = m.projectPlace })
 }

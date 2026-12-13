@@ -146,6 +146,8 @@ type frame struct {
 	fileListCoversBody bool
 	// What each row of the file list drawn stands for, from its first shown.
 	shownRowKeys []*changes.FileKey
+	// The command whose arguments the menu lists, "" when it lists commands, and the text typed after it.
+	argumentsCommand, argumentTyped string
 }
 
 type shownLink struct {
@@ -927,14 +929,18 @@ func (m *Model) render() {
 		HasReplies: len(f.replies) > 0, NotDismissedReplyCount: waitingIn["Replies"],
 		PauseState: pauseState, NotifyLevel: m.notifyLevel, UsageView: m.usageView, UsagePlace: m.usagePlace, ProjectPlace: m.projectPlace, AgentName: agentName, Offer: f.offer != nil,
 		HasStartedAgent: m.claude != nil, ClaudeShown: tab == "Claude", TrustAsked: m.trustAsked, CanSwitchAgent: m.claude != nil && m.StartAgent != nil, FileShown: f.shownFile != nil, HiddenRepoCount: f.hiddenRepoCount,
-		FoldableDocumentShown: f.document != nil && m.tab != "Later" && !f.planDraftShown,
+		FoldableDocumentShown: f.document != nil && m.tab != "Later" && !f.planDraftShown, ChangesScope: string(m.changesScope),
 	}
 	if m.revisionPicker != nil {
 		f.commands = m.revisionPicker.matching(m.line.Draft)
-	} else if commandPrefixPattern.MatchString(m.line.Draft) {
-		for _, command := range SlashCommands(f.context) {
-			if strings.HasPrefix(command.Name, m.line.Draft) {
-				f.commands = append(f.commands, command)
+	} else {
+		var next string
+		f.commands, f.argumentsCommand, f.argumentTyped, next = m.commandMenu(f.context)
+		if f.argumentsCommand != "" && (f.argumentsCommand != m.frame.argumentsCommand || f.argumentTyped != m.frame.argumentTyped) {
+			// Typing chooses afresh: an exact match, else the one the command goes on to without one, so Enter does what it did before the menu.
+			m.commandChoice = 0
+			if index := slices.IndexFunc(f.commands, func(entry Command) bool { return entry.Name == next }); f.argumentTyped == "" && index >= 0 {
+				m.commandChoice = index
 			}
 		}
 	}

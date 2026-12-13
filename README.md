@@ -205,7 +205,7 @@ moves on to the bottom. Without it, the text scrolls only when the selected line
 
 The pane rings the terminal's bell, and on macOS shows a notification, when Claude asks a new
 question under Waiting on you, writes a plan for review or replies to a question. `/notify` steps through: questions only,
-then also when Claude stops with steps left, then off. `PITWALL_NOTIFY` sets where a new pane
+then also when Claude stops with steps left, then off; `/notify all` names one. `PITWALL_NOTIFY` sets where a new pane
 starts: `questions` (the default), `all` or `off`.
 
 A pane exits when its terminal closes, even where the hangup signal is ignored.
@@ -218,14 +218,16 @@ its time goes by shows in the warning colour. The 5-hour window always shows; th
 Code's monthly one, only once its use runs 10 points ahead of its time. `/usage-view` steps through
 the ways to word them: as above, with the time gone in percent too (`42/43@5h`), or as how far from
 an even pace (`+1@5h`; below zero is ahead of pace). `/usage-place` steps through where they show:
-the tabs' line, the footer, both, or nowhere. Both choices are kept in `settings.json` as
+the tabs' line, the footer, both, or nowhere. Either takes the one wanted after it, as
+`/usage-place top`. Both choices are kept in `settings.json` as
 `usage_view` and `usage_place`. A figure more than 10 minutes old is dimmed whole.
 
 The session's project shows dimmed too, as what it is named after: its repo's origin as
 `github:naorlov/status-pane`, a `.com` host without its `.com`, or the directory it started in
 outside a repo, such as `~`. `/project-place` steps through where: the end of the tabs' line,
 before the rate limits; the Claude tab's frame, after its working directory; the footer; the tabs'
-line only in Plan, Artifacts and Later, whose files are the project's; or nowhere. It is kept in
+line only in Plan, Artifacts and Later, whose files are the project's; or nowhere; `/project-place
+footer` names one. It is kept in
 `settings.json` as `project_place`, and gives way when the line has no room for it.
 
 Claude Code gives its rate limits only to the status line command, so the install sets
@@ -453,7 +455,11 @@ things wait in it: questions in the status, open questions in the plan, comments
 Ctrl+T moves to the next tab, round from the last, and Ctrl+Shift+T to the one before; a click on a tab, or `/status`, `/plan`, `/changes` or
 `/later`, goes straight to it. In select mode, ↑ from the first line selects the tabs: ←→ show
 the one before or after, and ↓ or Enter go back to its lines. The Plan tab is there even before there is a plan. Typing `/` lists the commands that apply, as in Claude Code: ↑/↓ choose, Tab completes, Enter
-runs. `/help` and `/shortcuts`, in the status view too, show what the pane does and its keys in a box
+runs. After a command's name and a space, the list is its arguments, where it takes some from a
+known list: the values of `/usage-view`, `/usage-place`, `/project-place` and `/notify`, the value
+in effect marked current; `/scope`'s scopes; the revisions `/base` and `/source` offer; and
+`--resume` after `/agent claude` or `/agent kimi`, once a `-` is typed. The argument the command
+would take without one is chosen first, so Enter does what it did before the list. `/help` and `/shortcuts`, in the status view too, show what the pane does and its keys in a box
 that any key closes.
 
 ## Artifacts

@@ -14,6 +14,7 @@ import (
 	"pitwall/internal/changes"
 	"pitwall/internal/later"
 	"pitwall/internal/plans"
+	"pitwall/internal/ratelimits"
 	"pitwall/internal/status"
 )
 
@@ -119,10 +120,19 @@ func (m *Model) press(key Key) {
 	case key.Is("up", "down") && m.answerBox == nil && m.line.MovesWithinDraft(key):
 		m.line.Press(key, f.numberedItems)
 	case len(f.commands) > 0 && key.Is("tab"):
+		// A command's name takes a space, to list its arguments; an argument doesn't, so Enter runs it.
 		completed := f.commands[m.commandChoice].Name + " "
+		if f.argumentsCommand != "" {
+			completed = f.argumentsCommand + " " + f.commands[m.commandChoice].Name
+		}
 		m.line.Set(completed, utf8.RuneCountInString(completed))
+		m.commandChoice = 0
 	case key.IsEnter() && m.commandToRun() != "":
-		m.run(m.commandToRun())
+		command := m.commandToRun()
+		if f.argumentsCommand != "" {
+			m.line.Set(f.argumentsCommand+" "+f.commands[m.commandChoice].Name, 0)
+		}
+		m.run(command)
 	case key.Is("ctrl+a") && tab == "Later":
 		m.moveIdeaToDraft()
 	case key.Is("ctrl+a") && f.planUnderReview && f.shownPlanFile == f.planFile && tab != "Changes":
@@ -600,6 +610,9 @@ func (m *Model) selectionIsQuestionOrOption() bool {
 
 // commandToRun is the command Enter runs: the one chosen in the menu, else the one the line starts with.
 func (m *Model) commandToRun() string {
+	if m.frame.argumentsCommand != "" && len(m.frame.commands) > 0 {
+		return m.frame.argumentsCommand
+	}
 	if len(m.frame.commands) > 0 {
 		return m.frame.commands[m.commandChoice].Name
 	}
@@ -620,6 +633,53 @@ func (m *Model) commandToRun() string {
 		}
 	}
 	return ""
+}
+
+// commandMenu is what the menu lists for the line: the commands whose name starts with it; else the
+// arguments of the command it starts with whose start follows the name, with that command, the text
+// typed after it, and the argument the command goes on to without one.
+func (m *Model) commandMenu(c CommandContext) (entries []Command, argumentsCommand, typed, next string) {
+	draft := m.line.Draft
+	if !strings.HasPrefix(draft, "/") {
+		m.inlineRevisionPicker = nil
+		return nil, "", "", ""
+	}
+	for _, command := range SlashCommands(c) {
+		// A name of two words, as /agent kimi, is offered still once its first word and a space are typed.
+		if strings.HasPrefix(command.Name, draft) && (commandPrefixPattern.MatchString(draft) || strings.Contains(command.Name, " ")) {
+			entries = append(entries, command)
+		}
+	}
+	for _, candidate := range SlashCommands(c) {
+		if strings.HasPrefix(draft, candidate.Name+" ") && len(candidate.Name) > len(argumentsCommand) {
+			argumentsCommand = candidate.Name
+		}
+	}
+	if len(entries) > 0 || argumentsCommand == "" || strings.Contains(draft, "\n") {
+		m.inlineRevisionPicker = nil
+		return entries, "", "", ""
+	}
+	typed = strings.TrimLeft(draft[len(argumentsCommand)+1:], " ")
+	if argumentsCommand == "/base" || argumentsCommand == "/source" {
+		// Listing a repo's revisions reads them from git or jj, so it is done once while the line starts with the command.
+		if rangeSide := strings.TrimPrefix(argumentsCommand, "/"); m.inlineRevisionPicker == nil || m.inlineRevisionPicker.rangeSide != rangeSide {
+			if root := m.selectedRepoRoot(); root != "" {
+				m.inlineRevisionPicker = &revisionPicker{rangeSide, changes.OfferedRevisions(root, rangeSide)}
+			}
+		}
+		if m.inlineRevisionPicker != nil {
+			entries = m.inlineRevisionPicker.matching(typed)
+		}
+	} else {
+		m.inlineRevisionPicker = nil
+		var arguments []Command
+		arguments, next = CommandArguments(c, argumentsCommand)
+		entries = MatchingArguments(arguments, typed)
+	}
+	if len(entries) == 0 {
+		return nil, "", "", ""
+	}
+	return entries, argumentsCommand, typed, next
 }
 
 func (m *Model) run(command string) {
@@ -712,17 +772,17 @@ func (m *Model) run(command string) {
 	case "/fold-all", "/open-all":
 		m.setEverySectionFolded(command == "/fold-all")
 	case "/notify":
-		m.notifyLevel = nextNotifyLevel(m.notifyLevel)
+		m.notifyLevel = namedOrNext(note, NotifyLevels, m.notifyLevel)
 	case "/trust":
 		if m.trustAsked {
 			m.trustRun, m.trustError = &trustRun{}, ""
 		}
 	case "/usage-view":
-		m.stepUsageView()
+		m.setUsageView(namedOrNext(note, ratelimits.Views, m.usageView))
 	case "/usage-place":
-		m.stepUsagePlace()
+		m.setUsagePlace(namedOrNext(note, ratelimits.Places, m.usagePlace))
 	case "/project-place":
-		m.stepProjectPlace()
+		m.setProjectPlace(namedOrNext(note, projectPlaces, m.projectPlace))
 	case "/pause", "/resume":
 		TogglePause(m.pauseFile(), m.line, command)
 	case "/history":

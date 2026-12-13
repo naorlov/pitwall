@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 
+	"pitwall/internal/changes"
 	"pitwall/internal/ratelimits"
 	"pitwall/internal/replies"
 	"pitwall/internal/state"
@@ -19,8 +21,6 @@ type Command struct {
 }
 
 var NotifyLevels = []string{"questions", "all", "off"}
-
-func nextNotifyLevel(level string) string { return nextOf(NotifyLevels, level) }
 
 // nextOf is the choice after choice in choices, the first after the last or after one not there.
 func nextOf(choices []string, choice string) string {
@@ -55,6 +55,8 @@ type CommandContext struct {
 	// The Changes tab shows a file's diff, and how many of the session's repos are hidden from it.
 	FileShown       bool
 	HiddenRepoCount int
+	// The scope the Changes tab shows.
+	ChangesScope string
 }
 
 // SlashCommands are the slash commands that apply now, with what each does.
@@ -161,14 +163,9 @@ func SlashCommands(c CommandContext) []Command {
 	} else {
 		found = append(found, Command{"/centre", "Keep the selected line in the middle as the text scrolls"})
 	}
-	found = append(found, Command{"/usage-view", map[string]string{"window": "Word the rate limits as used and time passed: 42%/2h10m@5h",
-		"percent": "Word the rate limits as used and time passed, in percent: 42/50@5h", "delta": "Word the rate limits as how far ahead of pace: +8@5h"}[nextOf(ratelimits.Views, c.UsageView)]})
-	found = append(found, Command{"/usage-place", map[string]string{"top": "Show the rate limits on the tabs' line", "footer": "Show the rate limits in the footer",
-		"both": "Show the rate limits on the tabs' line and in the footer", "none": "Hide the rate limits"}[nextOf(ratelimits.Places, c.UsagePlace)]})
-	found = append(found, Command{"/project-place", map[string]string{"top": "Show the session's project on the tabs' line", "agent-frame": "Show the session's project on the frame of " + agent + "'s tab",
-		"footer": "Show the session's project in the footer", "top-plan-artifacts-later": "Show the session's project on the tabs' line only in Plan, Artifacts and Later",
-		"none": "Hide the session's project"}[nextOf(projectPlaces, c.ProjectPlace)]})
-	found = append(found, Command{"/notify", map[string]string{"questions": "Notify on questions only", "all": "Also notify when " + agent + " stops with steps left", "off": "Stop notifying"}[nextNotifyLevel(c.NotifyLevel)]})
+	for _, setting := range settingCommands(c) {
+		found = append(found, Command{setting.name, setting.descriptions[nextOf(setting.values, setting.current)] + "; or name " + setting.valueNoun})
+	}
 	if !c.PlanShown && !c.ArtifactsShown && !c.ChangesShown && !c.LaterShown && !c.RepliesShown {
 		if c.Selecting {
 			found = append(found, Command{"/select", "Stop selecting items"})
@@ -271,7 +268,7 @@ var HelpText = []string{
 	"When the pane started Claude itself, the Claude tab shows Claude's own screen, read-only; while Claude waits for a key, Ctrl+T goes there and keys go to Claude, and Ctrl+K there hands it every key until Ctrl+K again. Requests are typed into Claude's input; to a Kimi with no session yet, the first one is its first prompt. While the agent asks whether to trust its folder, no request is typed: answer it in its tab, or /trust picks the choice that trusts it. Ctrl+C twice ends Claude and the pane.",
 	"/sessions lists the directory's past sessions, with the goal and steps of each, and Enter takes one up in {agent}'s place.",
 	"The end of the tabs' line shows how much of the account's rate limits is used, such as 42%/2h10m@5h: 42% of the 5-hour window with 2h10m of it gone, in the warning colour when used faster than its time goes by. /usage-view words it another way, and /usage-place moves it. Before it is the session's project, which /project-place moves.",
-	"Typing / lists the commands. /shortcuts lists the keys.",
+	"Typing / lists the commands, and after a command and a space, its arguments, such as /usage-place top. /shortcuts lists the keys.",
 }
 
 var ShortcutsText = []string{
@@ -279,7 +276,7 @@ var ShortcutsText = []string{
 	"↑ ↓         the rows of the line, then earlier lines; in a plan, pick a line",
 	"← →         in a plan, fold and unfold the line's section; in the status, the current step's substeps",
 	"← → Ctrl+E  move in the line, Alt+←→ by word, Home/End or Ctrl+A/E to a row's ends; Ctrl+W deletes a word",
-	"Tab         next question to answer; Shift+Tab previous",
+	"Tab         next question to answer; Shift+Tab previous; in the / menu, completes the command or its argument",
 	"Ctrl+V      paste an image; a long paste goes in as [Pasted text #N], which Backspace removes whole",
 	"Ctrl+O      open or fold every run of finished steps and the current steps' substeps, or every section of the plan or a diff; /fold-all, /open-all",
 	"Shift+←→    fold or open the section of the selected line in a plan or a commit",
@@ -337,6 +334,93 @@ func (t TextBox) Rows(width int) []BoxRow {
 	}
 	body = append(body, BoxRow{}, BoxRow{"any key closes", Dim})
 	return boxRows(t.Title, body, width)
+}
+
+// settingCommand is a command that steps through a setting's values, or sets the one named after it.
+type settingCommand struct {
+	name    string
+	values  []string
+	current string
+	// What each value does, and how the command's description asks for one.
+	descriptions map[string]string
+	valueNoun    string
+}
+
+func settingCommands(c CommandContext) []settingCommand {
+	agent := c.AgentName
+	return []settingCommand{
+		{"/usage-view", ratelimits.Views, c.UsageView, map[string]string{"window": "Word the rate limits as used and time passed: 42%/2h10m@5h",
+			"percent": "Word the rate limits as used and time passed, in percent: 42/50@5h", "delta": "Word the rate limits as how far ahead of pace: +8@5h"}, "a wording"},
+		{"/usage-place", ratelimits.Places, c.UsagePlace, map[string]string{"top": "Show the rate limits on the tabs' line", "footer": "Show the rate limits in the footer",
+			"both": "Show the rate limits on the tabs' line and in the footer", "none": "Hide the rate limits"}, "a place"},
+		{"/project-place", projectPlaces, c.ProjectPlace, map[string]string{"top": "Show the session's project on the tabs' line", "agent-frame": "Show the session's project on the frame of " + agent + "'s tab",
+			"footer": "Show the session's project in the footer", "top-plan-artifacts-later": "Show the session's project on the tabs' line only in Plan, Artifacts and Later",
+			"none": "Hide the session's project"}, "a place"},
+		{"/notify", NotifyLevels, c.NotifyLevel, map[string]string{"questions": "Notify on questions only", "all": "Also notify when " + agent + " stops with steps left", "off": "Stop notifying"}, "a level"},
+	}
+}
+
+// namedOrNext is the value named, when values holds it, else the one after current.
+func namedOrNext(named string, values []string, current string) string {
+	if slices.Contains(values, named) {
+		return named
+	}
+	return nextOf(values, current)
+}
+
+// currentMark ends the description of the value in effect.
+const currentMark = " · current"
+
+// CommandArguments are the arguments command takes from a known list, as menu entries: each with what
+// it does, the one in effect marked; and the one it goes on to without an argument, "" for none. nil for
+// a command whose argument is free text, or that takes none.
+func CommandArguments(c CommandContext, command string) (arguments []Command, next string) {
+	add := func(argument, does string, current bool) {
+		if current {
+			does += currentMark
+		}
+		arguments = append(arguments, Command{argument, does})
+	}
+	for _, setting := range settingCommands(c) {
+		if setting.name == command {
+			for _, value := range setting.values {
+				add(value, setting.descriptions[value], value == setting.current)
+			}
+			next = nextOf(setting.values, setting.current)
+		}
+	}
+	switch command {
+	case "/scope":
+		for _, scope := range changes.Scopes {
+			add(string(scope), map[changes.Scope]string{changes.ScopeSinceReview: "The changes since each file was last reviewed",
+				changes.ScopeUncommitted: "The changes not committed yet", changes.ScopeCommits: "The session's commits",
+				changes.ScopeBranch: "The branch, from where it forked from its base"}[scope], string(scope) == c.ChangesScope)
+		}
+		add("branch exact", "The branch against its base itself, not where it forked", false)
+		add("branch default", "The branch with its base and source back to the defaults", false)
+		next = string(changes.Scopes[(slices.Index(changes.Scopes, changes.Scope(c.ChangesScope))+1)%len(changes.Scopes)])
+	case "/agent claude", "/agent kimi":
+		add("--resume", "Take up the directory's last session", false)
+	}
+	return arguments, next
+}
+
+// MatchingArguments are the arguments whose start is typed, in any case, an exact match first. A
+// flag, such as --resume, is offered only once a - is typed, so that Enter without one leaves it out.
+func MatchingArguments(arguments []Command, typed string) []Command {
+	var found []Command
+	for _, argument := range arguments {
+		if strings.HasPrefix(argument.Name, "-") && !strings.HasPrefix(typed, "-") {
+			continue
+		}
+		switch {
+		case strings.EqualFold(argument.Name, typed):
+			found = append([]Command{argument}, found...)
+		case strings.HasPrefix(strings.ToLower(argument.Name), strings.ToLower(typed)):
+			found = append(found, argument)
+		}
+	}
+	return found
 }
 
 func CommandRows(commands []Command, choice, width int) []BoxRow {
