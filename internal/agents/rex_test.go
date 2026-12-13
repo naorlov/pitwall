@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -134,5 +135,34 @@ func TestStatusFileToShow(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", stateHome)
 	if got, _ := StatusFileToShow("abc"); got != noFolderYet(stateHome) {
 		t.Fatalf("StatusFileToShow(\"abc\") under XDG_STATE_HOME = %q", got)
+	}
+}
+
+func TestLabelRexPaneAndTabNamesTheBlockAndItsWindow(t *testing.T) {
+	t.Setenv("REX_BLOCK", "block:pane")
+	commands := fakeRex(t, map[string]string{"whoami --json": whoamiOutput})
+	LabelRexPaneAndTab("-fix the build")
+	want := []string{"whoami --json", "block rename -- block:pane -fix the build",
+		`api call session.set_window_label {"label":"-fix the build","session_id":"session:1","window_id":"window:1"}`}
+	if !slices.Equal(*commands, want) {
+		t.Fatalf("ran %q, want %q", *commands, want)
+	}
+	*commands = nil
+	LabelRexPaneAndTab(strings.Repeat("é", 130))
+	if want := "block rename -- block:pane " + strings.Repeat("é", 128); len(*commands) != 3 || (*commands)[1] != want {
+		t.Fatalf("a long name ran %q", *commands)
+	}
+}
+
+func TestLabelRexPaneAndTabLabelsNothingOutsideALiveRexBlock(t *testing.T) {
+	t.Setenv("REX_BLOCK", "")
+	commands := fakeRex(t, map[string]string{"whoami --json": whoamiOutput})
+	if LabelRexPaneAndTab("fix the build"); len(*commands) > 0 {
+		t.Fatalf("outside Rex ran %q", *commands)
+	}
+	t.Setenv("REX_BLOCK", "block:gone")
+	commands = fakeRex(t, nil)
+	if LabelRexPaneAndTab("fix the build"); !slices.Equal(*commands, []string{"whoami --json"}) {
+		t.Fatalf("for a block that is gone ran %q", *commands)
 	}
 }

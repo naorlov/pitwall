@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	uv "github.com/charmbracelet/ultraviolet"
+	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/sys/unix"
 
 	"pitwall/internal/agents"
@@ -112,6 +113,8 @@ type Model struct {
 	opener         string
 	pressedLink    *pressedLink
 	pendingBell    bool
+	// The title the terminal tab and the Rex pane were last named after.
+	terminalTabTitle string
 	// The clock the pane goes by, time.Now but in tests, which move it on.
 	now      func() time.Time
 	quitting bool
@@ -334,7 +337,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		m.render()
-		return m, tea.Batch(tick(), m.bell())
+		return m, tea.Batch(tick(), m.bell(), m.nameTerminalTab())
 	case tea.KeyPressMsg:
 		if m.keysGoToClaude() && !m.paneKeepsKey(msg.String()) {
 			m.claude.SendKey(uv.KeyPressEvent(msg))
@@ -403,7 +406,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.pendingBuild {
 		m.pendingBuild, build = false, rebuild
 	}
-	return m, tea.Batch(m.bell(), build)
+	return m, tea.Batch(m.bell(), m.nameTerminalTab(), build)
 }
 
 // TerminalHungUp is whether the terminal on stdin has hung up, its other end closed; a read would
@@ -420,6 +423,21 @@ func (m *Model) bell() tea.Cmd {
 	}
 	m.pendingBell = false
 	return tea.Raw("\a")
+}
+
+// nameTerminalTab names the terminal tab after the session when its title changes. Bubble Tea
+// sends the title as the window's, OSC 2, but iTerm2 names a tab after the icon name, OSC 1, so
+// that goes too. Rex names a tab and a pane by labels of its own, which rex sets off the render loop.
+func (m *Model) nameTerminalTab() tea.Cmd {
+	if m.title == "" || m.title == m.terminalTabTitle {
+		return nil
+	}
+	title := m.title
+	m.terminalTabTitle = title
+	return tea.Batch(tea.Raw(ansi.SetIconName(title)), func() tea.Msg {
+		agents.LabelRexPaneAndTab(title)
+		return nil
+	})
 }
 
 func keyOf(msg tea.KeyPressMsg) Key {

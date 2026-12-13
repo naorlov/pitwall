@@ -25,6 +25,31 @@ func runRexJSON(value any, args ...string) {
 	json.Unmarshal(runRex(args...), value)
 }
 
+// LabelRexPaneAndTab names this pane's Rex block, and its window, which is its tab, after name,
+// replacing any label they had; nothing outside Rex. Rex takes labels of up to 128 characters.
+func LabelRexPaneAndTab(name string) {
+	if os.Getenv("REX_BLOCK") == "" || name == "" {
+		return
+	}
+	if runes := []rune(name); len(runes) > 128 {
+		name = string(runes[:128])
+	}
+	// The window is named by its ID: given none, and a REX_BLOCK that is gone, rex would relabel
+	// whichever window is active.
+	var pane struct {
+		BlockID   string `json:"block_id"`
+		WindowID  string `json:"window_id"`
+		SessionID string `json:"session_id"`
+	}
+	runRexJSON(&pane, "whoami", "--json")
+	if pane.BlockID == "" || pane.WindowID == "" || pane.SessionID == "" {
+		return
+	}
+	runRex("block", "rename", "--", pane.BlockID, name)
+	window, _ := json.Marshal(map[string]string{"session_id": pane.SessionID, "window_id": pane.WindowID, "label": name})
+	runRex("api", "call", "session.set_window_label", string(window))
+}
+
 // RexAgentSessionID is the session of the Claude Code or Kimi Code running in another pane of this
 // pane's Rex tab; "" outside Rex or when there is none. Of several, the one whose status was written
 // last. Kimi Code is found by its pid alone, not by name: the npm install's process names itself
