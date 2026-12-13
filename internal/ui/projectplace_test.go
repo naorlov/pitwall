@@ -23,18 +23,18 @@ func TestTheProjectShowsAtTheEndOfTheTabsLineBeforeTheRateLimits(t *testing.T) {
 	p.writeProjectNamedFrom("https://user@github.com/team/app.git")
 	p.Open()
 	p.Resize(100, testHeight)
-	top := strings.Split(p.WaitFor(contains("github.com:team/app")), "\n")[0]
-	if !strings.HasSuffix(strings.TrimRight(top, " "), "github.com:team/app") {
+	top := strings.Split(p.WaitFor(contains("github:team/app")), "\n")[0]
+	if !strings.HasSuffix(strings.TrimRight(top, " "), "github:team/app") {
 		t.Fatalf("tabs line %q", top)
 	}
-	if attr := p.AttrOf(0, "github.com:team/app"); attr != Dim {
+	if attr := p.AttrOf(0, "github:team/app"); attr != Dim {
 		t.Errorf("drawn %v", attr)
 	}
 
 	now := time.Now()
 	p.writeRateLimits(now, 42, now.Add(2*time.Hour+50*time.Minute), 20, now.Add(84*time.Hour))
 	top = strings.Split(p.WaitFor(contains("42%/2h10m@5h")), "\n")[0]
-	if !strings.HasSuffix(strings.TrimRight(top, " "), "github.com:team/app  42%/2h10m@5h") {
+	if !strings.HasSuffix(strings.TrimRight(top, " "), "github:team/app  42%/2h10m@5h") {
 		t.Fatalf("with the rate limits %q", top)
 	}
 
@@ -56,7 +56,7 @@ func TestTheProjectShowsItsOriginOrStartDirectoryElseItsFolderName(t *testing.T)
 	p.writeProjectNamedFrom("~/Work")
 	p.WaitFor(contains("~/Work"))
 	p.writeProjectNamedFrom("git@github.com:team/app.git")
-	p.WaitFor(contains("github.com:team/app"))
+	p.WaitFor(contains("github:team/app"))
 }
 
 func TestProjectPlaceStepsThroughItsPlacesAndIsSaved(t *testing.T) {
@@ -115,7 +115,7 @@ func TestTheProjectShowsOnTheClaudeTabsFrameAfterItsDirectory(t *testing.T) {
 			frame = row
 		}
 	}
-	if !strings.Contains(frame, "github.com:team/app ─") {
+	if !strings.Contains(frame, "github:team/app ─") {
 		t.Fatalf("frame %q in:\n%s", frame, text)
 	}
 	if top := strings.Split(text, "\n")[0]; strings.Contains(top, "team/app") {
