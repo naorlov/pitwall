@@ -663,6 +663,50 @@ for the end-of-turn check and for waking an idle session with a request.
   that session runs, `--session` isn't needed, and once it has ended, the session given takes it
   over. A line the pane gives no comment, such as a blank one, takes none. The
   [JetBrains plugin](#commenting-from-a-jetbrains-ide) runs it.
+- A front end not written in Go, such as a page in another editor, draws the pane's tabs from
+  commands that print JSON, and acts through commands as a request typed in the pane does. Each
+  takes `--session <session id>`, else the session it runs in, and the JSON has `[]` for none:
+  - `pitwall sessions --json [--all]`: the directory's sessions, newest first:
+    `[{id, agent, title, goal, lastActive, live, resumable, stepsDone, stepCount, questionCount}]`.
+  - `pitwall status --json [--open <fold key>]…`: `{sessionId, statusFile, progress, contradictions,
+    questions: [{text, options}], lines, queued}`. `lines` are the Status tab's, in order:
+    `{kind, text, number, state, contradicted, foldKey, marginNote, subagent, subagentFileWritten}`,
+    `kind` one of `goal`, `blank`, `waitingHeading`, `question`, `option`, `step`, `fold` and
+    `subagent`, `text` with its indent and mark, and `number` the `@N` that names it, none on a
+    line that isn't an item. A fold's `foldKey` is the text of its first step; `--open` with it
+    shows the fold's steps, each then numbered. `queued` are the requests the agent hasn't been
+    given yet.
+  - `pitwall replies --json`: `[{question, text, dismissed}]`, oldest first.
+  - `pitwall plans --json`: the Plan tab's plans, those under review first:
+    `[{name, file, title, text, owner, state, decidedNumber, openQuestions, thoughts,
+    commentableLines, rounds, reviewedText, changesSinceReviewed}]`, `state` one of `under-review`,
+    `approved` and `rejected`. `commentableLines` are the lines that take a comment, of a plan under
+    review only: `{lineNumber, lastLineNumber, text, number}`, the lines of `text` it spans, from 1,
+    more than one for a wrapped paragraph, and its `@N`. `rounds` are the comments, `{number,
+    comment, line, state, written, handedOver, answered, textWhenHandedOver, textWhenAnswered}`,
+    `state` one of `waiting`, `answering` and `answered`. `reviewedText` is the plan as last
+    reviewed, and `changesSinceReviewed` each line changed since, `{kind, old, new, lineNumber}`:
+    `kind` one of `added`, `removed` and `changed`, `lineNumber` its line in `text`, or for a
+    removed line the line it was after, 0 at the top.
+  - `pitwall artifacts --json [--versions]`: the same for each artifact, archived ones last, with
+    `archived` and `versions: [{time, text}]`, `text` only with `--versions`; an archived one has
+    no `commentableLines`.
+  - `pitwall changes --json [--scope since_review|uncommitted|commits|branch]`: `{scope,
+    sessionWorkingDirectory, hiddenRepos, repos: [{root, startCommit, branchRange, files,
+    commits}]}`. `files` are the scope's, each `{path, counts, base, source, reviewed, diff}`,
+    `diff` from `base`, or `source`, to the file; `commits` are those made since the session
+    started, `{hash, subject, files, diff}`, `diff` only in the commits scope. `branchRange` is what
+    the branch scope compares, jj's revisions included: `{baseRef, baseCommit, missingRevision,
+    source, sourceCommit, exact}`.
+  - `pitwall later --json`: the Later list of the directory's project, `[{file, title, text,
+    stashedPlan}]`, `stashedPlan` the file of a plan set aside in it.
+  - `pitwall queue [--open <fold key>]…`, with no lines named, queues the request on its stdin, each
+    `@N` numbered as `status --json` numbers them with the same folds opened.
+  - `pitwall plan approve|reject|stash [--note <text>] <name>` decides or stashes a plan under
+    review, as `/build`, `/reject` and `/stash` do; a stashed plan goes in the Later list of the
+    directory's project.
+  - `pitwall replies dismiss <question>` dismisses a reply, and `pitwall later add` adds the idea on
+    its stdin to the directory's Later list.
 
 [`docs/how-it-works.md`](docs/how-it-works.md) explains how the parts fit together and how the viewer lays
 out and draws the pane.

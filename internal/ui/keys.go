@@ -11,12 +11,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"pitwall/internal/agents"
 	"pitwall/internal/changes"
-	"pitwall/internal/handover"
 	"pitwall/internal/later"
 	"pitwall/internal/plans"
-	"pitwall/internal/state"
 	"pitwall/internal/status"
 )
 
@@ -727,13 +724,11 @@ func (m *Model) run(command string) {
 		}
 		m.textBox = &TextBox{title, paragraphs}
 	case "/build", "/reject":
-		decision, order := "approved", "implement it, handing the work off as the instructions say, so you stay free for requests"
+		decision := "approved"
 		if command == "/reject" {
-			decision, order = "rejected", "don't implement it"
+			decision = "rejected"
 		}
-		name := plans.Name(f.planFile)
-		decided := m.decidePlan(decision)
-		sent := fmt.Sprintf("The plan `%s` is %s: %s. It is now in %s.", name, decision, order, decided)
+		sent := DecidePlan(m.path, f.planFile, decision, m.now())
 		if note != "" {
 			sent += " " + ExpandReferences(ExpandImages(note, m.line.ImagesDir()), f.numberedItems, m.line.ShortQuotes)
 		}
@@ -814,20 +809,6 @@ func readTrimmed(file string) string {
 // decidePlan moves the plan under review, its rounds and the thoughts it was made from to where a
 // decided plan is kept, numbered so that no decided plan replaces another; and touches it, as the
 // newest decided. The comments on it not handed over yet go to the agent first.
-func (m *Model) decidePlan(decision string) string {
-	planFile := m.frame.planFile
-	decided := plans.DecidedPlanFile(m.path, planFile, decision)
-	handover.WaitingPlanComments(m.path, planFile, m.now())
-	if state.InSessionFolder(m.path) {
-		agents.ClaimOwnership(plans.OwnerFile(planFile), m.sessionID())
-	}
-	movePlan(planFile, decided)
-	if thoughts := plans.ThoughtsFile(planFile); fileExists(thoughts) {
-		os.Rename(thoughts, plans.ThoughtsFile(decided))
-	}
-	return decided
-}
-
 // handOverDraft hands the draft shown to the agent to make a plan of. It is kept as the thoughts of
 // that plan, as <session id>.plans/draft-<n>.thoughts, which the agent renames once it names the plan.
 func (m *Model) handOverDraft(note, typed string) {

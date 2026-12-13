@@ -12,13 +12,16 @@ import (
 	"pitwall/internal/sessionlist"
 )
 
-// printSessions prints the sessions of the working directory, newest first: tab-separated for
-// scripts, or in aligned columns on a terminal.
-func printSessions(all bool) int {
+// printSessions prints the sessions of the working directory, newest first: as JSON, or else
+// tab-separated for scripts, or in aligned columns on a terminal.
+func printSessions(all, asJSON bool) int {
 	dir, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "pitwall sessions:", err)
 		return 1
+	}
+	if asJSON {
+		return printJSON(sessionsJSON(sessionlist.In(dir, all)))
 	}
 	info, _ := os.Stdout.Stat()
 	writeSessions(os.Stdout, sessionlist.In(dir, all), info != nil && info.Mode()&os.ModeCharDevice != 0, time.Now())

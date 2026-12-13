@@ -13,54 +13,61 @@ import (
 	"pitwall/internal/state"
 )
 
-// stashPlan sets the plan under review aside, whole, in the Later list: an idea naming it, whether its
-// review was done and the note, with a folder beside it holding the plan, its thoughts and its rounds.
+// stashPlan sets the plan under review aside in the Later list, as StashPlan does.
 func (m *Model) stashPlan(note, typed string) {
 	f := &m.frame
 	if f.ideasDir == "" {
 		m.textBox = &TextBox{"Can't stash the plan", []string{"The session's repo isn't known yet."}}
 		return
 	}
-	text, err := os.ReadFile(f.planFile)
+	if idea, sent, err := StashPlan(f.planFile, f.ideasDir, note); err == nil {
+		m.tab, m.chosenPlan, m.ideaToShow = "Later", "", idea
+		m.line.Send(sent, typed)
+	}
+}
+
+// StashPlan sets the plan under review aside, whole, in the Later list in ideasDir: an idea naming
+// it, whether its review was done and the note, with a folder beside it holding the plan, its thoughts
+// and its rounds. It gives the idea's file and the request that tells the agent.
+func StashPlan(planFile, ideasDir, note string) (idea, request string, err error) {
+	text, err := os.ReadFile(planFile)
 	if err != nil {
-		return
+		return "", "", err
 	}
 	kind := "not reviewed"
-	if m.planIsReviewed(string(text)) {
+	if planIsReviewed(planFile, string(text)) {
 		kind = "reviewed"
 	}
-	ideaText := "Plan: " + plans.Title(f.planFile) + " · " + kind + "\n"
+	ideaText := "Plan: " + plans.Title(planFile) + " · " + kind + "\n"
 	if note != "" {
 		ideaText += note + "\n"
 	}
-	idea, err := later.AddIdea(f.ideasDir, ideaText)
-	if err != nil {
-		return
+	if idea, err = later.AddIdea(ideasDir, ideaText); err != nil {
+		return "", "", err
 	}
 	folder := later.StashedPlanDir(idea)
 	if err := os.Mkdir(folder, 0o755); err != nil {
-		return
+		return "", "", err
 	}
 	stashed := filepath.Join(folder, later.StashedPlanFile)
-	os.Rename(f.planFile, stashed)
-	os.Rename(plans.RoundsFile(f.planFile), plans.RoundsFile(stashed))
-	if filepath.Ext(f.planFile) == ".md" {
+	os.Rename(planFile, stashed)
+	os.Rename(plans.RoundsFile(planFile), plans.RoundsFile(stashed))
+	if filepath.Ext(planFile) == ".md" {
 		// Its comments are numbered afresh when it comes back, maybe under the same name.
-		os.Remove(plans.AnsweredFile(f.planFile))
+		os.Remove(plans.AnsweredFile(planFile))
 	}
-	if thoughts := plans.ThoughtsFile(f.planFile); fileExists(thoughts) {
+	if thoughts := plans.ThoughtsFile(planFile); fileExists(thoughts) {
 		os.Rename(thoughts, filepath.Join(folder, later.StashedThoughtsFile))
 		os.Remove(later.DraftIdeaNamePath(thoughts))
 	}
-	m.tab, m.chosenPlan, m.ideaToShow = "Later", "", idea
-	m.line.Send(fmt.Sprintf("The plan `%s` is set aside for later: stop work on it and don't implement it. It is in the Later list, at %s.", plans.Name(f.planFile), idea), typed)
+	return idea, fmt.Sprintf("The plan `%s` is set aside for later: stop work on it and don't implement it. It is in the Later list, at %s.", plans.Name(planFile), idea), nil
 }
 
 // planIsReviewed is whether every comment on the plan under review is answered, counting marks
 // the pane hasn't taken yet, and no line is left changed since the reviewed version.
-func (m *Model) planIsReviewed(planText string) bool {
-	r := rounds.Read(m.frame.planFile)
-	answered := rounds.AnsweredNumbersIn(plans.AnsweredFile(m.frame.planFile))
+func planIsReviewed(planFile, planText string) bool {
+	r := rounds.Read(planFile)
+	answered := rounds.AnsweredNumbersIn(plans.AnsweredFile(planFile))
 	for i := range r.Rounds {
 		if round := &r.Rounds[i]; round.Answering() && answered[round.Number] {
 			round.PlanAfter = &planText

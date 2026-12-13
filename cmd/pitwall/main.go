@@ -55,18 +55,24 @@ func (t lineFeedAsIndWriter) Write(p []byte) (int, error) {
 
 const usage = `usage: pitwall [<session id> | --resume [<session id>]]
        pitwall claude|kimi [--resume [<session id>]]
-       pitwall sessions [--all]
+       pitwall sessions [--all] [--json]
        pitwall update
        pitwall gate [--agent claude|kimi]
        pitwall start [--agent claude|kimi]
        pitwall statusline [-- <command>]
        pitwall inbox-wait <session id>
        pitwall queue [--session <session id>] [--old] [--range <base>..<source>] [--line-text <text>] <file>:<line>[-<line>]
+       pitwall queue [--session <session id>] [--open <fold key>]...
        pitwall paths [<session id>]
        pitwall project move <from> <to>
        pitwall migrate [--force]
        pitwall sync [init <remote> | settings [on|off] | timer [on|off]]
        pitwall status --progress|--stop-reasons
+       pitwall status|replies|plans|artifacts|changes --json [--session <session id>]
+       pitwall later --json
+       pitwall plan approve|reject|stash [--session <session id>] [--note <text>] <name>
+       pitwall replies dismiss [--session <session id>] <question>
+       pitwall later add
 
 Shows an agent session's live status, plans, changes and ideas put off for later, and takes
 requests for it. With no session id, inside Rex it follows the Claude Code or Kimi Code session
@@ -82,7 +88,7 @@ follows the session whose status was written last.
   claude, kimi  start that agent itself, on a new session or, with --resume, the directory's last
                 or the one named
   sessions      print the working directory's past sessions, newest first, to resume: tab-separated,
-                or in columns on a terminal; --all adds those whose agent's record isn't here
+                or in columns on a terminal, or as JSON; --all adds those whose agent's record isn't here
   update        pull the clone and install again; open panes take the new code with /update
   gate          the Stop, PreToolUse and PostToolUse hook
   start         the SessionStart hook
@@ -95,7 +101,9 @@ follows the session whose status was written last.
                 the revisions it compares, --line-text for the first line as the editor shows it.
                 On a plan under review or an artifact, the comment joins its comments, as one typed
                 in the Plan or Artifacts tab, for the session that owns it, which needs no
-                --session while it runs, else for the session given, which takes it over
+                --session while it runs, else for the session given, which takes it over. With no
+                lines named, queue the request on stdin, each @N in it followed by its item's text
+                as status --json numbers them, with the same --open folds
   paths         print the session's status file and folders, and its project's: this session's
                 ($CLAUDE_CODE_SESSION_ID or $KIMI_CODE_SESSION_ID) with no session id; the Later
                 list is that of the project of the directory it runs in
@@ -114,6 +122,16 @@ follows the session whose status was written last.
                 timer elsewhere; off stops it
   status        print the progress line of the status on stdin, with --progress; with
                 --stop-reasons, why a subagent may not stop with that file, a reason a line
+  --json        print what a tab of the pane shows of the session as JSON, for another front end:
+                status, its lines numbered as @N names them, with --open <fold key> for each fold
+                opened; replies; plans; artifacts, with --versions for each version's text;
+                changes, --scope since_review|uncommitted|commits|branch, with diffs; later, the
+                Later list of the directory's project. The session is this one with no --session
+  plan          approve, reject or stash the session's plan under review <name>, as /build,
+                /reject and /stash do, and tell the agent, with --note after it; a stashed plan
+                goes in the Later list of the project of the directory it runs in
+  replies dismiss  dismiss the session's reply to <question>, as /dismiss does
+  later add     add the idea on stdin to the Later list of the directory's project
   -h, --help    show this`
 
 func main() {
@@ -150,8 +168,8 @@ func run(args []string) int {
 			return view("", args[0], args[2])
 		}
 	case "sessions":
-		if len(args) == 1 || len(args) == 2 && args[1] == "--all" {
-			return printSessions(len(args) == 2)
+		if rest := slices.DeleteFunc(slices.Clone(args[1:]), func(arg string) bool { return arg == "--all" || arg == "--json" }); len(rest) == 0 {
+			return printSessions(slices.Contains(args, "--all"), slices.Contains(args, "--json"))
 		}
 	case "-h", "--help":
 		fmt.Println(usage)
@@ -208,6 +226,22 @@ func run(args []string) int {
 			}
 			return 0
 		}
+		if code, ok := readCommand(args[0], args[1:]); ok {
+			return code
+		}
+	case "replies", "plans", "artifacts", "later", "changes":
+		code, ok := readCommand(args[0], args[1:])
+		switch {
+		case !ok && args[0] == "replies":
+			code, ok = repliesCommand(args[1:])
+		case !ok && args[0] == "later":
+			code, ok = laterCommand(args[1:], os.Stdin)
+		}
+		if ok {
+			return code
+		}
+	case "plan":
+		return planCommand(args[1:])
 	default:
 		if strings.HasPrefix(args[0], "-") {
 			fmt.Fprintf(os.Stderr, "pitwall: unknown option %s\n\n%s\n", args[0], usage)

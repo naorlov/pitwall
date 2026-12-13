@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"pitwall/internal/agents"
 	"pitwall/internal/handover"
 	"pitwall/internal/plans"
 	"pitwall/internal/rounds"
@@ -79,6 +81,26 @@ func commentedLine(sent string, items []string) string {
 		}
 	}
 	return ""
+}
+
+// DecidePlan approves or rejects the plan under review, as /build and /reject do: it hands over the
+// comments on it still waiting, makes the session its owner and moves it where a decided plan is
+// kept, with its thoughts. It gives the request that tells the agent.
+func DecidePlan(statusFile, planFile, decision string, now time.Time) string {
+	decided := plans.DecidedPlanFile(statusFile, planFile, decision)
+	handover.WaitingPlanComments(statusFile, planFile, now)
+	if state.InSessionFolder(statusFile) {
+		agents.ClaimOwnership(plans.OwnerFile(planFile), state.SessionIDOf(statusFile))
+	}
+	movePlan(planFile, decided)
+	if thoughts := plans.ThoughtsFile(planFile); fileExists(thoughts) {
+		os.Rename(thoughts, plans.ThoughtsFile(decided))
+	}
+	order := "implement it, handing the work off as the instructions say, so you stay free for requests"
+	if decision == "rejected" {
+		order = "don't implement it"
+	}
+	return fmt.Sprintf("The plan `%s` is %s: %s. It is now in %s.", plans.Name(planFile), decision, order, decided)
 }
 
 // movePlan moves a plan under review to where a decided plan is kept, with its rounds, its

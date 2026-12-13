@@ -152,26 +152,21 @@ func (d planOrArtifact) queue(sessionID string, comment LineComment, now time.Ti
 // @N or @N-M followed by the text of its first line, and that line; false when no line of them takes a
 // comment. The items numbered before the document's are the goal and the questions in statusFile.
 func documentCommentRequest(statusFile, text string, comment LineComment) (sent, line string, ok bool) {
-	selectable := selectablePlanLines(text)
+	var selectable []string
 	first, last := -1, -1
-	next := 0
-	for number, source := range splitLines(text) {
-		if next < len(selectable) && strings.TrimSpace(source) == selectable[next] {
-			if number+1 >= comment.First && number+1 <= comment.Last {
-				if first < 0 {
-					first = next
-				}
-				last = next
+	for i, line := range CommentableLines(text) {
+		selectable = append(selectable, line.Text)
+		if line.LineNumber <= comment.Last && line.LastLineNumber >= comment.First {
+			if first < 0 {
+				first = i
 			}
-			next++
+			last = i
 		}
 	}
 	if first < 0 {
 		return "", "", false
 	}
-	statusText, _ := os.ReadFile(statusFile)
-	shownStatus := status.Parse(string(statusText))
-	numberedItems := RenderStatus(status.Status{Goal: shownStatus.Goal, WaitingOnYou: shownStatus.WaitingOnYou}, StatusRenderOptions{}).NumberedItems
+	numberedItems := GoalAndWaitingOnYouItems(statusFile)
 	reference := "@" + strconv.Itoa(len(numberedItems)+first+1)
 	if last > first {
 		reference += "-" + strconv.Itoa(len(numberedItems)+last+1)
@@ -183,6 +178,36 @@ func documentCommentRequest(statusFile, text string, comment LineComment) (sent,
 		}
 	}
 	return ExpandReferences(reference+" "+comment.Comment, append(numberedItems, selectable...), shortQuotes), selectable[first], true
+}
+
+// CommentableLine is a line of a plan or an artifact that takes a comment, as the Plan and Artifacts
+// tabs select it: its text, and the lines of the file it spans, from 1, more than one for a paragraph
+// wrapped over several.
+type CommentableLine struct {
+	LineNumber, LastLineNumber int
+	Text                       string
+}
+
+// CommentableLines are the lines of a plan or an artifact that take a comment, in order, which @N
+// numbers on from GoalAndWaitingOnYouItems.
+func CommentableLines(text string) []CommentableLine {
+	selectable := selectablePlanLines(text)
+	var found []CommentableLine
+	for _, line := range plans.Lines(text, true) {
+		if len(found) < len(selectable) && strings.TrimSpace(line.Text) == selectable[len(found)] {
+			found = append(found, CommentableLine{line.Start + 1, line.End, selectable[len(found)]})
+		}
+	}
+	return found
+}
+
+// GoalAndWaitingOnYouItems are what the @N before a plan's or an artifact's lines name: the session's
+// goal, then each question waiting on the user and its options, as the Plan and Artifacts tabs show
+// them above the document.
+func GoalAndWaitingOnYouItems(statusFile string) []string {
+	text, _ := os.ReadFile(statusFile)
+	shown := status.Parse(string(text))
+	return RenderStatus(status.Status{Goal: shown.Goal, WaitingOnYou: shown.WaitingOnYou}, StatusRenderOptions{}).NumberedItems
 }
 
 // fileCommentRequest is the request a comment on lines of a file is sent as, its path shown from startDir.

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -9,20 +10,28 @@ import (
 	"strconv"
 	"strings"
 
+	"pitwall/internal/state"
 	"pitwall/internal/ui"
 )
 
-// queue queues the comment on stdin, on lines of a file, for a session, as an editor sends it.
+// queue queues the comment on stdin, on lines of a file, for a session, as an editor sends it; with no
+// lines named, the request on stdin, as one typed in the Status tab.
 func queue(args []string, stdin io.Reader) int {
 	flags := flag.NewFlagSet("queue", flag.ContinueOnError)
 	sessionID := flags.String("session", "", "")
 	old := flags.Bool("old", false, "")
 	rangeName := flags.String("range", "", "")
 	firstLineText := flags.String("line-text", "", "")
+	var opened repeated
+	flags.Var(&opened, "open", "")
 	flags.SetOutput(io.Discard)
-	if flags.Parse(args) != nil || flags.NArg() != 1 {
+	if flags.Parse(args) != nil || flags.NArg() > 1 {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
+	}
+	if flags.NArg() == 0 {
+		text, _ := io.ReadAll(stdin)
+		return runAction("queue", func() error { return queueRequest(*sessionID, string(text), opened) })
 	}
 	comment, err := lineComment(flags.Arg(0))
 	if err != nil {
@@ -37,6 +46,22 @@ func queue(args []string, stdin io.Reader) int {
 		return 1
 	}
 	return 0
+}
+
+// queueRequest queues the request for the session, each @N in it followed by the text of the item it
+// names in the status laid out as pitwall status --json lays it out with the same folds opened.
+func queueRequest(sessionID, text string, opened []string) error {
+	statusFile, err := sessionStatusFile(sessionID)
+	if err != nil {
+		return err
+	}
+	typed := strings.TrimSpace(text)
+	if typed == "" {
+		return errors.New("no request on stdin")
+	}
+	_, _, numbered := statusLayout(statusFile, opened)
+	state.AppendRequest(state.SessionFile(statusFile, "inbox"), ui.ExpandReferences(typed, numbered, nil))
+	return nil
 }
 
 // lineComment is the comment on the lines <file>:<line> or <file>:<first>-<last> name.
