@@ -43,3 +43,11 @@ def test_install_wraps_a_status_line_already_set_and_it_still_prints(tmp_path):
     assert run_status_line(tmp_path, settings["statusLine"]["command"]) == f"{len(STATUS_LINE_INPUT)} bytes in"
     # Installing again doesn't wrap it twice.
     assert run_claude_settings_step(tmp_path)["statusLine"] == settings["statusLine"]
+
+
+def test_install_adds_the_gate_as_a_post_tool_use_hook_for_writes_and_edits_once(tmp_path):
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "settings.json").write_text("{}")
+    run_claude_settings_step(tmp_path)
+    groups = run_claude_settings_step(tmp_path)["hooks"]["PostToolUse"]
+    assert groups == [{"matcher": "Write|Edit", "hooks": [{"type": "command", "command": "~/.claude/bin/pitwall gate"}]}]

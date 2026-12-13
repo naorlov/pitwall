@@ -692,6 +692,10 @@ for the end-of-turn check and for waking an idle session with a request.
   answered questions gone before the agent acts on them. A Claude Code subagent's calls pass, as it
   can't write the status file.
 
+  And it is a PostToolUse hook on Write and Edit: when the status file, or a subagent's file in
+  `agents/`, has just been written with steps that contradict themselves, it tells the agent at once,
+  so a `!` doesn't stay in the pane until the turn ends.
+
   The plugin holds a subagent handed a step to its file in `agents/` in the session's folder in the same way: it
   can't end while the file is missing or behind its work, its steps contradict themselves, or a step
   is still `[>]`.

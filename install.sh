@@ -50,13 +50,14 @@ path = Path.home() / ".claude" / "settings.json"
 settings = json.loads(path.read_text()) if path.exists() else {}
 # The hook commands an earlier install added, which ran scripts that now only start the binary.
 replaced_hook_commands = {"~/.claude/hooks/pitwall-gate.py": "~/.claude/bin/pitwall gate", "~/.claude/hooks/pitwall-start.sh": "~/.claude/bin/pitwall start"}
-for event, command in (("Stop", "~/.claude/bin/pitwall gate"), ("PreToolUse", "~/.claude/bin/pitwall gate"), ("SessionStart", "~/.claude/bin/pitwall start")):
+gate, start = "~/.claude/bin/pitwall gate", "~/.claude/bin/pitwall start"
+for event, matcher, command in (("Stop", None, gate), ("PreToolUse", None, gate), ("PostToolUse", "Write|Edit", gate), ("SessionStart", None, start)):
     groups = settings.setdefault("hooks", {}).setdefault(event, [])
     for group in groups:
         for hook in group.get("hooks", []):
             hook["command"] = replaced_hook_commands.get(hook.get("command"), hook.get("command"))
     if not any(hook.get("command") == command for group in groups for hook in group.get("hooks", [])):
-        groups.append({"hooks": [{"type": "command", "command": command}]})
+        groups.append({**({"matcher": matcher} if matcher else {}), "hooks": [{"type": "command", "command": command}]})
 # Claude Code hands its rate limits only to the status line command, so pitwall's takes them for the
 # pane, wrapping a status line already set so it still shows.
 status_line = "~/.claude/bin/pitwall statusline"

@@ -35,8 +35,9 @@ const InboxHeader = "The user queued these requests in the pitwall pane:"
 //
 // Both agents also run it before tool calls, as PreToolUse: to deny every call but a read or a status write while requests
 // delivered since the last status write wait to be taken into the status file. Kimi Code, having no
-// plugin, also runs it there to deny every call while a pause waits, and after tool calls, as
-// PostToolUse, to hand over the inbox with the result of a status write.
+// plugin, also runs it there to deny every call while a pause waits. After a write, as PostToolUse, it
+// tells the agent how the status file or a subagent's file just written contradicts itself, and in
+// Kimi hands over the inbox with the result of a status write.
 func Gate(agent agents.Agent, stdin io.Reader, stdout, stderr io.Writer) int {
 	var input agents.HookInput
 	if err := json.NewDecoder(stdin).Decode(&input); err != nil {
@@ -53,9 +54,18 @@ func Gate(agent agents.Agent, stdin io.Reader, stdout, stderr io.Writer) int {
 			denyBuiltinTaskTrackingTools(agent, input, path, stdout)
 		}
 	case input.HookEventName == "PostToolUse":
+		contradictions := contradictionsMessage(toolCallFromHookInput(input).FilePath, path)
+		if _, isKimi := agent.(agents.Kimi); !isKimi {
+			if contradictions != "" {
+				agents.WriteJSON(stdout, map[string]any{"hookSpecificOutput": map[string]string{
+					"hookEventName": "PostToolUse", "additionalContext": contradictions,
+				}})
+			}
+			return 0
+		}
 		claimWrittenPlansAndArtifacts(input.SessionID, path, []string{editedFile(input)})
 		handover.Comments(path, time.Now())
-		deliverInboxWithStatusWrite(input, path, stdout)
+		deliverInboxWithStatusWrite(input, path, contradictions, stdout)
 	case input.StopHookActive || state.Exists(state.SessionFile(path, "pause")):
 		// Queued for the plugin or the waiter to deliver once the turn is over.
 		handover.Comments(path, time.Now())
@@ -240,21 +250,45 @@ func denyBuiltinTaskTrackingTools(agent agents.Agent, input agents.HookInput, pa
 }
 
 // deliverInboxWithStatusWrite appends the queued requests to the result of a write to the status file.
-func deliverInboxWithStatusWrite(input agents.HookInput, path string, stdout io.Writer) {
+func deliverInboxWithStatusWrite(input agents.HookInput, path, contradictions string, stdout io.Writer) {
 	edited := editedFile(input)
-	if state.PanePastesRequests() {
-		return
-	}
 	var output string
 	// The hook is given only the first 2000 characters of a result, so a longer one would come back cut.
 	if edited != path || json.Unmarshal(input.ToolOutput, &output) != nil || utf8.RuneCountInString(output) >= 2000 {
 		return
 	}
-	if queued := state.TakeInbox(path); queued != "" {
-		agents.WriteJSON(stdout, map[string]any{"hookSpecificOutput": map[string]string{
-			"updatedToolOutput": output + "\n\n" + InboxHeader + "\n" + queued,
-		}})
+	if contradictions != "" {
+		output += "\n\n" + contradictions
 	}
+	queued := ""
+	if !state.PanePastesRequests() {
+		queued = state.TakeInbox(path)
+	}
+	if queued != "" {
+		output += "\n\n" + InboxHeader + "\n" + queued
+	}
+	if contradictions != "" || queued != "" {
+		agents.WriteJSON(stdout, map[string]any{"hookSpecificOutput": map[string]string{"updatedToolOutput": output}})
+	}
+}
+
+// contradictionsMessage says how the file just written contradicts itself, when it is the session's
+// status file or a subagent's file beside it, so the agent fixes it in its next write rather than
+// leaving a ! in the pane until its turn ends.
+func contradictionsMessage(written, path string) string {
+	if written == "" || written != path && filepath.Dir(written) != state.SessionFile(path, "agents") {
+		return ""
+	}
+	text, err := os.ReadFile(written)
+	if err != nil {
+		return ""
+	}
+	contradictions := status.Parse(string(text)).Contradictions()
+	if len(contradictions) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("The steps in %s, just written, contradict themselves:\n- %s\nFix it in your next write.",
+		written, strings.Join(contradictions, "\n- "))
 }
 
 // editedFile is the file a Kimi Code tool call wrote, made absolute against the session's directory.

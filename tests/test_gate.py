@@ -289,6 +289,47 @@ def test_kimi_a_status_write_delivers_the_inbox_with_its_result(home: Path) -> N
     assert not kimi_status_file(home).with_suffix(".inbox").exists()
 
 
+SELF_CONTRADICTING_STATUS = "# Goal\nShip it\n\n# Waiting on you\n\n# Steps\n- [ ] Write the parser\n  - [x] Its tests\n"
+
+
+def additional_context(result: subprocess.CompletedProcess) -> str:
+    assert result.returncode == 0, result.stderr
+    if not result.stdout.strip():
+        return ""
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    assert output["hookEventName"] == "PostToolUse"
+    return output["additionalContext"]
+
+
+def test_a_status_write_that_contradicts_itself_is_pointed_out_at_once(home: Path) -> None:
+    status_file(home).write_text(SELF_CONTRADICTING_STATUS)
+    write = {"hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": str(status_file(home))}}
+    context = additional_context(run_gate(home, write))
+    assert "`Write the parser` is started but not marked current" in context and "Fix it in your next write" in context
+    status_file(home).write_text(FINISHED_STATUS)
+    assert additional_context(run_gate(home, write)) == ""
+    other = {"hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": {"file_path": str(home / "parser.py")}}
+    status_file(home).write_text(SELF_CONTRADICTING_STATUS)
+    assert additional_context(run_gate(home, other)) == ""
+
+
+def test_a_subagents_write_of_its_own_file_that_contradicts_itself_is_pointed_out_at_once(home: Path) -> None:
+    status_file(home).write_text(FINISHED_STATUS)
+    subagent_file = status_file(home).with_suffix(".agents") / "parser.md"
+    subagent_file.parent.mkdir()
+    subagent_file.write_text("# Steps\n- [>] Write the parser\n- [~] Write the tests\n")
+    write = {"hook_event_name": "PostToolUse", "tool_name": "Write", "agent_id": "parser", "tool_input": {"file_path": str(subagent_file)}}
+    assert "2 top-level steps are [>] or [~]" in additional_context(run_gate(home, write))
+
+
+def test_kimi_a_status_write_that_contradicts_itself_is_pointed_out_with_its_result(home: Path) -> None:
+    kimi_status_file(home).write_text(SELF_CONTRADICTING_STATUS)
+    other_write = json.loads(kimi_fixture(home, "hooks/PostToolUse-other-file.json"))
+    status_write = other_write | {"tool_input": {"path": str(kimi_status_file(home)), "content": SELF_CONTRADICTING_STATUS}, "tool_output": f"Wrote 60 bytes to {kimi_status_file(home)}"}
+    output = json.loads(run_kimi_hook(home, status_write).stdout)["hookSpecificOutput"]["updatedToolOutput"]
+    assert output.startswith(f"Wrote 60 bytes to {kimi_status_file(home)}\n\nThe steps in ") and "Fix it in your next write." in output
+
+
 def test_kimi_a_tool_call_hands_over_the_next_comment_and_a_status_write_delivers_it(home: Path) -> None:
     kimi_status_file(home).write_text(FINISHED_STATUS)
     plan_with_a_comment_answered_and_one_waiting(kimi_status_file(home))
