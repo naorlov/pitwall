@@ -13,6 +13,7 @@ import (
 
 	"pitwall/internal/agents"
 	"pitwall/internal/changes"
+	"pitwall/internal/handover"
 	"pitwall/internal/later"
 	"pitwall/internal/plans"
 	"pitwall/internal/state"
@@ -816,7 +817,7 @@ func readTrimmed(file string) string {
 func (m *Model) decidePlan(decision string) string {
 	planFile := m.frame.planFile
 	decided := plans.DecidedPlanFile(m.path, planFile, decision)
-	m.handOverWaitingPlanComments(planFile)
+	handover.WaitingPlanComments(m.path, planFile, m.now())
 	if state.InSessionFolder(m.path) {
 		agents.ClaimOwnership(plans.OwnerFile(planFile), m.sessionID())
 	}

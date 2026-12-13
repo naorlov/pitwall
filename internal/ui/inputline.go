@@ -80,19 +80,11 @@ func InputLineFor(statusFile string) *InputLine {
 	return &InputLine{Inbox: state.SessionFile(statusFile, "inbox"), History: history, Draft: string(draft), HistoryIndex: len(history), Cursor: utf8.RuneCountInString(string(draft))}
 }
 
-// The inbox and the history hold a request a line; a request's later lines follow it indented by
-// requestLineIndent, which no request starts with, since requests are trimmed.
-const requestLineIndent = "  "
-
-func indentRequestLines(request string) string {
-	return strings.ReplaceAll(request, "\n", "\n"+requestLineIndent)
-}
-
 // requestsIn joins the lines of the inbox or the history back into the requests they hold.
 func requestsIn(lines []string) []string {
 	var requests []string
 	for _, line := range lines {
-		if rest, ok := strings.CutPrefix(line, requestLineIndent); ok && len(requests) > 0 {
+		if rest, ok := strings.CutPrefix(line, state.RequestLineIndent); ok && len(requests) > 0 {
 			requests[len(requests)-1] += "\n" + rest
 		} else {
 			requests = append(requests, line)
@@ -193,26 +185,15 @@ func (l *InputLine) Queue(typed string, numberedItems []string) {
 	l.Send(sent, typed)
 }
 
-func appendLine(path, text string) {
-	// A Kimi the pane started has no session folder until its first prompt opens its session.
-	os.MkdirAll(filepath.Dir(path), 0o755)
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	if err != nil {
-		return
-	}
-	file.WriteString(indentRequestLines(text) + "\n")
-	file.Close()
-}
-
 // Send queues sent for the agent, keeps typed in the history and empties the line.
 func (l *InputLine) Send(sent, typed string) {
-	appendLine(l.Inbox, sent)
+	state.AppendRequest(l.Inbox, sent)
 	l.moveToHistory(typed)
 }
 
 // moveToHistory adds typed to the history and empties the line.
 func (l *InputLine) moveToHistory(typed string) {
-	appendLine(besideInbox(l.Inbox, "history"), typed)
+	state.AppendRequest(besideInbox(l.Inbox, "history"), typed)
 	l.History = append(l.History, typed)
 	l.HistoryIndex = len(l.History)
 	l.Clear()
@@ -235,7 +216,7 @@ func (l *InputLine) UnqueueLastRequest(numberedItems []string) bool {
 		rest := l.Inbox + ".editing"
 		var kept strings.Builder
 		for _, request := range queued[:len(queued)-1] {
-			kept.WriteString(indentRequestLines(request) + "\n")
+			kept.WriteString(state.IndentRequestLines(request) + "\n")
 		}
 		os.WriteFile(rest, []byte(kept.String()), 0o644)
 		os.Rename(rest, l.Inbox)

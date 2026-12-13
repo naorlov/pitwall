@@ -9,11 +9,13 @@ import (
 	"syscall"
 	"time"
 
+	"pitwall/internal/handover"
 	"pitwall/internal/state"
 )
 
 // InboxWait waits until the session's inbox has something in it, then takes the requests out and
 // prints them. The agent runs it in the background, so Claude Code wakes the session with them.
+// Meanwhile it hands over the next comment on a plan or an artifact once the last is answered.
 func InboxWait(sessionID string, stdout io.Writer) int {
 	if state.PanePastesRequests() {
 		fmt.Fprintln(stdout, "The pitwall pane types the user's requests into this session's input: there is nothing to wait for.")
@@ -33,6 +35,7 @@ func InboxWait(sessionID string, stdout io.Writer) int {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
+		handover.Comments(path, time.Now())
 		if info, err := os.Stat(inbox); err == nil && info.Size() > 0 {
 			break
 		}

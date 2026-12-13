@@ -125,6 +125,37 @@ def test_queued_requests_are_handed_over_and_the_inbox_emptied(home: Path) -> No
     assert status_file(home).with_suffix(".delivered").read_text() == "also parse dates\n"
 
 
+def plan_with_a_comment_answered_and_one_waiting(home: Path) -> Path:
+    plan = status_file(home).with_suffix(".plans") / "parser.md"
+    plan.parent.mkdir()
+    plan.write_text("# Parser\n")
+    answering = {"number": 1, "comment": "why?", "line": "Parser", "written": "2026-12-13T10:00:00Z", "planBefore": "# Parser\n", "handedOver": "2026-12-13T10:00:01Z"}
+    waiting = {"number": 2, "comment": "drop it", "line": "Parser", "written": "2026-12-13T10:00:02Z"}
+    plan.with_suffix(".rounds.json").write_text(json.dumps({"rounds": [answering, waiting]}))
+    plan.with_suffix(".answered").write_text("1\n")
+    return plan
+
+
+def test_the_next_comment_on_a_plan_is_handed_over_at_the_turns_end_once_the_last_is_marked_answered(home: Path) -> None:
+    status_file(home).write_text(FINISHED_STATUS)
+    mark_waiter_running(home)
+    plan = plan_with_a_comment_answered_and_one_waiting(home)
+    transcript = claude_transcript(home, ("Write", {"file_path": str(status_file(home))}))
+    reason = claude_block_reason(run_gate(home, {"transcript_path": str(transcript)}))
+    assert reason.endswith("The user queued these requests in the pitwall pane:\n@plan-comment parser 2: drop it")
+    rounds = json.loads(plan.with_suffix(".rounds.json").read_text())["rounds"]
+    assert rounds[0]["planAfter"] == "# Parser\n" and rounds[1]["planBefore"] == "# Parser\n"
+    assert claude_block_reason(run_gate(home, {"transcript_path": str(transcript)})) == ""
+
+
+def test_a_turn_that_continues_after_a_block_queues_the_next_comment_for_the_plugin_or_the_waiter(home: Path) -> None:
+    status_file(home).write_text(FINISHED_STATUS)
+    plan_with_a_comment_answered_and_one_waiting(home)
+    transcript = claude_transcript(home, ("Edit", {"file_path": str(home / "parser.py")}))
+    assert claude_block_reason(run_gate(home, {"transcript_path": str(transcript), "stop_hook_active": True})) == ""
+    assert status_file(home).with_suffix(".inbox").read_text() == "@plan-comment parser 2: drop it\n"
+
+
 def test_without_a_waiter_or_the_plugin_the_turn_is_asked_to_start_the_waiter(home: Path) -> None:
     status_file(home).write_text(FINISHED_STATUS)
     transcript = claude_transcript(home, ("Write", {"file_path": str(status_file(home))}))
@@ -285,6 +316,14 @@ def test_the_inbox_waiter_prints_the_requests_once_some_are_queued_and_empties_t
     assert output == "The user queued these requests in the pitwall pane:\nalso parse dates\n"
     assert status_file(home).with_suffix(".delivered").read_text() == "also parse dates\n"
     assert not status_file(home).with_suffix(".inbox").exists() and not pid_file.exists()
+
+
+def test_the_inbox_waiter_hands_over_the_next_comment_once_the_last_is_marked_answered(home: Path) -> None:
+    status_file(home).write_text(FINISHED_STATUS)
+    plan_with_a_comment_answered_and_one_waiting(home)
+    env = {key: value for key, value in os.environ.items() if key != "XDG_STATE_HOME"} | {"HOME": str(home)}
+    output = subprocess.run([pitwall_binary(), "inbox-wait", SESSION], capture_output=True, text=True, env=env, timeout=10).stdout
+    assert output == "The user queued these requests in the pitwall pane:\n@plan-comment parser 2: drop it\n"
 
 
 def test_in_a_claude_the_pane_types_requests_into_the_inbox_waiter_ends_at_once_and_leaves_the_inbox(home: Path) -> None:

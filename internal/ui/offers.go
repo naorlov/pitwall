@@ -109,7 +109,7 @@ func (m *Model) moveSessionTo(root string) error {
 	m.openSession(statusFile)
 	request := fmt.Sprintf("This session moved to the project of %s, since it works there: its status file is now %s, and its project's plans, artifacts and Later list are in %s.",
 		state.TildePath(checkout.Root), statusFile, projectDir)
-	appendLine(m.line.Inbox, request+projects.MovedDocuments(moves)+" Use the new paths from now on.")
+	state.AppendRequest(m.line.Inbox, request+projects.MovedDocuments(moves)+" Use the new paths from now on.")
 	return err
 }
 
@@ -121,4 +121,13 @@ func (m *Model) moveProjectHere(from string) error {
 	os.Remove(state.SessionFile(m.path, state.PreviousProjectFile))
 	projects.TellMovedSessions(fromDir, moves)
 	return err
+}
+
+func appendLine(path, line string) {
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	file.WriteString(line + "\n")
+	file.Close()
 }

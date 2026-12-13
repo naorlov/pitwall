@@ -4,7 +4,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"pitwall/internal/handover"
 	"pitwall/internal/rounds"
 	"pitwall/internal/state"
 )
@@ -17,6 +19,9 @@ func (p *testPane) commentOn(down int, comment string) {
 	p.Type(comment)
 	p.Press("Enter")
 }
+
+// agentTurnEnds does the hand-over the Stop hook does at the end of the agent's turn.
+func (p *testPane) agentTurnEnds() { handover.Comments(p.StatusFile(), time.Now()) }
 
 func TestPlanCommentsReachTheAgentOneAtATimeEachOnceTheLastIsMarkedAnswered(t *testing.T) {
 	p := paneWithPlan(t)
@@ -33,11 +38,16 @@ func TestPlanCommentsReachTheAgentOneAtATimeEachOnceTheLastIsMarkedAnswered(t *t
 	answered := strings.Replace(testPlan, "apart from the status.", "apart from the status, which changes too often.", 1)
 	p.Write(p.SessionFile(".plan"), answered)
 	p.Text()
+	p.agentTurnEnds()
 	if exists(p.SessionFile(".inbox")) {
 		t.Fatalf("the next comment is handed over before the last is marked answered: %q", p.Read(p.SessionFile(".inbox")))
 	}
 	p.Write(p.SessionFile(".plan.answered"), "1\n")
 	p.Text()
+	if exists(p.SessionFile(".inbox")) {
+		t.Fatalf("the pane hands over the next comment itself: %q", p.Read(p.SessionFile(".inbox")))
+	}
+	p.agentTurnEnds()
 	p.inboxIs(`@plan-comment plan 2: @6 ("- [ ] Keep every approved plan?") yes, all` + "\n")
 	r := rounds.Read(p.SessionFile(".plan"))
 	if len(r.Rounds) != 2 || *r.Rounds[0].PlanBefore != testPlan || *r.Rounds[0].PlanAfter != answered || *r.Rounds[1].PlanBefore != answered || r.Rounds[1].PlanAfter != nil {

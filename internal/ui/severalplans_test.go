@@ -42,7 +42,7 @@ func TestTwoPlansUnderReviewAreBothListedAndCommentsOnThemReachTheAgentOneAtATim
 
 	state.TakeInbox(p.StatusFile())
 	p.Write(p.SessionFile(".plans/input-box.answered"), "1\n")
-	p.Text()
+	p.agentTurnEnds()
 	p.inboxIs(`@plan-comment cache 2: @4 ("Keep the plan apart from the status.") drop it` + "\n")
 	if r := rounds.Read(p.SessionFile(".plans/cache.md")); len(r.Rounds) != 1 || r.Rounds[0].Number != 2 {
 		t.Fatalf("the second plan's rounds: %+v", r.Rounds)
@@ -101,6 +101,6 @@ func TestAPlanFileFromAnOlderPaneIsListedAsPlanAndCommentedOnByName(t *testing.T
 	p.commentOn(2, "drop it")
 	state.TakeInbox(p.StatusFile())
 	p.Write(p.SessionFile(".plan.answered"), "1\n")
-	p.Text()
+	p.agentTurnEnds()
 	p.inboxIs(`@plan-comment input-box 2: @4 ("Keep the plan apart from the status.") drop it` + "\n")
 }

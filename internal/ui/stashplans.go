@@ -6,9 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"pitwall/internal/handover"
 	"pitwall/internal/later"
 	"pitwall/internal/plans"
 	"pitwall/internal/rounds"
+	"pitwall/internal/state"
 )
 
 // stashPlan sets the plan under review aside, whole, in the Later list: an idea naming it, whether its
@@ -102,7 +104,8 @@ func (m *Model) unstashPlan(idea string) bool {
 	}
 	os.Remove(folder)
 	os.Remove(idea)
-	appendLine(m.line.Inbox, fmt.Sprintf("The plan `%s` is under review again, in %s: answer comments on it as usual, and don't implement it until it is approved.", plans.Name(planFile), planFile))
+	state.AppendRequest(m.line.Inbox, fmt.Sprintf("The plan `%s` is under review again, in %s: answer comments on it as usual, and don't implement it until it is approved.", plans.Name(planFile), planFile))
+	handover.Comments(m.path, m.now())
 	m.tab, m.planListFocused, m.chosenPlan = "Plan", false, planFile
 	m.selected, m.scroll, m.scrollToSelection = 0, 0, true
 	return true

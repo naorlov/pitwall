@@ -33,14 +33,11 @@ func (p *testPane) commentOnAnArtifactOf(owner string) {
 func TestACommentOnAnArtifactWhoseSessionStillRunsReachesThatSessionsAgent(t *testing.T) {
 	p := newTestPaneInItsOwnHome(t)
 	p.Write(filepath.Join(p.home, ".claude", "sessions", fmt.Sprintf("%d.json", os.Getpid())), `{"sessionId":"writer"}`)
+	p.Write(p.statusFileOf("writer"), "# Goal\nWrite the merge plan\n")
 	p.commentOnAnArtifactOf("writer")
 	if exists(p.SessionFile(".inbox")) {
 		t.Fatalf("the comment went to the session it was typed in: %q", p.Read(p.SessionFile(".inbox")))
 	}
-	p.Write(p.statusFileOf("writer"), "# Goal\nWrite the merge plan\n")
-	writersPane := &testPane{t: t, home: p.home, scratchDir: p.scratchDir, session: p.session}
-	writersPane.OpenSession("writer")
-	writersPane.Text()
 	want := `@artifact-comment merge 1: @3 ("- [ ] ai-01 on main") merged?` + "\n"
 	if inbox := p.Read(state.SessionFile(p.statusFileOf("writer"), "inbox")); inbox != want {
 		t.Fatalf("the writer's inbox holds %q", inbox)

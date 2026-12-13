@@ -354,9 +354,9 @@ something. The agent can ask under Waiting on you or as `- [ ]` items in the pla
 the open comments, and says how to build it; with several plans under review, it says how many first.
 
 Comments on the plans under review go to the agent one at a time, across all of them, in the order you wrote
-them, each naming its plan, so each change to a plan belongs to one comment. The pane keeps the comments waiting their turn, `▶` under their lines,
-and hands over the next only once the agent has marked the last one answered; a request that isn't about a
-line of the plan goes at once. The Plan tab shows the plan as it is, so the plan updates as the agent answers: every line
+them, each naming its plan, so each change to a plan belongs to one comment. The comments wait their turn, `▶` under their lines,
+and the next goes over only once the agent has marked the last one answered, when its turn ends, so it
+reaches the agent with no pane open; a request that isn't about a line of the plan goes at once. The Plan tab shows the plan as it is, so the plan updates as the agent answers: every line
 changed since the plan as it was before your first comment has a bar in the margin, its changed words on
 green, and the lines removed show where they were, red and struck through: "Your 7 comments changed 9 lines".
 A line that only moved isn't a change. While the input line has text, the plan holds still, so a comment is
@@ -659,7 +659,7 @@ for the end-of-turn check and for waking an idle session with a request.
   `--old` marks lines of a diff's old side, `--range <base>..<source>` names the revisions a diff
   compares, and `--line-text` gives the first line as the editor shows it, else it is read from the
   file. On a plan under review or an artifact, the comment joins its comments as one typed in the
-  Plan or Artifacts tab, for the pane of the session that owns it to hand over in its turn; while
+  Plan or Artifacts tab, for the session that owns it to get in its turn; while
   that session runs, `--session` isn't needed, and once it has ended, the session given takes it
   over. A line the pane gives no comment, such as a blank one, takes none. The
   [JetBrains plugin](#commenting-from-a-jetbrains-ide) runs it.

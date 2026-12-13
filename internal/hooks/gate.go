@@ -10,10 +10,12 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"pitwall/internal/agents"
 	"pitwall/internal/artifacts"
+	"pitwall/internal/handover"
 	"pitwall/internal/plans"
 	"pitwall/internal/state"
 	"pitwall/internal/status"
@@ -27,7 +29,8 @@ const InboxHeader = "The user queued these requests in the pitwall pane:"
 // may not end until that file has been rewritten after the turn's last non-reading tool call, or
 // without the inbox waiter or the pitwall-inbox plugin running to deliver what the user queues. It
 // also hands over the requests already queued and empties the inbox. Sessions without the file are
-// not gated, nor is a turn the user paused from the pane.
+// not gated, nor is a turn the user paused from the pane. Each turn's end, and each status write in
+// Kimi, first hands the agent the next comment on a plan or an artifact once it has answered the last.
 //
 // Kimi Code, having no plugin, also runs it before and after tool calls, as PreToolUse and
 // PostToolUse: to deny every call while a pause waits, and to hand over the inbox with the result
@@ -49,11 +52,15 @@ func Gate(agent agents.Agent, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	case input.HookEventName == "PostToolUse":
 		claimWrittenPlansAndArtifacts(input.SessionID, path, []string{editedFile(input)})
+		handover.Comments(path, time.Now())
 		deliverInboxWithStatusWrite(input, path, stdout)
 	case input.StopHookActive || state.Exists(state.SessionFile(path, "pause")):
+		// Queued for the plugin or the waiter to deliver once the turn is over.
+		handover.Comments(path, time.Now())
 	default:
 		calls, ok := agent.TurnToolCalls(input)
 		if !ok {
+			handover.Comments(path, time.Now())
 			return 0
 		}
 		written := make([]string, len(calls))
@@ -61,6 +68,7 @@ func Gate(agent agents.Agent, stdin io.Reader, stdout, stderr io.Writer) int {
 			written[i] = call.FilePath
 		}
 		claimWrittenPlansAndArtifacts(input.SessionID, path, written)
+		handover.Comments(path, time.Now())
 		if reasons := blockReasons(agent, input, path, calls); len(reasons) > 0 {
 			return agent.Block(reasons, stdout, stderr)
 		}

@@ -98,11 +98,13 @@ func TestArtifactCommentsReachTheAgentOneAtATimeEachOnceTheLastIsMarkedAnswered(
 	state.TakeInbox(p.StatusFile())
 	p.Write(p.artifactFile("merge"), strings.Replace(testArtifact, "- [ ] ai-01", "- [x] ai-01", 1))
 	p.Text()
+	p.agentTurnEnds()
 	if exists(p.SessionFile(".inbox")) {
 		t.Fatalf("the next comment is handed over before the last is marked answered: %q", p.Read(p.SessionFile(".inbox")))
 	}
 	p.Write(artifacts.AnsweredFile(p.artifactFile("merge")), "1\n")
 	p.Text()
+	p.agentTurnEnds()
 	p.inboxIs(`@artifact-comment merge 2: @4 ("- [ ] ai-02 on ai-01") after ai-01` + "\n")
 }
 

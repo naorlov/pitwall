@@ -90,6 +90,26 @@ func TakeInbox(statusFile string) string {
 	return strings.TrimSpace(string(queued))
 }
 
+// The inbox and the history hold a request a line; a request's later lines follow it indented by
+// RequestLineIndent, which no request starts with, since requests are trimmed.
+const RequestLineIndent = "  "
+
+func IndentRequestLines(request string) string {
+	return strings.ReplaceAll(request, "\n", "\n"+RequestLineIndent)
+}
+
+// AppendRequest adds the request to the inbox or the history at path.
+func AppendRequest(path, request string) {
+	// A Kimi the pane started has no session folder until its first prompt opens its session.
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	file.WriteString(IndentRequestLines(request) + "\n")
+	file.Close()
+}
+
 // PanePastesRequestsVariable, set to 1, tells a Claude Code pitwall started itself, and its hooks, that
 // the pane types the user's requests into its input: nothing else is to take them from the inbox.
 const PanePastesRequestsVariable = "PITWALL_PANE_PASTES_REQUESTS"

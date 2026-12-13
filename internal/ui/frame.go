@@ -16,6 +16,7 @@ import (
 	"pitwall/internal/agents"
 	"pitwall/internal/artifacts"
 	"pitwall/internal/changes"
+	"pitwall/internal/handover"
 	"pitwall/internal/later"
 	"pitwall/internal/plans"
 	"pitwall/internal/replies"
@@ -355,7 +356,11 @@ func (m *Model) render() {
 	m.plansWereUnderReview = f.plansUnderReview
 	endPart()
 	endPart = m.profile.part("plan-files")
-	plansRounds := m.handOverPlanComments(f.plansUnderReview)
+	handover.RecordAnswered(f.plansUnderReview, nil, m.now())
+	plansRounds := map[string]rounds.Rounds{}
+	for _, file := range f.plansUnderReview {
+		plansRounds[file] = rounds.Read(file)
+	}
 
 	sessionChanges := m.changes.Snapshot()
 	if sessionChanges.LatestCwd != "" {

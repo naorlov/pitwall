@@ -12,6 +12,7 @@ import (
 	"pitwall/internal/agents"
 	"pitwall/internal/artifacts"
 	"pitwall/internal/changes"
+	"pitwall/internal/handover"
 	"pitwall/internal/plans"
 	"pitwall/internal/rounds"
 	"pitwall/internal/state"
@@ -33,9 +34,9 @@ type LineComment struct {
 }
 
 // QueueComment queues the comment for the session as the pane queues one typed on the lines it is
-// on: on a plan under review or an artifact, in its rounds, for the pane of the session that owns it
-// to hand over in its turn, taken over by the session when that one no longer runs; on any other
-// file, in the session's inbox, as @file <path>:<line> ("<the line>") <comment>.
+// on: on a plan under review or an artifact, in its rounds, for the session that owns it, which gets it
+// in its turn, taken over by the session when that one no longer runs; on any other file, in the
+// session's inbox, as @file <path>:<line> ("<the line>") <comment>.
 func QueueComment(sessionID string, comment LineComment) error {
 	if strings.TrimSpace(comment.Comment) == "" {
 		return errors.New("the comment is empty")
@@ -47,7 +48,7 @@ func QueueComment(sessionID string, comment LineComment) error {
 	if err != nil {
 		return err
 	}
-	appendLine(state.SessionFile(statusFile, "inbox"), fileCommentRequest(state.StartDir(statusFile), comment))
+	state.AppendRequest(state.SessionFile(statusFile, "inbox"), fileCommentRequest(state.StartDir(statusFile), comment))
 	return nil
 }
 
@@ -62,7 +63,7 @@ func statusFileOf(sessionID string) (string, error) {
 	return filepath.Join(dir, state.StatusFileName), nil
 }
 
-// planOrArtifact is a plan under review or an artifact, whose comments the pane hands over one at a time.
+// planOrArtifact is a plan under review or an artifact, whose comments are handed over one at a time.
 type planOrArtifact struct {
 	file   string
 	isPlan bool
@@ -118,7 +119,7 @@ func (d planOrArtifact) queue(sessionID string, comment LineComment, now time.Ti
 	if !ok {
 		return fmt.Errorf("line %d of %s takes no comment", comment.First, filepath.Base(d.file))
 	}
-	owns, tookOver := takeOverCommentsIfFree(d.ownerFile(), sessionID, agents.SessionRunning)
+	owns, tookOver := handover.ClaimIfOwnerNotRunning(statusFile, d.ownerFile(), agents.SessionRunning)
 	if !owns {
 		return fmt.Errorf("%s belongs to a session that still runs", filepath.Base(d.file))
 	}
@@ -140,6 +141,9 @@ func (d planOrArtifact) queue(sessionID string, comment LineComment, now time.Ti
 	})
 	if err == nil && moved {
 		return fmt.Errorf("%s was decided or removed meanwhile", filepath.Base(d.file))
+	}
+	if err == nil {
+		handover.Comments(statusFile, now)
 	}
 	return err
 }

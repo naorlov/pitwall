@@ -11,13 +11,14 @@ import (
 	"sync"
 	"time"
 
+	"pitwall/internal/handover"
 	"pitwall/internal/plans"
 	"pitwall/internal/rounds"
 	"pitwall/internal/state"
 )
 
 // queuePlanComment keeps a comment on a line of the plan under review, as the Plan tab shows it, as a
-// round for the pane to hand over in its turn, and says whether it did. From the view of what each
+// round to hand over in its turn, which is now when no other is being answered, and says whether it did. From the view of what each
 // comment changed, the plan is the latest.
 func (m *Model) queuePlanComment(sent string) bool {
 	if m.tab == "Artifacts" {
@@ -47,7 +48,11 @@ func (m *Model) queuePlanComment(sent string) bool {
 		r.Queue(sent, line, shown, used, m.now())
 		return true
 	})
-	return err == nil
+	if err != nil {
+		return false
+	}
+	handover.Comments(m.path, m.now())
+	return true
 }
 
 // planCommentNumbersUsed are the numbers the comments on the plans under review have had and the
@@ -74,75 +79,6 @@ func commentedLine(sent string, items []string) string {
 		}
 	}
 	return ""
-}
-
-// handOverPlanComments hands the agent the next comment on the plans under review, one at a time
-// across them in the order they were written, once it has marked the last one answered; keeps each
-// plan's text at each comment, and gives each plan's rounds.
-func (m *Model) handOverPlanComments(planFiles []string) map[string]rounds.Rounds {
-	found := map[string]rounds.Rounds{}
-	texts := map[string]string{}
-	answering := false
-	for _, file := range planFiles {
-		r := rounds.Read(file)
-		text, err := os.ReadFile(file)
-		if len(r.Rounds) > 0 && err == nil {
-			texts[file] = string(text)
-			answered, now := rounds.AnsweredNumbersIn(plans.AnsweredFile(file)), m.now()
-			// Read every frame, the rounds are changed only once they need to be.
-			if r.RecordAnswered(string(text), answered, now) {
-				r, _ = rounds.Update(file, func(r *rounds.Rounds) bool { return r.RecordAnswered(string(text), answered, now) })
-			}
-			answering = answering || r.IsAnswering()
-		}
-		found[file] = r
-	}
-	next := ""
-	for file := range texts {
-		waiting := found[file].NextWaiting()
-		if waiting != nil && (next == "" || waiting.Written.Before(found[next].NextWaiting().Written)) {
-			next = file
-		}
-	}
-	if answering || next == "" {
-		return found
-	}
-	var round *rounds.Round
-	r, err := rounds.Update(next, func(r *rounds.Rounds) bool {
-		if !r.IsAnswering() {
-			round = r.HandOverNext(texts[next], m.now())
-		}
-		return round != nil
-	})
-	if err == nil && round != nil {
-		appendLine(m.line.Inbox, rounds.Request(plans.Name(next), *round))
-		found[next] = r
-	}
-	return found
-}
-
-// handOverWaitingPlanComments hands the agent, at once, the comments on a plan under review it
-// hasn't had yet: it is being decided, after which none is handed over.
-func (m *Model) handOverWaitingPlanComments(planFile string) {
-	text, err := os.ReadFile(planFile)
-	if len(rounds.Read(planFile).Waiting()) == 0 || err != nil {
-		return
-	}
-	now := m.now()
-	var handedOver []rounds.Round
-	rounds.Update(planFile, func(r *rounds.Rounds) bool {
-		for i := range r.Rounds {
-			if round := &r.Rounds[i]; round.Waiting() {
-				planBefore := string(text)
-				round.PlanBefore, round.HandedOver = &planBefore, now
-				handedOver = append(handedOver, *round)
-			}
-		}
-		return len(handedOver) > 0
-	})
-	for _, round := range handedOver {
-		appendLine(m.line.Inbox, rounds.Request(plans.Name(planFile), round))
-	}
 }
 
 // movePlan moves a plan under review to where a decided plan is kept, with its rounds, its

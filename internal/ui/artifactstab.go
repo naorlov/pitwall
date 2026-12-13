@@ -7,7 +7,9 @@ import (
 	"strconv"
 
 	"pitwall/internal/artifacts"
+	"pitwall/internal/handover"
 	"pitwall/internal/rounds"
+	"pitwall/internal/state"
 )
 
 // archivedArtifactsEntry is the Artifacts tab list's last entry, under which the archived artifacts are listed.
@@ -23,8 +25,8 @@ func (m *Model) readArtifactFiles(f *frame) {
 	f.artifactFiles, f.archivedArtifactFiles = artifacts.Files(m.path), artifacts.ArchivedFiles(m.path)
 	for _, file := range f.artifactFiles {
 		artifacts.KeepVersion(file, m.now())
-		m.handOverArtifactComments(file)
 	}
+	handover.RecordAnswered(nil, f.artifactFiles, m.now())
 	lookingAt := ""
 	if m.tab == "Artifacts" {
 		f.planListEntries = slices.Clone(f.artifactFiles)
@@ -166,43 +168,8 @@ func (m *Model) stepArtifactVersionBack() {
 	m.selected, m.scroll, m.scrollToSelection = 0, 0, true
 }
 
-// handOverArtifactComments hands the agent the next comment on an artifact once it has marked the
-// last one answered, keeping the artifact's text at each. Of the project's sessions, the one that owns
-// the artifact does.
-func (m *Model) handOverArtifactComments(file string) {
-	roundsFile := artifacts.RoundsFile(file)
-	r := rounds.ReadRoundsFile(roundsFile)
-	if !slices.ContainsFunc(r.Rounds, func(round rounds.Round) bool { return !round.IsAnswered() }) {
-		return
-	}
-	owns, tookOver := m.takeOverCommentsIfFree(artifacts.OwnerFile(file))
-	text, err := os.ReadFile(file)
-	if !owns || err != nil {
-		return
-	}
-	answered, now := rounds.AnsweredNumbersIn(artifacts.AnsweredFile(file)), m.now()
-	advance := func(r *rounds.Rounds) (*rounds.Round, bool) {
-		if tookOver {
-			r.RequeueAnswering()
-		}
-		return r.Advance(string(text), answered, now)
-	}
-	// Read every frame, the rounds are changed only once they need to be.
-	if _, changed := advance(&r); !changed {
-		return
-	}
-	var next *rounds.Round
-	_, err = rounds.UpdateRoundsFile(roundsFile, func(r *rounds.Rounds) (changed bool) {
-		next, changed = advance(r)
-		return changed
-	})
-	if err == nil && next != nil {
-		appendLine(m.line.Inbox, artifacts.Request(artifacts.Name(file), next.Number, next.Comment))
-	}
-}
-
-// queueArtifactComment keeps a comment on a line of the artifact shown, as it is now, for the pane to
-// hand over in its turn, and says whether it did.
+// queueArtifactComment keeps a comment on a line of the artifact shown, as it is now, to hand over in
+// its turn to the session that owns the artifact, and says whether it did.
 func (m *Model) queueArtifactComment(sent string) bool {
 	f := &m.frame
 	if !f.artifactShown || m.artifactVersionsBack > 0 || f.document == nil {
@@ -214,7 +181,7 @@ func (m *Model) queueArtifactComment(sent string) bool {
 	}
 	file := f.shownPlanFile
 	// Typed here, it is this session's to answer, unless the session that owns the artifact still runs.
-	_, tookOver := m.takeOverCommentsIfFree(artifacts.OwnerFile(file))
+	owns, tookOver := handover.ClaimIfOwnerNotRunning(m.path, artifacts.OwnerFile(file), m.isRunning)
 	answered := rounds.AnsweredNumbersIn(artifacts.AnsweredFile(file))
 	_, err := rounds.UpdateRoundsFile(artifacts.RoundsFile(file), func(r *rounds.Rounds) bool {
 		if tookOver {
@@ -223,7 +190,15 @@ func (m *Model) queueArtifactComment(sent string) bool {
 		r.Queue(sent, line, *f.document, answered, m.now())
 		return true
 	})
-	return err == nil
+	if err != nil {
+		return false
+	}
+	owner := m.path
+	if !owns {
+		owner = state.StatusFile(state.Owner(artifacts.OwnerFile(file)))
+	}
+	handover.Comments(owner, m.now())
+	return true
 }
 
 // toggleSelectedBox ticks or unticks the box of the artifact line selected, in its file. With several
