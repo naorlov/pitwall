@@ -687,6 +687,11 @@ for the end-of-turn check and for waking an idle session with a request.
     current), or a step is `[x]` while a substep is still `[>]` or `[~]`. The viewer
     marks such steps with a red `!` and shows their substeps.
 
+  It is also a PreToolUse hook: once requests are delivered, it denies every tool call but a read
+  or a write under pitwall's state dir until the status file is rewritten after them, so the pane shows
+  answered questions gone before the agent acts on them. A Claude Code subagent's calls pass, as it
+  can't write the status file.
+
   The plugin holds a subagent handed a step to its file in `agents/` in the session's folder in the same way: it
   can't end while the file is missing or behind its work, its steps contradict themselves, or a step
   is still `[>]`.
