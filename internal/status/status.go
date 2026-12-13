@@ -64,7 +64,7 @@ func Parse(text string) Status {
 			section = strings.ToLower(strings.TrimSpace(strings.TrimLeft(line, "# ")))
 		case step != nil && section == "steps":
 			added := Step{State: step[2], Text: step[3]}
-			indent := indentWidth(step[1])
+			indent := indentColumns(step[1])
 			if indent == 0 || len(status.Steps) == 0 {
 				if handedOver := handedOverPattern.FindStringSubmatch(added.Text); handedOver != nil {
 					added.Subagent = handedOver[1]
@@ -113,8 +113,8 @@ func Parse(text string) Status {
 	return status
 }
 
-// indentWidth is how many columns an indent spans, a tab to the next multiple of four, as in Markdown.
-func indentWidth(indent string) int {
+// indentColumns is how many columns an indent spans, a tab to the next multiple of four, as in Markdown.
+func indentColumns(indent string) int {
 	width := 0
 	for _, r := range indent {
 		if r == '\t' {
