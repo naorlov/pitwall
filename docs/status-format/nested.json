@@ -85,7 +85,7 @@
         },
         {
           "state": " ",
-          "text": "Hidden substeps follow, as this step is not current",
+          "text": "Folded substeps follow, as this step is not current",
           "substeps": [
             {
               "state": " ",
@@ -131,7 +131,8 @@
     "@11    ! Check the copies, all of whose substeps are done",
     "@12       ✓ sizes",
     "@13    ! Clean up, done while a substep is still in progress",
-    "@14    ○ Hidden substeps follow, as this step is not current",
-    "@15 ○ Delete the originals"
+    "@14       ▶ the temp folder",
+    "@15    ○ Folded substeps follow, as this step is not current",
+    "@16 ○ Delete the originals"
   ]
 }

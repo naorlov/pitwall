@@ -161,9 +161,10 @@ a comment on them names them `@N-M`, the first item to the last, followed by the
 first, and ↑/↓, a click or Esc go back to one. A line of only `@N` moves the selection to that item and leaves the line
 empty for the comment. Enter with nothing typed picks a selected option, or opens the answer box on a
 question; → opens a folded run and ← folds it again. A folded run's line takes no comment: with it
-selected, the input line shows only once you type, and what you type is a request. ← on a current
-step, or on any line under it, folds away the substeps of the innermost one, leaving its line with `▶` in the margin and
-how many of them are done, `· 4 of 12 done`; → opens them again, and so does a click on its mark. Esc or Ctrl+R turns selection off, and ↑/↓ recall
+selected, the input line shows only once you type, and what you type is a request. A step shows its
+substeps while it is current or marked `!`, and folds them otherwise, leaving its line with `▶` in the margin and
+how many of them are done, `· 4 of 12 done`. ← on a step, or on any line under it, folds away the substeps of the
+innermost one; → opens them again, and a click on a step's mark does either, whatever its state. Esc or Ctrl+R turns selection off, and ↑/↓ recall
 earlier requests again. Set `PITWALL_SELECTION=on` in the environment to start every pane with
 selection on.
 
@@ -171,8 +172,8 @@ Every tab has the same two modes, and Ctrl+R switches the one shown: selecting, 
 its lines and typing comments on the selected one, and typing, where Enter sends a request about
 nothing in particular and ↑/↓ recall earlier ones. The plan and the changes start in select mode.
 Ctrl+↑/↓ recall earlier requests in either mode, and `/history` lists the last nine: a number puts one
-on the line. Ctrl+O opens or folds every run of finished steps in the status, along with the current
-steps' substeps, and every section of a plan or a diff. Esc steps back one thing at a time: a box, then the line being typed, then a list or a
+on the line. Ctrl+O opens or folds every run of finished steps in the status, along with every step's
+substeps, and every section of a plan or a diff. Esc steps back one thing at a time: a box, then the line being typed, then a list or a
 commit, then to the status. The footer shows at most four keys that do something right then, and `/`
 for the rest.
 
@@ -682,9 +683,9 @@ for the end-of-turn check and for waking an idle session with a request.
     message rather than as typed;
   - nothing will deliver requests (neither the plugin nor `pitwall inbox-wait` is running);
   - the steps contradict themselves: more than one top-level step of the agent's own is `[>]` or `[~]`, a step
-    isn't `[x]` although all its substeps are, or a step is `[x]` while a substep is still
-    `[>]` or `[~]`. The viewer
-    marks such steps with a red `!`.
+    isn't `[x]` although all its substeps are (for a `[ ]` step, that it is started but not marked
+    current), or a step is `[x]` while a substep is still `[>]` or `[~]`. The viewer
+    marks such steps with a red `!` and shows their substeps.
 
   The plugin holds a subagent handed a step to its file in `agents/` in the session's folder in the same way: it
   can't end while the file is missing or behind its work, its steps contradict themselves, or a step

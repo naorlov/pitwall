@@ -639,7 +639,7 @@ func (m *Model) render() {
 		f.numberedItems = f.plan.NumberedItems
 	} else if m.status != nil {
 		options := StatusRenderOptions{
-			Width: textWidth + 1, Numbered: f.numbered, RequestLinesByItem: requestLinesByItem, OpenedFolds: m.openedFolds, FoldedSteps: m.foldedSteps,
+			Width: textWidth + 1, Numbered: f.numbered, RequestLinesByItem: requestLinesByItem, OpenedFolds: m.openedFolds, StepFoldOverrides: m.stepFoldOverrides,
 			Durations: m.stepTimes.Durations(*m.status, m.now()), PickedOptions: pickedOptions, Now: m.now(),
 		}
 		if f.selecting && !m.tabsFocused {

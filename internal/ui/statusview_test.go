@@ -178,7 +178,7 @@ func TestCtrlOOpensEveryFoldAndThenClosesThem(t *testing.T) {
 	if text := p.WaitFor(contains("✓ A", "✓ sub 1")); strings.Contains(text, "done") {
 		t.Fatalf("a fold is still closed:\n%s", text)
 	}
-	// Folding every fold folds the current step's substeps too.
+	// Folding every fold folds the steps' substeps too.
 	p.Press("C-o")
 	if text := p.WaitFor(contains("1 done: A", "▶ C · 5 of 6 done")); strings.Contains(text, "sub ") {
 		t.Fatalf("a substep still shows:\n%s", text)
@@ -257,6 +257,30 @@ func TestAClickOnACurrentStepsMarkFoldsItAndOneOnItsTextOnlySelectsIt(t *testing
 	p.WaitFor(contains("○ next"))
 }
 
+func TestAPlannedStepsMarkOpensAndFoldsItsSubstepsAndOneWithAllDoneIsWarnedNotMarkedCurrent(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.Write(p.StatusFile(), "# Steps\n- [>] Copy\n- [ ] Delete\n  - [ ] originals\n- [ ] Archive\n  - [x] listed\n")
+	p.Open()
+	text := p.WaitFor(contains("○ Delete · 0 of 1 done", "! Archive · started but not marked current", "✓ listed"))
+	if strings.Contains(text, "originals") {
+		t.Fatalf("a planned step's substeps show:\n%s", text)
+	}
+	y := yOfRowWith(t, p.Rows(), "○ Delete")
+	row := p.Rows()[y]
+	mark := DisplayWidth(row[:strings.Index(row, "○ Delete")])
+	p.Click(mark, y)
+	p.WaitFor(contains("○ originals"))
+	p.Click(mark, y)
+	p.WaitFor(contains("○ Delete · 0 of 1 done"))
+	p.clickRow(yOfRowWith(t, p.Rows(), "✓ listed"))
+	p.Press("Left")
+	if text := p.WaitFor(contains("! Archive · started but not marked current", "1 of 1")); strings.Contains(text, "listed") {
+		t.Fatalf("not folded:\n%s", text)
+	}
+	p.Press("Right")
+	p.WaitFor(contains("✓ listed"))
+}
+
 func TestFoldingEveryStepMovesTheSelectionToTheStepThatHidIt(t *testing.T) {
 	p := newParallelTestPane(t)
 	p.Write(p.StatusFile(), "# Steps\n- [~] Mine\n  - [ ] mine 1\n- [>] Port → porter\n")
@@ -270,15 +294,18 @@ func TestFoldingEveryStepMovesTheSelectionToTheStepThatHidIt(t *testing.T) {
 	}
 }
 
-func TestAFoldedStepStaysFoldedAcrossAReload(t *testing.T) {
+func TestAStepFoldedOrOpenedByHandStaysSoAcrossAReload(t *testing.T) {
 	p := newTestPaneInItsOwnHome(t)
 	p.Write(p.StatusFile(), finishedSubstepsStatus)
 	p.Open()
-	p.model.foldedSteps[status.StepFoldKey("C")] = true
+	p.model.stepFoldOverrides[status.StepFoldKey("C")] = true
+	p.model.stepFoldOverrides[status.StepFoldKey("D")] = false
 	p.model.reload()
 	t.Setenv(reloadStateVariable, p.model.reloadStateJSON)
-	if restored := New(p.StatusFile()); !restored.foldedSteps[status.StepFoldKey("C")] {
-		t.Fatalf("restored %v", restored.foldedSteps)
+	if restored := New(p.StatusFile()); !restored.stepFoldOverrides[status.StepFoldKey("C")] {
+		t.Fatalf("restored %v", restored.stepFoldOverrides)
+	} else if opened, ok := restored.stepFoldOverrides[status.StepFoldKey("D")]; !ok || opened {
+		t.Fatalf("a step opened by hand isn't restored as opened: %v", restored.stepFoldOverrides)
 	}
 }
 

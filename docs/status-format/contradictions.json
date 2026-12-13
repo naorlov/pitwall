@@ -42,7 +42,7 @@
   ],
   "contradictions": [
     "2 top-level steps are [>] or [~]: `Write the parser`; `Write the tests`",
-    "`Document it` is not [x] although all its substeps are [x]",
+    "`Document it` is started but not marked current: all its substeps are [x]",
     "`Release it` is [x] while a substep is still [>] or [~]"
   ],
   "progress": "1/4 ◼ Write the parser › Write the tests",
@@ -55,6 +55,9 @@
     "@3  ! Write the parser",
     "@4  ! Write the tests",
     "@5  ! Document it",
-    "@6  ! Release it"
+    "@6     ✓ README",
+    "@7     ✓ docs",
+    "@8  ! Release it",
+    "@9     ▶ Tag"
   ]
 }

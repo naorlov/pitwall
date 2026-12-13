@@ -155,18 +155,32 @@ func (s Status) CurrentSteps() []Step {
 	return current
 }
 
+func allSubstepsDone(step Step) bool {
+	for _, sub := range step.Substeps {
+		if sub.State != "x" {
+			return false
+		}
+	}
+	return len(step.Substeps) > 0
+}
+
+// isPlannedWithAllSubstepsDone is whether a [ ] step has substeps, all [x]: started, but not marked current.
+func isPlannedWithAllSubstepsDone(step Step) bool { return step.State == " " && allSubstepsDone(step) }
+
 // StepContradiction says how a step contradicts its substeps, or is empty.
 func StepContradiction(step Step) string {
 	if len(step.Substeps) == 0 {
 		return ""
 	}
-	allDone, anyCurrent := true, false
-	for _, sub := range step.Substeps {
-		allDone = allDone && sub.State == "x"
-		anyCurrent = anyCurrent || sub.IsCurrent()
+	if isPlannedWithAllSubstepsDone(step) {
+		return fmt.Sprintf("`%s` is started but not marked current: all its substeps are [x]", step.Text)
 	}
-	if step.State != "x" && allDone {
+	if step.State != "x" && allSubstepsDone(step) {
 		return fmt.Sprintf("`%s` is not [x] although all its substeps are [x]", step.Text)
+	}
+	anyCurrent := false
+	for _, sub := range step.Substeps {
+		anyCurrent = anyCurrent || sub.IsCurrent()
 	}
 	if step.State == "x" && anyCurrent {
 		return fmt.Sprintf("`%s` is [x] while a substep is still [>] or [~]", step.Text)

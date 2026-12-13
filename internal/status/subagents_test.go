@@ -62,7 +62,7 @@ func TestASubagentsStepsAreCheckedForContradictionsSeparately(t *testing.T) {
 	for _, line := range Layout(s, LayoutOptions{Width: 80}) {
 		drawn = append(drawn, line.Text)
 	}
-	want := []string{"▶ Mine", "▶ Port → porter", "   porter", "   ! Status tests", "   ! Changes tests", "   ! Docs"}
+	want := []string{"▶ Mine", "▶ Port → porter", "   porter", "   ! Status tests", "   ! Changes tests", "   ! Docs", "      ✓ README"}
 	if strings.Join(drawn, "\n") != strings.Join(want, "\n") {
 		t.Errorf("drawn as\n%s\nnot\n%s", strings.Join(drawn, "\n"), strings.Join(want, "\n"))
 	}
@@ -84,7 +84,7 @@ func mustRead(t *testing.T, path string) string {
 func TestASubagentMayNotStopWithAStepInProgressOrStepsThatContradictThemselves(t *testing.T) {
 	reasons := Parse("# Steps\n- [x] Harness\n- [>] Status tests\n- [ ] Docs\n  - [x] README\n").SubagentStopReasons()
 	want := []string{
-		"`Docs` is not [x] although all its substeps are [x]",
+		"`Docs` is started but not marked current: all its substeps are [x]",
 		"`Status tests` is still [>]: tick it [x] if it is done, or mark it [~] with a substep saying why you stopped",
 	}
 	if strings.Join(reasons, "\n") != strings.Join(want, "\n") {

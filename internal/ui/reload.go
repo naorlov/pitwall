@@ -37,13 +37,21 @@ type reloadState struct {
 	PlansWereUnderReview  []string `json:"plans_were_under_review"`
 	PanesNotRestartedNote string   `json:"panes_not_restarted_note"`
 	FoldedSteps           []string `json:"folded_steps"`
+	OpenedSteps           []string `json:"opened_steps"`
 }
 
 const reloadStateVariable = "PITWALL_RELOAD_STATE"
 
 // reload quits, for the binary to start again in its place, with what the pane shows in the environment.
 func (m *Model) reload() {
-	saved := reloadState{m.tab, m.scroll, m.selectingIn, m.selectedKey, m.centredScrolling, m.notifyLevel, m.reviewInStatus, nil, len(m.plansWereUnderReview) > 0, m.selected, nil, m.chosenPlan, slices.Collect(maps.Keys(m.foldedInFileList)), m.splitView, m.plansWereUnderReview, m.panesNotRestartedNote, slices.Collect(maps.Keys(m.foldedSteps))}
+	saved := reloadState{m.tab, m.scroll, m.selectingIn, m.selectedKey, m.centredScrolling, m.notifyLevel, m.reviewInStatus, nil, len(m.plansWereUnderReview) > 0, m.selected, nil, m.chosenPlan, slices.Collect(maps.Keys(m.foldedInFileList)), m.splitView, m.plansWereUnderReview, m.panesNotRestartedNote, nil, nil}
+	for fold, folded := range m.stepFoldOverrides {
+		if folded {
+			saved.FoldedSteps = append(saved.FoldedSteps, fold)
+		} else {
+			saved.OpenedSteps = append(saved.OpenedSteps, fold)
+		}
+	}
 	for fold := range m.openedFolds {
 		saved.OpenedFolds = append(saved.OpenedFolds, fold)
 	}
@@ -77,7 +85,10 @@ func (m *Model) restore() {
 		m.foldedSections[heading] = true
 	}
 	for _, fold := range saved.FoldedSteps {
-		m.foldedSteps[fold] = true
+		m.stepFoldOverrides[fold] = true
+	}
+	for _, fold := range saved.OpenedSteps {
+		m.stepFoldOverrides[fold] = false
 	}
 	maps.Copy(m.splitView, saved.SplitView)
 	for _, folder := range saved.FoldedInFileList {

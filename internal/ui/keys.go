@@ -90,7 +90,7 @@ func (m *Model) press(key Key) {
 		for fold := range folds {
 			open := m.openedFolds[fold]
 			if status.IsStepFoldKey(fold) {
-				open = !m.foldedSteps[fold]
+				open = !f.render.StepShownFolded[fold]
 			}
 			allOpen = allOpen && open
 		}
@@ -98,13 +98,14 @@ func (m *Model) press(key Key) {
 			m.openedFolds = map[string]bool{}
 			for fold := range folds {
 				if status.IsStepFoldKey(fold) {
-					m.foldedSteps[fold] = true
+					m.stepFoldOverrides[fold] = true
 				}
 			}
 		} else {
-			m.foldedSteps = map[string]bool{}
 			for fold := range folds {
-				if !status.IsStepFoldKey(fold) {
+				if status.IsStepFoldKey(fold) {
+					m.stepFoldOverrides[fold] = false
+				} else {
 					m.openedFolds[fold] = true
 				}
 			}
@@ -335,12 +336,12 @@ func (m *Model) press(key Key) {
 		fold := f.render.FoldKeyByLine[status.Marks["x"]+" "+status.ItemText(m.selectedKey)]
 		delete(m.openedFolds, fold)
 		m.selectedKey = status.FoldSelectionKey(fold)
-	case f.selecting && len(f.render.Selectable) > 0 && m.line.Draft == "" && key.Is("right") && m.foldedSteps[f.render.StepFoldBySelection[m.selectedKey]]:
-		delete(m.foldedSteps, f.render.StepFoldBySelection[m.selectedKey])
+	case f.selecting && len(f.render.Selectable) > 0 && m.line.Draft == "" && key.Is("right") && f.render.StepShownFolded[f.render.StepFoldBySelection[m.selectedKey]]:
+		m.stepFoldOverrides[f.render.StepFoldBySelection[m.selectedKey]] = false
 	case f.selecting && len(f.render.Selectable) > 0 && m.line.Draft == "" && key.Is("left") && f.render.StepFoldBySelection[m.selectedKey] != "":
 		// From the step or any line under it, as ← folds a plan's section from any of its lines.
 		fold := f.render.StepFoldBySelection[m.selectedKey]
-		m.foldedSteps[fold] = true
+		m.stepFoldOverrides[fold] = true
 		m.selectedKey = status.StepOfFold(fold)
 	case f.selecting && len(f.render.Selectable) > 0 && strings.TrimSpace(m.line.Draft) == "" && key.IsEnter() && slices.Contains(f.numberedItems, m.selectedKey):
 		// Enter on an option picks it; on a question it opens the answer box.

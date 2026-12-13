@@ -19,7 +19,7 @@ Move the archive to the new box
           - [x] Hidden, as sizes is not current
   - [x] Clean up, done while a substep is still in progress
     - [>] the temp folder
-  - [ ] Hidden substeps follow, as this step is not current
+  - [ ] Folded substeps follow, as this step is not current
     - [ ] two levels in
       - [ ] three levels in
         - [ ] four levels in, read as the third

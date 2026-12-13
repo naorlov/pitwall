@@ -16,4 +16,4 @@ Ship the importer
 - [ ] Six
 - [x] Seven
 - [ ] Eight
-  - [x] Hidden, as Eight is not current
+  - [x] Shown, as Eight contradicts itself

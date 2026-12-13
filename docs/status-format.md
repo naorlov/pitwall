@@ -50,7 +50,7 @@ A step at the start of its line is a top-level step. An indented one is a subste
 
 ### The current step
 
-The current step is the top-level step marked `[>]` or `[~]`. Only it shows its substeps; the substeps of any other step are kept, but not drawn or numbered. The same holds at every level: a substep shows its own substeps only while it is `[>]` or `[~]`, each level drawn three columns further in than its parent. ([folds](status-format/folds.md), [nested](status-format/nested.md))
+The current step is the top-level step marked `[>]` or `[~]`. It shows its substeps, and so does a step drawn with `!` (below); the substeps of any other step are folded into its line, `· <done> of <total> done`, and not numbered. The same holds at every level: a substep shows its own substeps while it is `[>]` or `[~]` or drawn with `!`, each level drawn three columns further in than its parent. In the pane, a click on any step's mark, or ← and →, folds or opens its substeps by hand, whatever its state. ([folds](status-format/folds.md), [nested](status-format/nested.md))
 
 ### A step handed over to a subagent
 
@@ -62,10 +62,10 @@ A handed-over step is not the main agent's current step, whatever its state: it 
 
 ### What makes the steps contradict themselves
 
-The gate refuses a status whose steps contradict themselves, and the pane draws each such step with `!` in red. There are three ways: ([contradictions](status-format/contradictions.md))
+The gate refuses a status whose steps contradict themselves, and the pane draws each such step with `!` in red, its substeps shown. There are three ways: ([contradictions](status-format/contradictions.md))
 
 - more than one top-level step that isn't handed over is `[>]` or `[~]`: `<n> top-level steps are [>] or [~]: `<text>`; `<text>``;
-- a step that isn't `[x]` has substeps, all `[x]`: `` `<text>` is not [x] although all its substeps are [x] ``;
+- a step that isn't `[x]` has substeps, all `[x]`: for a `[ ]` step, `` `<text>` is started but not marked current: all its substeps are [x] ``, which the pane also writes after the step, `· started but not marked current`; for a `[>]` or `[~]` step, `` `<text>` is not [x] although all its substeps are [x] ``;
 - a step that is `[x]` has a substep `[>]` or `[~]`: `` `<text>` is [x] while a substep is still [>] or [~] ``.
 
 The last two hold at every level, a substep's own substeps being its substeps; several current substeps beside each other are no contradiction. Each is one line of the gate's reason, the first first, then the others in the steps' own order, each step before its substeps.
@@ -83,6 +83,6 @@ A run of finished steps folds into one line, all but its last step: two or more 
 
 ## Numbers
 
-What a request names with `@N` is the N-th item as the pane shows it, counted from 1 in the order drawn: the goal, then each question, then each of its options, then each step shown, a current step's substeps after it, each before its own. A folded run's line has no number, nor does a step in it until the fold is opened. An option's text, for `@N`, is `<question> › <option>`.
+What a request names with `@N` is the N-th item as the pane shows it, counted from 1 in the order drawn: the goal, then each question, then each of its options, then each step shown, the substeps it shows after it, each before its own. A folded run's line has no number, nor does a step in it until the fold is opened. An option's text, for `@N`, is `<question> › <option>`.
 
 In the examples' `lines`, each line the pane draws is shown with its number in front, without wrapping; a blank line separates the goal, the questions with options and the steps.

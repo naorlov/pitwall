@@ -37,6 +37,8 @@ type Line struct {
 	MarginNote string
 	// The step fold this line is in, the innermost; of a step whose substeps fold, its own.
 	EnclosingStepFold string
+	// Of a step that is started but not marked current: that warning, drawn after its text.
+	NotMarkedCurrentNote string
 	// Of a step whose substeps are folded: how many of them are done, drawn after its text, and the
 	// keys that select the lines its fold hides.
 	SubstepsDoneNote string
@@ -59,8 +61,9 @@ type LayoutOptions struct {
 	Width int
 	// Folds opened, by the text of their first step.
 	OpenedFolds map[string]bool
-	// Current steps whose substeps are folded, by StepFoldKey; the others show them.
-	FoldedSteps map[string]bool
+	// Steps whose substeps were folded (true) or opened (false) by hand, by StepFoldKey. A step not
+	// here shows its substeps while it is current or contradicted, and folds them otherwise.
+	StepFoldOverrides map[string]bool
 	// By question, the option a request picked: shown in place of its options.
 	PickedOptions map[string]string
 }
@@ -88,8 +91,7 @@ func ItemText(item string) string {
 // FoldSelectionKey is what selects a fold line: it is no item, so @N never names it.
 func FoldSelectionKey(foldKey string) string { return foldSelectionPrefix + foldKey }
 
-// StepFoldKey is what folds the substeps of the current step with item: unlike a finished run, it
-// shows them until folded.
+// StepFoldKey is what folds or opens the substeps of the step with item.
 func StepFoldKey(item string) string { return stepFoldPrefix + item }
 
 // IsStepFoldKey is whether key folds a step's substeps, not a run of finished steps.
@@ -107,8 +109,8 @@ func (l Line) SelectionKey() string {
 }
 
 // Layout is the status as the pane lays it out: the goal, the questions with their options, and the
-// steps, finished runs folded unless opened, only a current step's substeps shown, at every level, unless
-// folded. A step handed over to a subagent has a subagent line under it until it is done, and shows the
+// steps, finished runs folded unless opened, and a step's substeps shown while it is current or
+// contradicted, at every level, unless folded or opened by hand. A step handed over to a subagent has a subagent line under it until it is done, and shows the
 // subagent's steps as its substeps while it is current, each checked by the subagent's own rules.
 func Layout(s Status, options LayoutOptions) []Line {
 	var lines []Line
@@ -190,7 +192,7 @@ func Layout(s Status, options LayoutOptions) []Line {
 			if step.IsHandedOver() && step.State != "x" {
 				lines = append(lines, Line{Kind: SubagentLine, Text: indent + "   " + step.Subagent, Subagent: step.Subagent, SubagentFileMtime: step.SubagentFileMtime})
 			}
-			if !step.IsCurrent() || len(step.Substeps) == 0 {
+			if len(step.Substeps) == 0 {
 				continue
 			}
 			substepsAt := len(lines)
@@ -201,7 +203,11 @@ func Layout(s Status, options LayoutOptions) []Line {
 			}
 			key := StepFoldKey(lines[stepAt].Item)
 			lines[stepAt].FoldKey, lines[stepAt].EnclosingStepFold = key, key
-			if !options.FoldedSteps[key] {
+			folded, byHand := options.StepFoldOverrides[key]
+			if !byHand {
+				folded = !step.IsCurrent() && !lines[stepAt].Contradicted
+			}
+			if !folded {
 				for i := substepsAt; i < len(lines); i++ {
 					lines[i].EnclosingStepFold = cmp.Or(lines[i].EnclosingStepFold, key)
 				}
@@ -233,5 +239,9 @@ func stepLine(step Step, indent string, contradicted bool, subagent string) Line
 	if contradicted {
 		mark = "!"
 	}
-	return Line{Kind: StepLine, Text: indent + mark + " " + step.Text, Item: StepItem(step.Text, subagent), State: step.State, Contradicted: contradicted}
+	line := Line{Kind: StepLine, Text: indent + mark + " " + step.Text, Item: StepItem(step.Text, subagent), State: step.State, Contradicted: contradicted}
+	if contradicted && isPlannedWithAllSubstepsDone(step) {
+		line.NotMarkedCurrentNote = " · started but not marked current"
+	}
+	return line
 }
