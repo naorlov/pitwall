@@ -1,0 +1,46 @@
+{
+  "name": "bb-plugin-pitwall",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "Pitwall's pane in bb: a session's status, replies, plans, artifacts, Later list and changes, the project's files, and comments on their lines.",
+  "engines": {
+    "bb": ">=0.52",
+    "bbPluginSdk": ">=0.6.255"
+  },
+  "bb": {
+    "name": "Pitwall",
+    "description": "Pitwall's pane in bb: a session's status, plans, changes and files, with comments on their lines.",
+    "branding": {
+      "icon": "Radar"
+    },
+    "server": "./server.ts",
+    "app": "./app.tsx",
+    "host": "./host.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@radix-ui/react-slot": "^1.5.1",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.255",
+    "@pierre/diffs": "~1.7.2",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "better-sqlite3": "^13.0.3",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cron-parser": "^5.10.7",
+    "hono": "^4.13.26",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.4"
+  }
+}

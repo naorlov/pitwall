@@ -506,6 +506,41 @@ On macOS, Ctrl+Shift+X is free. On Linux and Windows, the IDE's own keymap also 
 Review's New Comment, which comments on a GitHub or GitLab pull request reviewed in the editor;
 Settings → Keymap → Comment for Claude Mode moves pitwall's if they clash.
 
+## The pane in bb
+
+`bb/` holds a plugin that shows the pane as a page, **Pitwall** in the sidebar of
+[bb.app](https://getbb.app), an app that runs coding agents. The page's own sidebar picks one of
+bb's projects, one of its pitwall sessions and a file.
+The page has the pane's tabs, Status, Replies, Plans, Artifacts, Later and Changes, and Files:
+
+- Status is the status file as the pane draws it, folds opened by a click, each item's `@N` a chip
+  that puts it in the request box, and a **Pick** beside each option of a question. Enter in the box
+  queues the request as one typed in the pane.
+- Replies are the agent's replies, newest first, each with **Dismiss**.
+- Plans and Artifacts show one at a time, as lines or rendered, with its comments, the lines changed
+  since you reviewed it, and Approve, Reject and Stash for a plan under review.
+- Later lists the project's ideas and adds one.
+- Changes has the pane's four scopes and each file's diff.
+- Files is a file of the project, read-only.
+
+In a plan, an artifact, a diff or a file, the **+** in the gutter, or line numbers selected and
+then `c`, opens a comment box under the lines: Enter sends the comment through `pitwall queue` to
+the session chosen, Shift+Enter starts a new line, and Esc closes the box, keeping what you wrote.
+A comment on a diff names its side and, in the branch scope, the revisions the pane names; in the
+commits scope, `<commit>^..<commit>`. A path a reply or a document names, and a diff's file name,
+opens the file at its line, and ⌘-click (Ctrl-click) on a name in a file looks for its definition
+with ripgrep, opening it when there is one.
+
+The page reads through the `--json` commands below, run on the machine the project is on, and reads
+again when a file changes in the project, or in pitwall's folder for it. It finds `pitwall` at
+`$PITWALL_BIN`, else `~/.claude/bin/pitwall`, else on `PATH`, and needs `rg` for definitions.
+
+bb builds the plugin from its folder on install, with the plugin SDK its `package.json` pins:
+
+```sh
+bb plugin install ./bb      # bb plugin reload pitwall after a change; bb plugin remove pitwall
+```
+
 ## Usage with Rex
 
 In [Rex](https://www.superlogical.com/rex), `rex/claude-with-pitwall.lua` defines an action
@@ -741,6 +776,13 @@ The JetBrains plugin's tests run against IntelliJ IDEA 2025.3, its editor headle
 ```sh
 cd jetbrains && ./gradlew test
 cd jetbrains && ./gradlew verifyPlugin -PverifyIn=/Applications/GoLand.app,/Applications/PyCharm.app
+```
+
+The bb plugin's tests run its helpers, its host entry against the `pitwall` installed here in a
+scratch state dir, and its server entry in the plugin SDK's fake host:
+
+```sh
+cd bb && npm ci && npm test && npm run typecheck
 ```
 
 `plugin/hooks/*.test.tsx` and `request-view-plugin/hooks/*.test.tsx` test the plugins' drawing:
