@@ -48,14 +48,14 @@ var (
 		`( (at the moment|right now|for now|yet|so far|currently|at this time|pending|needed|required|waiting|to do|from you))*\)?[.!]?|[-—–]+)$`)
 )
 
-// deepestSubstep is how many levels substeps nest under a top-level step; a deeper indent reads as the last.
-const deepestSubstep = 3
+// maxSubstepDepth is how many levels substeps nest under a top-level step; a deeper indent reads as the last.
+const maxSubstepDepth = 3
 
 func Parse(text string) Status {
 	var status Status
 	section := ""
 	// The indents of the substeps a deeper one would go under, outermost first: each the last substep of the one before.
-	var openIndents []int
+	var parentIndents []int
 	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
 		step := stepPattern.FindStringSubmatch(line)
 		trimmed := strings.TrimLeftFunc(line, unicode.IsSpace)
@@ -64,25 +64,25 @@ func Parse(text string) Status {
 			section = strings.ToLower(strings.TrimSpace(strings.TrimLeft(line, "# ")))
 		case step != nil && section == "steps":
 			added := Step{State: step[2], Text: step[3]}
-			indent := columns(step[1])
+			indent := indentWidth(step[1])
 			if indent == 0 || len(status.Steps) == 0 {
 				if handedOver := handedOverPattern.FindStringSubmatch(added.Text); handedOver != nil {
 					added.Subagent = handedOver[1]
 				}
 				status.Steps = append(status.Steps, added)
-				openIndents = nil
+				parentIndents = nil
 				break
 			}
-			for len(openIndents) > 0 && openIndents[len(openIndents)-1] >= indent {
-				openIndents = openIndents[:len(openIndents)-1]
+			for len(parentIndents) > 0 && parentIndents[len(parentIndents)-1] >= indent {
+				parentIndents = parentIndents[:len(parentIndents)-1]
 			}
-			openIndents = openIndents[:min(len(openIndents), deepestSubstep-1)]
+			parentIndents = parentIndents[:min(len(parentIndents), maxSubstepDepth-1)]
 			parent := &status.Steps[len(status.Steps)-1]
-			for range openIndents {
+			for range parentIndents {
 				parent = &parent.Substeps[len(parent.Substeps)-1]
 			}
 			parent.Substeps = append(parent.Substeps, added)
-			openIndents = append(openIndents, indent)
+			parentIndents = append(parentIndents, indent)
 		case section == "waiting on you" && strings.HasPrefix(trimmed, "- "):
 			indent := ""
 			if trimmed != line {
@@ -113,17 +113,17 @@ func Parse(text string) Status {
 	return status
 }
 
-// columns is how far in an indent reaches, a tab to the next multiple of four, as in Markdown.
-func columns(indent string) int {
-	reach := 0
+// indentWidth is how many columns an indent spans, a tab to the next multiple of four, as in Markdown.
+func indentWidth(indent string) int {
+	width := 0
 	for _, r := range indent {
 		if r == '\t' {
-			reach += 4 - reach%4
+			width += 4 - width%4
 		} else {
-			reach++
+			width++
 		}
 	}
-	return reach
+	return width
 }
 
 func isOption(item string) bool {

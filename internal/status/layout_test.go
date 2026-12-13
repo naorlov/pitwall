@@ -83,7 +83,7 @@ func TestAHandedOverStepFoldsTheSubagentsStepsAndTheSubagentsCurrentStepFoldsIts
 	}
 }
 
-func TestEachLevelOfSubstepsIsThreeColumnsInAndACurrentOneShowsItsOwn(t *testing.T) {
+func TestEachSubstepLevelIsThreeColumnsInAndACurrentSubstepShowsItsSubsteps(t *testing.T) {
 	s := Parse("# Steps\n- [>] Copy\n  - [x] list\n  - [~] each\n    - [x] photos\n    - [>] archive\n      - [ ] half\n  - [ ] check\n    - [ ] not shown\n- [ ] Delete\n")
 	copying, each, archive := StepFoldKey("Copy"), StepFoldKey("each"), StepFoldKey("archive")
 	var texts []string
@@ -102,7 +102,7 @@ func TestEachLevelOfSubstepsIsThreeColumnsInAndACurrentOneShowsItsOwn(t *testing
 	}
 }
 
-func TestAFoldedSubstepCountsItsOwnSubstepsAndAFoldAboveItHidesWhatItHid(t *testing.T) {
+func TestAFoldedSubstepCountsItsSubstepsAndAnOuterFoldHidesTheInnerFoldsLines(t *testing.T) {
 	s := Parse("# Steps\n- [>] Copy\n  - [x] list\n  - [~] each\n    - [x] photos\n    - [>] archive\n      - [ ] half\n- [ ] Delete\n")
 	copying, each := StepFoldKey("Copy"), StepFoldKey("each")
 

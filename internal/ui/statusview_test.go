@@ -212,7 +212,7 @@ func TestLeftFoldsACurrentStepFromAnyOfItsSubstepsAndRightOpensIt(t *testing.T) 
 	p.WaitFor(contains("○ next", "4 done: sub 1"))
 }
 
-func TestLeftFoldsTheInnermostCurrentStepAboveTheSelectedLineEachLevelThreeColumnsIn(t *testing.T) {
+func TestLeftFoldsTheInnermostCurrentStepAboveTheSelectedLine(t *testing.T) {
 	p := newParallelTestPane(t)
 	p.Write(p.StatusFile(), "# Steps\n- [>] Copy\n  - [x] list\n  - [~] each\n    - [x] photos\n    - [>] archive\n- [ ] Delete\n")
 	p.Open()
