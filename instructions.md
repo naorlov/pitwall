@@ -7,7 +7,9 @@ session started in, and every session of it shares the project's folder, which h
 artifacts and Later list. The session-start hook names both folders, and `pitwall paths` prints them
 again. The project's folder may be shared with the user's other machines by `pitwall sync`, which may
 add plans, artifacts and ideas from them, and may move one of yours to a new name, telling you its new
-path through your inbox; never run git in the state dir yourself. The status file holds a `# Goal` line, a `# Waiting on you` list,
+path through your inbox; never run git in the state dir yourself. Edit these files by their absolute
+paths with the file tools, and never `cd` into the state dir: a session started outside a repo would
+stay there. The status file holds a `# Goal` line, a `# Waiting on you` list,
 and a `# Steps` checklist of `- [x]` done, `- [>]` in progress, `- [~]` paused (the
 current step while the session is idle) and `- [ ]` planned items, one short line each,
 with substeps indented under the current step. Keep finished steps in the file; the viewer
