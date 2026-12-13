@@ -523,7 +523,7 @@ func TestCtrlTWalksTheTabsRoundAndAClickOnATabOpensIt(t *testing.T) {
 	p.Press("C-t")
 	p.WaitFor(contains("Nothing changed since"))
 	p.Press("C-t")
-	p.WaitFor(contains("working directory isn't known"))
+	p.WaitFor(contains("Nothing put off for later"))
 	p.Press("C-t")
 	p.WaitFor(func(text string) bool {
 		return strings.Contains(text, "Step 1") && !strings.Contains(text, "Nothing changed since")

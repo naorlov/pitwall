@@ -373,6 +373,10 @@ func (m *Model) render() {
 		later.MoveLegacyPlanDrafts(projectDir, f.ideasDir)
 		m.legacyDraftsMovedFor = projectDir
 	}
+	// Until the transcript names the directory the session works in: its own project's list.
+	if projectDir := state.ProjectDirOf(m.path); f.ideasDir == "" && projectDir != "" {
+		f.ideasDir = filepath.Join(projectDir, later.Directory)
+	}
 	m.readPlanFiles(&f, planFiles)
 	switch {
 	case slices.Contains(f.plansUnderReview, f.shownPlanFile):

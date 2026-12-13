@@ -225,6 +225,15 @@ func TestCtrlRInTheLaterTabMovesToTheInputLineWhereALineIsARequestAndBack(t *tes
 	}
 }
 
+func TestTheLaterTabShowsTheSessionsProjectBeforeItsTranscriptNamesADirectory(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(2, "")
+	p.writeIdeas(filepath.Join(filepath.Dir(filepath.Dir(p.StatusFile())), later.Directory), "From the session's project\n")
+	p.Open()
+	p.openLaterTab()
+	p.WaitFor(contains("From the session's project"))
+}
+
 func TestTheLaterTabFollowsTheDirectoryTheSessionWorksInNow(t *testing.T) {
 	p := newParallelTestPane(t)
 	p.WriteSteps(2, "")
