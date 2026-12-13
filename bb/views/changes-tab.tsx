@@ -5,6 +5,7 @@ import { useState } from "react";
 import { cn, formatHomePathForDisplay } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import type { Project } from "../contract";
+import { affectsChangesTab } from "../lib/folder-changes";
 import { patchLineText, splitPatch } from "../lib/patch";
 import {
   branchRangeName,
@@ -55,6 +56,7 @@ export function ChangesTab({
   const changes = usePitwallJSON<ChangesJSON>(
     project,
     session === undefined ? null : ["changes", "--json", "--scope", scope, "--session", session.id],
+    session === undefined ? undefined : (shown) => affectsChangesTab(session.id, [project.path, ...(shown?.repos.map((repo) => repo.root) ?? [])]),
   );
   const [selected, setSelected] = useState<string | null>(null);
   const rpc = usePitwallRpc();

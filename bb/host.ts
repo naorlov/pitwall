@@ -2,13 +2,15 @@
 // the project's files, searches them for definitions, and watches folders for the page to refresh.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
+import type { ExperimentalHostWatchChange } from "@get-bb/plugin-sdk/host";
 import { experimental_defineHostEntry } from "@get-bb/plugin-sdk/host";
 import { hostContract, hostSignals, type CommandResult } from "./contract.js";
 import { pitwallRefusalReason } from "./lib/commands.js";
 import { definitionPatterns, parseRgMatches, symbolPattern } from "./lib/definitions.js";
+import { kindOfPath, type FolderChange } from "./lib/folder-changes.js";
 
 // Host RPC output is capped at 8 MiB; the rest of the reply needs some room.
 const MAX_STDOUT = 7 * 1024 * 1024;
@@ -17,6 +19,8 @@ const MAX_FILE = 2 * 1024 * 1024;
 const MAX_LISTED_FILES = 50_000;
 // A watch nobody has asked for again in this long is dropped, so a closed page lets the worker stop.
 const WATCH_TTL_MS = 3 * 60_000;
+// More changes than this in one delivery are signalled as a change to everything.
+const MAX_SIGNALLED_CHANGES = 200;
 
 const ignoredWhileWatching = [
   ".git/objects",
@@ -126,6 +130,41 @@ async function findDefinitions(root: string, symbol: string, signal: AbortSignal
   return { matches: parseRgMatches(result.stdout, root, 50) };
 }
 
+/**
+ * The changes in root that the page may show: a ref that moved, or a file git doesn't ignore. The
+ * rest is git's and jj's own bookkeeping, which the page's reads cause themselves, and ignored files such
+ * as Claude's transcripts.
+ */
+async function changesThePageMayShow(
+  root: string,
+  realRoot: string,
+  changes: readonly ExperimentalHostWatchChange[],
+): Promise<FolderChange[]> {
+  const history: FolderChange[] = [];
+  const files: FolderChange[] = [];
+  for (const change of changes) {
+    // The watcher may give the path with the root's symlinks resolved; the page knows it by the root.
+    const path = change.path.startsWith(`${realRoot}/`) ? root + change.path.slice(realRoot.length) : change.path;
+    const kind = kindOfPath(relative(root, path));
+    if (kind === "history") history.push({ path, type: change.type });
+    if (kind === "file") files.push({ path, type: change.type });
+  }
+  if (files.length === 0 || !existsSync(join(root, ".git"))) return [...history, ...files];
+  const ignored = await gitIgnored(root, files.map((file) => relative(root, file.path)));
+  return [...history, ...files.filter((file) => !ignored.has(relative(root, file.path)))];
+}
+
+async function gitIgnored(root: string, paths: readonly string[]): Promise<Set<string>> {
+  const result = await runCommand("git", ["-C", root, "check-ignore", "--stdin", "-z"], {
+    cwd: root,
+    stdin: paths.map((path) => `${path}\0`).join(""),
+    timeoutMs: 10_000,
+  });
+  // 1 when none is ignored; anything else but 0 is git failing, and then every path counts.
+  if (result.exitCode !== 0) return new Set();
+  return new Set(result.stdout.split("\0").filter((path) => path !== ""));
+}
+
 interface Watch {
   dispose(): Promise<void>;
   renewedAt: number;
@@ -175,11 +214,16 @@ export default experimental_defineHostEntry({
         }
         const info = await stat(root).catch(() => null);
         if (info === null || !info.isDirectory()) continue;
+        const realRoot = await realpath(root).catch(() => root);
         const subscription = await context.experimental_watch(
           { rootPath: root, ignoredPaths: ignoredWhileWatching, debounceMs: 300, maxWaitMs: 2000 },
           async (event) => {
             if (event.kind === "watch-error") return;
-            await context.experimental_emitSignal("folder-changed", { roots: [root] }).catch(() => {});
+            // null: the watcher lost track, so anything may have changed.
+            const changes = event.kind === "rescan-required" ? null : await changesThePageMayShow(root, realRoot, event.changes);
+            if (changes !== null && changes.length === 0) return;
+            const signalled = changes === null || changes.length > MAX_SIGNALLED_CHANGES ? null : changes;
+            await context.experimental_emitSignal("folder-changed", { roots: [root], changes: signalled }).catch(() => {});
           },
         );
         watches.set(root, { dispose: () => subscription.dispose(), renewedAt: now });

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { cn, formatHomePathForDisplay } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import type { Project } from "../contract";
+import { affectsRevisions } from "../lib/folder-changes";
 import { matchingRevisions, rangeArgs, WORKING_COPY, type BranchRange, type Revision } from "../lib/pitwall";
 import { invalidate, runPitwall, usePitwallJSON, usePitwallRpc } from "./store";
 import { SegmentedControl } from "./shared";
@@ -92,7 +93,7 @@ function RevisionPicker({
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [choice, setChoice] = useState(0);
-  const offered = usePitwallJSON<Revision[]>(project, open ? ["revisions", "--json", "--side", side, root] : null);
+  const offered = usePitwallJSON<Revision[]>(project, open ? ["revisions", "--json", "--side", side, root] : null, () => affectsRevisions(root));
   const entries = matchingRevisions(offered.data ?? [], typed);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {

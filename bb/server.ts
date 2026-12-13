@@ -7,7 +7,7 @@ export default async function plugin(bb: BbPluginApi) {
   const host = bb.hosts.experimental_client({ contract: hostContract, experimental_signals: hostSignals });
 
   const unsubscribe = host.experimental_onSignal("folder-changed", ({ hostId, payload }) => {
-    bb.realtime.publish(FOLDER_CHANGED_CHANNEL, { hostId, roots: payload.roots });
+    bb.realtime.publish(FOLDER_CHANGED_CHANNEL, { hostId, roots: payload.roots, changes: payload.changes });
   });
   bb.onDispose(unsubscribe);
 

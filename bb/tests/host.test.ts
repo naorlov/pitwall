@@ -1,6 +1,6 @@
 // The host entry against the pitwall built from this tree, in a state dir of its own.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExperimentalHostWatchListener } from "@get-bb/plugin-sdk";
@@ -124,9 +124,35 @@ describe("the project's files", () => {
     expect(await harness.experimental_call("findDefinitions", { root: repo, symbol: "a; rm -rf" })).toEqual({ matches: [] });
   });
 
-  it("watches a folder and signals when it changes", async () => {
+  it("watches a folder and signals the changes the page may show, and only those", async () => {
+    writeFileSync(join(repo, ".gitignore"), "*.log\n");
     expect(await harness.experimental_call("watch", { roots: [repo, join(repo, "missing")] })).toEqual({ watching: [repo] });
-    await listener?.({ kind: "changed", changes: [{ path: join(repo, "a.go"), type: "update" }] });
-    expect(harness.experimental_getSignals()).toEqual([{ signal: "folder-changed", payload: { roots: [repo] } }]);
+    const signalsAfter = async (changes: { path: string; type: "create" | "delete" | "update" }[]) => {
+      const before = harness.experimental_getSignals().length;
+      await listener?.({ kind: "changed", changes });
+      return harness.experimental_getSignals().slice(before);
+    };
+    expect(await signalsAfter([{ path: join(repo, "a.go"), type: "update" }])).toEqual([
+      { signal: "folder-changed", payload: { roots: [repo], changes: [{ path: join(repo, "a.go"), type: "update" }] } },
+    ]);
+    // What git does on its own whenever it runs, and a file it ignores, change nothing the page shows.
+    expect(
+      await signalsAfter([
+        { path: join(repo, ".git/fsmonitor--daemon/cookies/1234-5"), type: "create" },
+        { path: join(repo, ".git/index"), type: "update" },
+        { path: join(repo, ".git/refs/heads/main.lock"), type: "create" },
+        { path: join(repo, "run.log"), type: "update" },
+      ]),
+    ).toEqual([]);
+    expect(await signalsAfter([{ path: join(repo, ".git/refs/heads/main"), type: "update" }])).toEqual([
+      { signal: "folder-changed", payload: { roots: [repo], changes: [{ path: join(repo, ".git/refs/heads/main"), type: "update" }] } },
+    ]);
+    // macOS's temporary folder is behind a symlink, which the watcher resolves.
+    expect(await signalsAfter([{ path: join(realpathSync(repo), "sub", "c.go"), type: "create" }])).toEqual([
+      { signal: "folder-changed", payload: { roots: [repo], changes: [{ path: join(repo, "sub", "c.go"), type: "create" }] } },
+    ]);
+    const before = harness.experimental_getSignals().length;
+    await listener?.({ kind: "rescan-required" });
+    expect(harness.experimental_getSignals().slice(before)).toEqual([{ signal: "folder-changed", payload: { roots: [repo], changes: null } }]);
   });
 });

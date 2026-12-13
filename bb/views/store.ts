@@ -1,9 +1,10 @@
 // What the page and its sidebar read through the server, kept once for both and read again when a
-// watched folder changes on the machine it came from.
+// change in a watched folder of the machine it came from affects it.
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
 import type { Project, pageContract } from "../contract";
 import { FOLDER_CHANGED_CHANNEL } from "../lib/channels";
+import { affectsFile, affectsFileList, type FolderChange } from "../lib/folder-changes";
 import { runPitwallInput } from "../lib/pitwall";
 
 interface Entry {
@@ -15,7 +16,12 @@ interface Entry {
   hostId: string | null;
 }
 
+/** Given what a read last gave, whether a change in a watched folder makes it stale. */
+export type StaleTest<T> = (current: T | undefined) => (change: FolderChange) => boolean;
+
 const entries = new Map<string, Entry>();
+// A read with no entry here is never read again for a change.
+const affectedBy = new Map<string, StaleTest<unknown>>();
 const listeners = new Set<() => void>();
 let generation = 0;
 
@@ -27,6 +33,23 @@ function notifyListeners() {
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+/**
+ * Marks stale the reads from the host that the changes affect, or, when changes is null, every read
+ * a change can affect.
+ */
+function invalidateAffected(hostId: string, changes: readonly FolderChange[] | null) {
+  let marked = false;
+  for (const [key, entry] of entries) {
+    const affects = affectedBy.get(key);
+    if (entry.hostId !== hostId || affects === undefined || entry.stale) continue;
+    if (changes === null || changes.some(affects(entry.value))) {
+      entry.stale = true;
+      marked = true;
+    }
+  }
+  if (marked) notifyListeners();
 }
 
 /** Marks what came from the host stale, so whatever shows it reads it again. */
@@ -43,9 +66,21 @@ export interface LoadState<T> {
   loading: boolean;
 }
 
-/** The value load gives for key, loaded once for every component that asks; null key loads nothing. */
-export function useCachedLoad<T>(key: string | null, hostId: string | null, load: () => Promise<T>): LoadState<T> {
+/**
+ * The value load gives for key, loaded once for every component that asks; null key loads nothing.
+ * It is loaded again when a change in a watched folder affects it, as affects says.
+ */
+export function useCachedLoad<T>(
+  key: string | null,
+  hostId: string | null,
+  load: () => Promise<T>,
+  affects?: StaleTest<T>,
+): LoadState<T> {
   useSyncExternalStore(subscribe, () => generation);
+  if (key !== null) {
+    if (affects === undefined) affectedBy.delete(key);
+    else affectedBy.set(key, affects as StaleTest<unknown>);
+  }
   const loadRef = useRef(load);
   loadRef.current = load;
   const entry = key === null ? undefined : entries.get(key);
@@ -97,26 +132,40 @@ export function useProjects(): LoadState<Project[]> {
   return useCachedLoad("projects", null, async () => (await rpc.call("projects", null)).projects);
 }
 
-/** A pitwall read printed as JSON, for the project's folder, read again when the host says something changed. */
-export function usePitwallJSON<T>(project: Project | undefined, args: string[] | null): LoadState<T> {
+/** A pitwall read printed as JSON, for the project's folder, read again when a change affects it, as affects says. */
+export function usePitwallJSON<T>(
+  project: Project | undefined,
+  args: string[] | null,
+  affects?: StaleTest<T>,
+): LoadState<T> {
   const rpc = usePitwallRpc();
   const key = project === undefined || args === null ? null : `pitwall:${project.hostId}:${project.path}:${JSON.stringify(args)}`;
-  return useCachedLoad<T>(key, project?.hostId ?? null, async () => JSON.parse(await runPitwall(rpc, project!, args!)) as T);
+  return useCachedLoad<T>(key, project?.hostId ?? null, async () => JSON.parse(await runPitwall(rpc, project!, args!)) as T, affects);
 }
 
 export function useProjectFiles(project: Project | undefined): LoadState<{ paths: string[]; truncated: boolean }> {
   const rpc = usePitwallRpc();
   const key = project === undefined ? null : `files:${project.hostId}:${project.path}`;
-  return useCachedLoad(key, project?.hostId ?? null, () => rpc.call("listFiles", { hostId: project!.hostId, root: project!.path }));
+  return useCachedLoad(
+    key,
+    project?.hostId ?? null,
+    () => rpc.call("listFiles", { hostId: project!.hostId, root: project!.path }),
+    project === undefined ? undefined : (listed) => affectsFileList(project.path, listed),
+  );
 }
 
 export function useFileContent(project: Project | undefined, path: string | null) {
   const rpc = usePitwallRpc();
   const key = project === undefined || path === null ? null : `file:${project.hostId}:${path}`;
-  return useCachedLoad(key, project?.hostId ?? null, () => rpc.call("readFile", { hostId: project!.hostId, path: path! }));
+  return useCachedLoad(
+    key,
+    project?.hostId ?? null,
+    () => rpc.call("readFile", { hostId: project!.hostId, path: path! }),
+    path === null ? undefined : () => affectsFile(path),
+  );
 }
 
-/** Keeps the host watching these folders while the component is mounted; a change in any reloads the page (useReloadOnFolderChange). */
+/** Keeps the host watching these folders while the component is mounted; a change in any reloads what it affects (useReloadOnFolderChange). */
 export function useWatchFolders(project: Project | undefined, folders: readonly (string | null | undefined)[]) {
   const rpc = usePitwallRpc();
   const roots = [...new Set(folders.filter((root): root is string => typeof root === "string" && root !== ""))].sort();
@@ -131,21 +180,27 @@ export function useWatchFolders(project: Project | undefined, folders: readonly 
   }, [project?.hostId, rootsKey]);
 }
 
-/** Reads again what the page shows when the host says a watched folder of the project's machine changed. */
+/** Reads again what the page shows that a change in a watched folder of the project's machine affects. */
 export function useReloadOnFolderChange(project: Project | undefined) {
   const lastRead = useRef(0);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Gathered until the next read; null once the host has said anything may have changed.
+  const changesSinceRead = useRef<FolderChange[] | null>([]);
   const onChanged = useCallback(
     (payload: unknown) => {
-      const { hostId } = payload as { hostId?: string };
+      const { hostId, changes } = payload as { hostId?: string; changes?: FolderChange[] | null };
       if (project === undefined || hostId !== project.hostId) return;
+      if (changes == null) changesSinceRead.current = null;
+      else changesSinceRead.current?.push(...changes);
       // At most once a second: an agent at work changes files in bursts.
       const wait = Math.max(0, lastRead.current + 1000 - Date.now());
       if (pending.current !== null) return;
       pending.current = setTimeout(() => {
         pending.current = null;
         lastRead.current = Date.now();
-        invalidate(project.hostId);
+        const changed = changesSinceRead.current;
+        changesSinceRead.current = [];
+        invalidateAffected(project.hostId, changed);
       }, wait);
     },
     [project?.hostId],

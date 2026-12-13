@@ -40,8 +40,11 @@ export const hostContract = defineRpcContract({
   watch: { input: z.object({ roots: z.array(z.string()) }), output: z.object({ watching: z.array(z.string()) }) },
 });
 
+const folderChange = z.object({ path: z.string(), type: z.enum(["create", "delete", "update"]) });
+
 export const hostSignals = {
-  "folder-changed": { payload: z.object({ roots: z.array(z.string()) }) },
+  /** changes is null when anything in the roots may have changed. */
+  "folder-changed": { payload: z.object({ roots: z.array(z.string()), changes: z.array(folderChange).nullable() }) },
 } satisfies ExperimentalHostSignals;
 
 const onHost = z.object({ hostId: z.string() });

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { pitwallRefusalReason } from "../lib/commands";
+import { affectsChangesTab, affectsFileList, affectsRevisions, affectsSessionList, kindOfPath } from "../lib/folder-changes";
 import { sortByCloseness, definitionPatterns, nameAt, parseRgMatches } from "../lib/definitions";
 import { patchLineText, splitPatch } from "../lib/patch";
 import {
@@ -212,5 +213,54 @@ describe("go-to-definition", () => {
   it("puts definitions near the clicked file first", () => {
     const matches = [{ path: "x/y/z.go" }, { path: "a/b.go" }, { path: "a/c/d.go" }];
     expect(sortByCloseness(matches, "a/c/e.go").map((match) => match.path)).toEqual(["a/c/d.go", "a/b.go", "x/y/z.go"]);
+  });
+});
+
+describe("which changes in a watched folder the page's reads depend on", () => {
+  it("counts a moved ref or a new jj operation inside .git and .jj, and nothing else there", () => {
+    expect(kindOfPath(".git/refs/heads/main")).toBe("history");
+    expect(kindOfPath(".git/HEAD")).toBe("history");
+    expect(kindOfPath(".git/packed-refs")).toBe("history");
+    expect(kindOfPath(".jj/repo/op_heads/heads/0a1b")).toBe("history");
+    expect(kindOfPath(".git/refs/heads/main.lock")).toBe("internal");
+    expect(kindOfPath(".git/index")).toBe("internal");
+    expect(kindOfPath(".git/fsmonitor--daemon/cookies/1-2")).toBe("internal");
+    expect(kindOfPath(".jj/working_copy/tree_state")).toBe("internal");
+    expect(kindOfPath("/r/.git")).toBe("internal");
+    expect(kindOfPath("cmd/pitwall/main.go")).toBe("file");
+  });
+
+  it("reloads the file list on a file added to it or removed from it, whatever the change's type says", () => {
+    const affects = affectsFileList("/r", { paths: ["a.go", "sub/b.go"], truncated: false });
+    expect(affects({ path: "/r/new.go", type: "create" })).toBe(true);
+    expect(affects({ path: "/r/new.go", type: "update" })).toBe(true);
+    expect(affects({ path: "/r/a.go", type: "delete" })).toBe(true);
+    expect(affects({ path: "/r/sub", type: "delete" })).toBe(true);
+    expect(affects({ path: "/r/a.go", type: "update" })).toBe(false);
+    expect(affects({ path: "/r/a.go", type: "create" })).toBe(false);
+    expect(affects({ path: "/r/a.go.tmp", type: "delete" })).toBe(false);
+    expect(affects({ path: "/r/.git/refs/heads/x", type: "create" })).toBe(false);
+    expect(affects({ path: "/rb/new.go", type: "create" })).toBe(false);
+    expect(affectsFileList("/r", undefined)({ path: "/r/a.go", type: "update" })).toBe(false);
+    expect(affectsFileList("/r", undefined)({ path: "/r/a.go", type: "create" })).toBe(true);
+  });
+
+  it("reloads the Changes tab on its repos and the session's reviews and ranges, not on pitwall's other files", () => {
+    const affects = affectsChangesTab("s1", ["/r", "/home/.claude"]);
+    expect(affects({ path: "/r/a.go", type: "update" })).toBe(true);
+    expect(affects({ path: "/home/.claude/settings.json", type: "update" })).toBe(true);
+    expect(affects({ path: "/state/p/s1/ranges", type: "update" })).toBe(true);
+    expect(affects({ path: "/state/p/s1/reviewed/r/a.go", type: "create" })).toBe(true);
+    expect(affects({ path: "/state/p/s1/status.md", type: "update" })).toBe(true);
+    expect(affects({ path: "/state/p/s1/profile", type: "update" })).toBe(false);
+    expect(affects({ path: "/state/p/s1/ratelimits.json", type: "update" })).toBe(false);
+    expect(affects({ path: "/state/p/s2/ranges", type: "update" })).toBe(false);
+  });
+
+  it("reloads the session list on a status file, and a repo's revisions on its refs", () => {
+    expect(affectsSessionList({ path: "/state/p/s1/status.md", type: "update" })).toBe(true);
+    expect(affectsSessionList({ path: "/state/p/s1/inbox", type: "update" })).toBe(false);
+    expect(affectsRevisions("/r")({ path: "/r/.git/refs/heads/x", type: "create" })).toBe(true);
+    expect(affectsRevisions("/r")({ path: "/r/a.go", type: "update" })).toBe(false);
   });
 });

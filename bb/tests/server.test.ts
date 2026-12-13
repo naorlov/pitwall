@@ -57,9 +57,9 @@ describe("the server entry", () => {
   it("tells open pages when a watched folder changes", async () => {
     const { bb, harness } = fakeHost();
     await plugin(bb);
-    await harness.behavior.experimental_emitHostSignal("host_1", "folder-changed", { roots: ["/Users/me/status-pane"] });
+    await harness.behavior.experimental_emitHostSignal("host_1", "folder-changed", { roots: ["/Users/me/status-pane"], changes: [{ path: "/Users/me/status-pane/a.go", type: "update" }] });
     expect(harness.inspection.realtimeSignals).toEqual([
-      { channel: "folder-changed", payload: { hostId: "host_1", roots: ["/Users/me/status-pane"] } },
+      { channel: "folder-changed", payload: { hostId: "host_1", roots: ["/Users/me/status-pane"], changes: [{ path: "/Users/me/status-pane/a.go", type: "update" }] } },
     ]);
     await harness.lifecycle.dispose();
   });
