@@ -125,8 +125,8 @@ def test_queued_requests_are_handed_over_and_the_inbox_emptied(home: Path) -> No
     assert status_file(home).with_suffix(".delivered").read_text() == "also parse dates\n"
 
 
-def plan_with_a_comment_answered_and_one_waiting(home: Path) -> Path:
-    plan = status_file(home).with_suffix(".plans") / "parser.md"
+def plan_with_a_comment_answered_and_one_waiting(status: Path) -> Path:
+    plan = status.with_suffix(".plans") / "parser.md"
     plan.parent.mkdir()
     plan.write_text("# Parser\n")
     answering = {"number": 1, "comment": "why?", "line": "Parser", "written": "2026-12-13T10:00:00Z", "planBefore": "# Parser\n", "handedOver": "2026-12-13T10:00:01Z"}
@@ -139,7 +139,7 @@ def plan_with_a_comment_answered_and_one_waiting(home: Path) -> Path:
 def test_the_next_comment_on_a_plan_is_handed_over_at_the_turns_end_once_the_last_is_marked_answered(home: Path) -> None:
     status_file(home).write_text(FINISHED_STATUS)
     mark_waiter_running(home)
-    plan = plan_with_a_comment_answered_and_one_waiting(home)
+    plan = plan_with_a_comment_answered_and_one_waiting(status_file(home))
     transcript = claude_transcript(home, ("Write", {"file_path": str(status_file(home))}))
     reason = claude_block_reason(run_gate(home, {"transcript_path": str(transcript)}))
     assert reason.endswith("The user queued these requests in the pitwall pane:\n@plan-comment parser 2: drop it")
@@ -150,7 +150,7 @@ def test_the_next_comment_on_a_plan_is_handed_over_at_the_turns_end_once_the_las
 
 def test_a_turn_that_continues_after_a_block_queues_the_next_comment_for_the_plugin_or_the_waiter(home: Path) -> None:
     status_file(home).write_text(FINISHED_STATUS)
-    plan_with_a_comment_answered_and_one_waiting(home)
+    plan_with_a_comment_answered_and_one_waiting(status_file(home))
     transcript = claude_transcript(home, ("Edit", {"file_path": str(home / "parser.py")}))
     assert claude_block_reason(run_gate(home, {"transcript_path": str(transcript), "stop_hook_active": True})) == ""
     assert status_file(home).with_suffix(".inbox").read_text() == "@plan-comment parser 2: drop it\n"
@@ -232,7 +232,7 @@ def test_kimi_a_subagents_stop_is_not_gated_and_leaves_the_inbox(home: Path) -> 
     assert kimi_status_file(home).with_suffix(".inbox").exists()
 
 
-def test_kimi_a_status_write_hands_over_the_inbox_with_its_result(home: Path) -> None:
+def test_kimi_a_status_write_delivers_the_inbox_with_its_result(home: Path) -> None:
     kimi_status_file(home).write_text(FINISHED_STATUS)
     kimi_status_file(home).with_suffix(".inbox").write_text("also parse dates\n")
     other_write = json.loads(kimi_fixture(home, "hooks/PostToolUse-other-file.json"))
@@ -241,6 +241,17 @@ def test_kimi_a_status_write_hands_over_the_inbox_with_its_result(home: Path) ->
     output = json.loads(run_kimi_hook(home, status_write).stdout)["hookSpecificOutput"]["updatedToolOutput"]
     assert output == f"Wrote 60 bytes to {kimi_status_file(home)}\n\nThe user queued these requests in the pitwall pane:\nalso parse dates"
     assert not kimi_status_file(home).with_suffix(".inbox").exists()
+
+
+def test_kimi_a_tool_call_hands_over_the_next_comment_and_a_status_write_delivers_it(home: Path) -> None:
+    kimi_status_file(home).write_text(FINISHED_STATUS)
+    plan_with_a_comment_answered_and_one_waiting(kimi_status_file(home))
+    other_write = json.loads(kimi_fixture(home, "hooks/PostToolUse-other-file.json"))
+    assert run_kimi_hook(home, other_write).stdout == ""
+    assert kimi_status_file(home).with_suffix(".inbox").read_text() == "@plan-comment parser 2: drop it\n"
+    status_write = other_write | {"tool_input": {"path": str(kimi_status_file(home)), "content": FINISHED_STATUS}, "tool_output": f"Wrote 60 bytes to {kimi_status_file(home)}"}
+    output = json.loads(run_kimi_hook(home, status_write).stdout)["hookSpecificOutput"]["updatedToolOutput"]
+    assert output == f"Wrote 60 bytes to {kimi_status_file(home)}\n\nThe user queued these requests in the pitwall pane:\n@plan-comment parser 2: drop it"
 
 
 def test_kimi_a_pause_from_the_pane_denies_every_tool_call(home: Path) -> None:
@@ -320,7 +331,7 @@ def test_the_inbox_waiter_prints_the_requests_once_some_are_queued_and_empties_t
 
 def test_the_inbox_waiter_hands_over_the_next_comment_once_the_last_is_marked_answered(home: Path) -> None:
     status_file(home).write_text(FINISHED_STATUS)
-    plan_with_a_comment_answered_and_one_waiting(home)
+    plan_with_a_comment_answered_and_one_waiting(status_file(home))
     env = {key: value for key, value in os.environ.items() if key != "XDG_STATE_HOME"} | {"HOME": str(home)}
     output = subprocess.run([pitwall_binary(), "inbox-wait", SESSION], capture_output=True, text=True, env=env, timeout=10).stdout
     assert output == "The user queued these requests in the pitwall pane:\n@plan-comment parser 2: drop it\n"
