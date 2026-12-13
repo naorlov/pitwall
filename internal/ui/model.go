@@ -180,6 +180,12 @@ type Model struct {
 	usageView, usagePlace string
 	// Where the session's project shows, as settingsFile keeps it.
 	projectPlace string
+	// The tab shown before this one, for a jump back; and the jumps made, as settingsFile keeps them.
+	previousTab string
+	tabJumps    int
+	// The footer's suggestion of the key that jumps to the tab just reached, until tabHintUntil.
+	tabHint      string
+	tabHintUntil time.Time
 	// Claude Code's rate limits as `pitwall statusline` last kept them for the session, and that file's mtime.
 	claudeRateLimits      ratelimits.Reading
 	claudeRateLimitsMtime time.Time
@@ -301,6 +307,7 @@ func newModel(path string, agent agents.Process) *Model {
 		usageView:                saved.UsageView,
 		usagePlace:               saved.UsagePlace,
 		projectPlace:             saved.ProjectPlace,
+		tabJumps:                 saved.TabJumps,
 		settingsFile:             defaultSettingsPath(),
 		opener:                   linkOpener(),
 		now:                      time.Now,

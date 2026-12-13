@@ -66,7 +66,7 @@ func TestTheProjectsDecidedPlansFromEverySessionAreListedTheSessionsOwnFirst(t *
 	p.Open()
 	p.Type("/plan")
 	p.Press("Enter")
-	p.Press("Left")
+	p.Press("C-b")
 	text := p.WaitFor(contains("✓ Mine", "✓ Theirs"))
 	if strings.Index(text, "✓ Mine") > strings.Index(text, "✓ Theirs") || strings.Contains(text, "Under their review") {
 		t.Fatalf("the session's own decided plan isn't first, or another's plan under review is listed:\n%s", text)

@@ -12,7 +12,7 @@ import (
 func TestNewPlanOpensADraftInTheEditorAndAnEmptyDraftIsDroppedWhenLeft(t *testing.T) {
 	p := paneWithPlan(t)
 	draft := p.SessionFile(".plan.draft.1")
-	p.Press("Left", "Up")
+	p.Press("C-b", "Up")
 	p.WaitFor(contains("+ New plan"))
 	p.Type("ignored")
 	p.Press("Enter")
@@ -20,7 +20,7 @@ func TestNewPlanOpensADraftInTheEditorAndAnEmptyDraftIsDroppedWhenLeft(t *testin
 	if slices.ContainsFunc(p.Rows(), func(row string) bool { return strings.HasPrefix(row, "❯") }) {
 		t.Fatalf("the input line shows beside the draft:\n%s", p.Text())
 	}
-	p.Press("Left")
+	p.Press("C-b")
 	p.WaitFor(showsButNot([]string{"+ New plan"}, "✎"))
 	if drafts, _ := filepath.Glob(p.SessionFile(".plan.draft.*")); len(drafts) > 0 {
 		t.Fatalf("the empty draft was kept: %q", drafts)
@@ -69,7 +69,7 @@ func TestEnterContinuesAListAndOnAnEmptyItemEndsItAndTabIndentsAnItem(t *testing
 func (p *testPane) openDraft() {
 	p.Press("C-t")
 	p.WaitFor(contains("opens a new draft"))
-	p.Press("Left", "Down", "Enter")
+	p.Press("C-b", "Down", "Enter")
 }
 
 func TestUpAndDownMoveTheCaretThroughAWrappedParagraphRowByRow(t *testing.T) {
@@ -149,11 +149,11 @@ func TestDraftsHandedOverWhileAPlanIsUnderReviewAndAnotherIsBeingWrittenAreEachK
 	p.Write(p.SessionFile(".plans/under-review.md"), testPlan)
 	p.Open()
 	p.WaitFor(contains("Under review · Plan"))
-	p.Press("Left", "Up", "Up", "Enter")
+	p.Press("C-b", "Up", "Up", "Enter")
 	p.WaitFor(contains("✎ Draft · Second"))
 	p.handToClaude()
 	p.WaitFor(contains("Claude is writing a plan"))
-	p.Press("Left", "Up", "Enter")
+	p.Press("C-b", "Up", "Enter")
 	p.WaitFor(contains("✎ Draft · First"))
 	p.handToClaude()
 	p.WaitFor(func(text string) bool {
@@ -162,7 +162,7 @@ func TestDraftsHandedOverWhileAPlanIsUnderReviewAndAnotherIsBeingWrittenAreEachK
 	if p.Read(p.SessionFile(".plans/draft-2.thoughts")) != "# Second\n\nSecond idea\n" || exists(first) {
 		t.Fatal("a draft handed over isn't kept as its plan's thoughts")
 	}
-	p.Press("Left")
+	p.Press("C-b")
 	p.WaitFor(contains("◌ First", "◌ Second", "● Plan"))
 }
 
@@ -208,7 +208,7 @@ func TestStashMovesADraftIntoTheLaterListAndShowsItThere(t *testing.T) {
 	}
 	p.WaitFor(contains("• An idea", "Ctrl+A to a plan draft"))
 	p.Press("C-t", "C-t")
-	p.Press("Left")
+	p.Press("C-b")
 	if text := p.WaitFor(contains("New plan")); strings.Contains(text, "An idea") || strings.Contains(text, "Draft 1") {
 		t.Fatalf("the stashed draft is still among the plans:\n%s", text)
 	}

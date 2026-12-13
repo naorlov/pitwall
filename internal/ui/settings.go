@@ -20,6 +20,8 @@ type settings struct {
 	UsagePlace string `json:"usage_place,omitempty"`
 	// Where the session's project shows: one of projectPlaces, the first when unset.
 	ProjectPlace string `json:"project_place,omitempty"`
+	// How many times a tab was jumped to with Alt and its letter, counted until the hint stops.
+	TabJumps int `json:"tab_jumps,omitempty"`
 }
 
 // projectPlaces are where the pane shows the session's project, in the order /project-place steps

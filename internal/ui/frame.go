@@ -212,7 +212,12 @@ func tabBar(tabs []string, current string, waiting map[string]int, focused bool,
 				attr = Reverse
 			}
 		}
-		segments = append(segments, Segment{labels[i], attr})
+		// The letter that jumps to the tab is underlined, where the label starts with it.
+		if letter := tabJumpLetters[tabs[i]]; letter != "" && strings.HasPrefix(strings.ToLower(labels[i]), letter) {
+			segments = append(segments, Segment{labels[i][:1], attr | Underline}, Segment{labels[i][1:], attr})
+		} else {
+			segments = append(segments, Segment{labels[i], attr})
+		}
 		spans = append(spans, tabSpan{column, column + DisplayWidth(labels[i]), tabs[i]})
 		column += DisplayWidth(labels[i])
 	}
@@ -953,6 +958,8 @@ func (m *Model) render() {
 		m.answerBox = AnswerBoxAtCursor(m.line, f.numberedItems, f.openQuestions, m.answerBox)
 	}
 	switch {
+	case m.tabHint != "" && m.now().Before(m.tabHintUntil):
+		footer = m.tabHint
 	case len(f.commands) > 0:
 		footer = "↑↓ choose · Tab completes · Enter runs"
 	case m.answerBox != nil:
@@ -1190,7 +1197,7 @@ func (m *Model) footerKeys(f *frame) []string {
 	case m.tabsFocused:
 		keys = []string{"←→ tab", "↓ back to the tab"}
 	case m.fileListFocused:
-		keys = []string{"↑↓ file or folder", "←→ fold, diff", "Ctrl+Y reviewed", "Ctrl+B hide list"}
+		keys = []string{"↑↓ file or folder", "←→ fold", "Ctrl+Y reviewed", "Ctrl+B hide list"}
 		// Only four fit: hiding a repo matters when the list holds several.
 		if slices.ContainsFunc(f.filesInScope, func(file *changes.ScopedFile) bool { return file.Root != f.filesInScope[0].Root }) {
 			keys[3] = "Ctrl+X hide repo"
@@ -1206,9 +1213,9 @@ func (m *Model) footerKeys(f *frame) []string {
 	case m.planListFocused:
 		keys = []string{"↑↓ plan", "→ open plan", "Ctrl+B hide list"}
 	case m.tab == "Artifacts" && f.artifactShown && m.artifactVersionsBack > 0:
-		keys = []string{"↑↓ pick", "Ctrl+D older version", "← artifacts"}
+		keys = []string{"↑↓ pick", "Ctrl+D older version", m.focusListKey(f) + " artifacts"}
 	case m.tab == "Artifacts" && f.artifactShown && f.selecting:
-		keys = []string{"↑↓ pick", "type to comment", "Ctrl+D versions", "← artifacts"}
+		keys = []string{"↑↓ pick", "type to comment", "Ctrl+D versions", m.focusListKey(f) + " artifacts"}
 		if m.canToggleSelectedBox() {
 			keys[1] = "Space tick"
 		}
@@ -1227,9 +1234,9 @@ func (m *Model) footerKeys(f *frame) []string {
 		if m.changesScope == changes.ScopeSinceReview {
 			review = "Ctrl+Y hunk reviewed"
 		}
-		keys = []string{"Alt+↑↓ hunk", review, "← files", "Ctrl+S scope"}
+		keys = []string{"Alt+↑↓ hunk", review, m.focusListKey(f) + " files", "Ctrl+S scope"}
 	case f.newPlanShown:
-		keys = []string{"Enter or → opens a draft", "← plans"}
+		keys = []string{"Enter or → opens a draft", m.focusListKey(f) + " plans"}
 	case m.tab == "Later" && f.editorShown && f.typingInDraft:
 		toPlan := "Ctrl+A to a plan draft"
 		if f.caretIdeaFile != "" && fileExists(filepath.Join(later.StashedPlanDir(f.caretIdeaFile), later.StashedPlanFile)) {
@@ -1239,13 +1246,13 @@ func (m *Model) footerKeys(f *frame) []string {
 	case m.tab == "Later" && f.editorShown:
 		keys = []string{"typing sends a request", "Ctrl+R back to the list", "/drop"}
 	case f.planDraftShown && f.typingInDraft:
-		keys = []string{"Esc commands", "Ctrl+A ready", "Tab indents an item", "← at the start: plans"}
+		keys = []string{"Esc commands", "Ctrl+A ready", "Tab indents an item", "Ctrl+B plans"}
 	case f.planDraftShown:
-		keys = []string{"Enter edits", "Ctrl+A ready", "← plans"}
+		keys = []string{"Enter edits", "Ctrl+A ready", m.focusListKey(f) + " plans"}
 	case f.roundsShown:
 		keys = []string{"↑↓ pick", "type to comment", "Shift+←→ fold", "Ctrl+D back to the plan"}
 	case m.thoughtsShownFor != "":
-		keys = []string{"Ctrl+R select", "Ctrl+G back to the plan", "← plans"}
+		keys = []string{"Ctrl+R select", "Ctrl+G back to the plan", m.focusListKey(f) + " plans"}
 		if f.selecting {
 			keys[0] = "↑↓ pick"
 		}
@@ -1257,7 +1264,7 @@ func (m *Model) footerKeys(f *frame) []string {
 			third = "Ctrl+A build"
 		}
 		if f.planListAvailable {
-			fourth = "← plans"
+			fourth = m.focusListKey(f) + " plans"
 		}
 		first := "Ctrl+O fold all"
 		if m.anySectionFolded(f) {

@@ -25,6 +25,8 @@ func (m *Model) press(key Key) {
 	f := &m.frame
 	tab := m.tab
 	items := f.plan.SelectableLines
+	m.tabHint = ""
+	defer m.afterTabChange(tab, key.Is("ctrl+t", "ctrl+shift+t", "esc"))
 	// Any key but ←→ leaves the tabs, and ↓ or Enter do nothing else.
 	leavingTabs := m.tabsFocused && (key.Is("down") || key.IsEnter())
 	m.tabsFocused = m.tabsFocused && key.Is("left", "right")
@@ -50,6 +52,8 @@ func (m *Model) press(key Key) {
 		m.keysHandedToClaude = !m.keysHandedToClaude
 	case key.Is("ctrl+t") && m.claudeWaiting() && tab != "Claude":
 		m.setTab("Claude")
+	case tabForJumpKey(key) != "" && m.revisionPicker == nil:
+		m.jumpToTab(tabForJumpKey(key))
 	case leavingTabs:
 	case m.revisionPicker != nil && key.IsEnter():
 		m.pickRevision()
@@ -66,7 +70,6 @@ func (m *Model) press(key Key) {
 	case m.textBox != nil && !key.Is("esc") && !strings.HasPrefix(key.Name, "alt+"):
 		m.textBox = nil
 	case f.editorShown && m.editor.HasFocus && !m.planListFocused && !m.tabsFocused &&
-		!(key.Is("left") && f.planDraftShown && m.editor.CaretLine == 0 && m.editor.CaretColumn == 0) &&
 		m.editor.Press(key, f.editorWidth, f.bodyHeight-2):
 		// Emptied, a draft stays open, as a new draft does until it is left.
 		if f.planDraftShown && !fileExists(m.editor.File) {
@@ -171,7 +174,7 @@ func (m *Model) press(key Key) {
 		m.archivedArtifactsShown = !key.Is("left") && !(key.IsEnter() && m.archivedArtifactsShown)
 	case tab == "Artifacts" && m.planListFocused && key.Is("ctrl+x"):
 		m.toggleArtifactArchived()
-	case m.planListFocused && key.Is("ctrl+f") || (m.planListFocused || f.newPlanShown) && strings.TrimSpace(m.line.Draft) == "" && (key.Is("right") || key.IsEnter()):
+	case (m.planListFocused || f.newPlanShown) && strings.TrimSpace(m.line.Draft) == "" && (key.Is("right") || key.IsEnter()):
 		m.planListFocused = false
 		// A draft opens in its editor, the caret at the end of the text.
 		m.editor = nil
@@ -190,9 +193,8 @@ func (m *Model) press(key Key) {
 		}
 		m.editor.HasFocus = true
 		m.line.Clear()
-	case f.planListAvailable && !m.planListFocused && m.answerBox == nil && (key.Is("ctrl+f") || m.line.Draft == "" && key.Is("left")):
-		// The list of plans: beside the plan on a wide pane, else in its place.
-		m.planListFocused = true
+	case m.planListFocused && key.Is("left"):
+		// ← has no meaning in the list of plans, and the text beside it hasn't the focus.
 	case (tab == "Plan" || tab == "Artifacts") && len(items) > 0 && m.answerBox == nil && key.Is("alt+down", "alt+up"):
 		// The next or previous section.
 		forward, at := key.Is("alt+down"), -1
@@ -250,8 +252,7 @@ func (m *Model) press(key Key) {
 			m.currentFile, m.currentDirectory, m.pendingHunkIndex, m.scroll, m.selectionToTop = &f.fileKeys[following], nil, &hunk, 0, true
 		}
 	case (tab == "Changes" || tab == "Plan" || tab == "Artifacts") && key.Is("ctrl+b"):
-		m.setSplitView(tab, f.left == 0)
-		m.fileListFocused, m.planListFocused = false, false
+		m.toggleListBeside()
 	case tab == "Changes" && m.changesScope == changes.ScopeCommits && m.openedChange == nil && f.selecting && len(items) > 0 && m.line.Draft == "" &&
 		key.Is("right", "left") && f.selectedCommit(m.selected) != "":
 		// → shows a commit's files under it in the graph, ← folds them, back on its first row.
@@ -270,16 +271,13 @@ func (m *Model) press(key Key) {
 	case tab == "Changes" && key.Is("ctrl+s"):
 		m.changesScope = changes.Scopes[(slices.Index(changes.Scopes, m.changesScope)+1)%len(changes.Scopes)]
 		m.showScopeFromTheTop()
-	case tab == "Changes" && f.shownFile != nil && m.openedChange == nil && key.Is("ctrl+f"):
-		m.fileListFocused = !m.fileListFocused
 	case tab == "Changes" && f.shownFile != nil && m.openedChange == nil && m.fileListFocused && m.line.Draft == "" && m.answerBox == nil && key.Is("left"):
 		m.foldInFileList(f)
 	case tab == "Changes" && f.shownFile != nil && m.openedChange == nil && m.fileListFocused && m.line.Draft == "" && m.answerBox == nil && key.Is("right") &&
 		m.foldedInFileList[m.currentListKey()]:
 		delete(m.foldedInFileList, m.currentListKey())
-	case tab == "Changes" && f.shownFile != nil && m.openedChange == nil && m.line.Draft == "" && m.answerBox == nil && key.Is("left", "right"):
-		// ← and → go between the file list and a file's diff, in place of folding a section of the diff.
-		m.fileListFocused = key.Is("left")
+	case m.fileListFocused && key.Is("left", "right"):
+		// An open folder or a file: nothing to fold or open, and the diff hasn't the focus.
 	case tab == "Changes" && f.shownFile != nil && m.openedChange == nil && m.fileListFocused && m.answerBox == nil && key.Is("up", "down"):
 		// ↑↓ stop on directories and repos too, Ctrl+N/P only on files.
 		keys := fileListRowKeys(f.filesInScope, m.foldedInFileList)
@@ -591,6 +589,9 @@ func (m *Model) escape() {
 		m.fileListFocused = false
 	case m.tab == "Changes" && m.openedChange != nil:
 		m.openedChange, m.selected, m.scrollToSelection = nil, m.selectedBeforeOpen, true
+	case f.left > 0 && m.tabHasListBeside():
+		// While the list shows beside the text, Esc goes between the two.
+		m.fileListFocused, m.planListFocused = m.tab == "Changes", m.tab != "Changes"
 	case m.tab != "Status":
 		// An opened commit stays, for the Changes tab to show again.
 		m.tab, m.selected, m.scroll, m.scrollToSelection = "Status", 0, 0, true

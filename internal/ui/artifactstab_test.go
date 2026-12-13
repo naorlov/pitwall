@@ -180,7 +180,7 @@ func TestCtrlDStepsBackThroughTheVersionsOfAnArtifactThePaneSaw(t *testing.T) {
 
 func TestCtrlXArchivesTheArtifactPickedAndBringsItBack(t *testing.T) {
 	p := paneWithArtifact(t)
-	p.Press("C-f")
+	p.Press("C-b")
 	p.Press("C-x")
 	if _, err := os.Stat(p.artifactFile("merge")); err == nil {
 		t.Fatal("the artifact is still in the list's directory")

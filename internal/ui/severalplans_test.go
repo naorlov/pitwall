@@ -23,16 +23,21 @@ func paneWithTwoPlans(t *testing.T) (*testPane, string) {
 	return p, laterDir
 }
 
-// showPlanAbove shows the plan listed above the one shown, Plan.
+// showPlanAbove shows the plan listed above the one shown, Plan: from the list beside the plan if it
+// shows, else from the list Ctrl+B shows.
 func (p *testPane) showPlanAbove() {
-	p.Press("Left", "Up", "Enter")
+	toList := "C-b"
+	if strings.Contains(p.Text(), "+ New plan") {
+		toList = "Escape"
+	}
+	p.Press(toList, "Up", "Enter")
 	p.WaitFor(contains("Under review · Plan"))
 }
 
 func TestTwoPlansUnderReviewAreBothListedAndCommentsOnThemReachTheAgentOneAtATime(t *testing.T) {
 	p, _ := paneWithTwoPlans(t)
 	p.WaitFor(contains("2 plans under review · 1 unanswered question", "Plan ·2"))
-	p.Press("Left")
+	p.Press("C-b")
 	p.WaitFor(contains("● Plan", "● Input box"))
 	p.Press("Right")
 	p.commentOn(2, "why apart?")
@@ -96,7 +101,7 @@ func TestAPlanFileFromAnOlderPaneIsListedAsPlanAndCommentedOnByName(t *testing.T
 	p.showPlanAbove()
 	p.commentOn(2, "why apart?")
 	p.inboxIs(`@plan-comment plan 1: @4 ("Keep the plan apart from the status.") why apart?` + "\n")
-	p.Press("Left", "Down", "Enter")
+	p.Press("C-b", "Down", "Enter")
 	p.WaitFor(contains("Under review · Input box"))
 	p.commentOn(2, "drop it")
 	state.TakeInbox(p.StatusFile())

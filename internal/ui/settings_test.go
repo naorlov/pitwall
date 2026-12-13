@@ -6,10 +6,11 @@ import (
 	"testing"
 )
 
-func TestCtrlBInOneTabLeavesTheListBesideTheOthersToTheWidth(t *testing.T) {
+func TestSlashSplitInOneTabLeavesTheListBesideTheOthersToTheWidth(t *testing.T) {
 	p := paneWithChanges(t)
 	p.WaitFor(showsButNot([]string{"+three"}, "notes.md · new"))
-	p.Press("C-b")
+	p.Type("/split")
+	p.Press("Enter")
 	p.WaitFor(contains("+three", "notes.md · new"))
 	if beside := p.model.splitViewIn("Changes"); beside == nil || !*beside {
 		t.Fatalf("Changes keeps %v", beside)

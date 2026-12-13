@@ -91,7 +91,7 @@ func TestCtrlYInTheDiffReviewsTheHunkAndTheLastOneTheFile(t *testing.T) {
 	})
 	p.Press("C-y")
 	p.WaitFor(contains("+new file"))
-	p.Press("C-f")
+	p.Press("C-b")
 	p.WaitFor(contains("✓ a.py · reviewed"))
 	p.Advance(reviewedFileStaysListedFor)
 	p.WaitFor(func(text string) bool { return !strings.Contains(text, "a.py") })
@@ -201,7 +201,7 @@ func TestTheChangesTabOpensOnTheDiffSinceTheSessionStartedAndMovesBetweenFiles(t
 	p.inboxIs(`@file parser.py:3 ("three") why three?` + "\n")
 	p.Press("C-n")
 	p.WaitFor(showsButNot([]string{"+notes"}, "+three"))
-	p.Press("C-f")
+	p.Press("C-b")
 	text = p.WaitFor(showsButNot([]string{"parser.py · +2 −0", "notes.md · new"}, "+notes"))
 	if !matching(`^ +tests/\n +notes\.md · new`)(text) {
 		t.Fatalf("notes.md isn't under tests/:\n%s", text)
@@ -228,7 +228,7 @@ func TestCtrlYMarksAFileReviewedAndALaterEditShowsOnlyWhatChangedSince(t *testin
 	p.WaitFor(contains("+three"))
 	p.Press("C-y")
 	p.WaitFor(contains("+notes"))
-	p.Press("C-f")
+	p.Press("C-b")
 	p.WaitFor(contains("✓ parser.py · reviewed"))
 	p.Write(filepath.Join(repo, "parser.py"), "one\ntwo\nthree\nfour\n")
 	p.Advance(time.Second)
@@ -248,7 +248,7 @@ func TestARequestTypedInTheChangesNamesTheFileShown(t *testing.T) {
 
 func TestADirectoryPickedInTheFileListTakesACommentAndCtrlYReviewsItsFiles(t *testing.T) {
 	p := paneWithChanges(t)
-	p.Press("C-f", "Down")
+	p.Press("C-b", "Down")
 	p.Type("why here?")
 	p.Press("Enter")
 	p.inboxIs("@file tests/ why here?\n")
@@ -265,7 +265,7 @@ func TestADirectoryPickedInTheFileListTakesACommentAndCtrlYReviewsItsFiles(t *te
 
 func TestLeftFoldsADirectoryInTheFileListAndCtrlNSkipsItsFiles(t *testing.T) {
 	p := paneWithChanges(t)
-	p.Press("C-f", "Down", "Left")
+	p.Press("C-b", "Down", "Left")
 	if text := p.WaitFor(contains("tests/ ▸ 1 file")); strings.Contains(text, "notes.md") {
 		t.Fatalf("the folded directory's file is listed:\n%s", text)
 	}
@@ -274,7 +274,7 @@ func TestLeftFoldsADirectoryInTheFileListAndCtrlNSkipsItsFiles(t *testing.T) {
 	p.Press("C-n")
 	p.WaitFor(contains("+three"))
 	// → opens it; ← on a file in it picks it, and ← again folds it.
-	p.Press("C-f", "Down", "Right")
+	p.Press("C-b", "Down", "Right")
 	p.WaitFor(contains("notes.md"))
 	p.Press("Down", "Left", "Left")
 	p.WaitFor(contains("tests/ ▸ 1 file"))
@@ -295,7 +295,7 @@ func TestCtrlXHidesTheRepoPickedInTheFileListUntilSlashShowHiddenRepos(t *testin
 	p.Press("C-t", "C-t")
 	// other's c.py comes first, other sorting before repo.
 	p.WaitFor(contains("+other change"))
-	p.Press("C-f", "C-x")
+	p.Press("C-b", "C-x")
 	if text := p.WaitFor(contains("a.py", "Hidden repos: 1 · /show-hidden-repos")); strings.Contains(text, "c.py") {
 		t.Fatalf("the hidden repo's file is listed:\n%s", text)
 	}
@@ -340,7 +340,7 @@ func TestAltYReviewsEveryFile(t *testing.T) {
 	p.Open()
 	p.Press("C-t", "C-t")
 	p.WaitFor(contains("+early change"))
-	p.Press("M-y", "C-f")
+	p.Press("M-y", "C-b")
 	p.WaitFor(contains("✓ a.py · reviewed", "✓ b.py · reviewed"))
 }
 
@@ -472,13 +472,13 @@ func TestTheFileListShowsBesideTheDiffOnAWidePaneAndAClickOnTheArrowShowsItInPla
 	}) {
 		t.Fatalf("the file list isn't beside the diff:\n%s", strings.Join(rows, "\n"))
 	}
-	p.Press("C-f", "Down")
+	p.Press("Escape", "Down")
 	p.WaitFor(showsButNot([]string{"+notes"}, "+three"))
-	p.Press("Right", "Down")
+	p.Press("Escape", "Down")
 	if !strings.Contains(p.Text(), "+notes") {
 		t.Fatalf("Down in the diff left the file:\n%s", p.Text())
 	}
-	p.Press("Left", "Up", "Up", "Up")
+	p.Press("Escape", "Up", "Up", "Up")
 	p.WaitFor(showsButNot([]string{"+three"}, "+notes"))
 	p.clickRow(yOfRowWith(t, p.Rows(), "notes.md · new"))
 	p.WaitFor(showsButNot([]string{"+notes"}, "+three"))
@@ -593,7 +593,7 @@ func TestAClickSelectsALineOfTheChangesAndASecondClickOpensItsCommit(t *testing.
 
 func TestCtrlRFromTheFileListGoesToTheInputLine(t *testing.T) {
 	p := paneWithChanges(t)
-	p.Press("C-f")
+	p.Press("C-b")
 	p.WaitFor(contains("notes.md · new"))
 	p.Press("C-r")
 	p.Type("plain request")
@@ -605,7 +605,7 @@ func TestSlashReviewAllMarksEveryFileReviewed(t *testing.T) {
 	p := paneWithChanges(t)
 	p.Type("/review-all")
 	p.Press("Enter")
-	p.Press("C-f")
+	p.Press("C-b")
 	p.WaitFor(func(text string) bool {
 		return strings.Contains(text, "✓ parser.py · reviewed") && matching(`✓ +notes\.md · reviewed`)(text)
 	})

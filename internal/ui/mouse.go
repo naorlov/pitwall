@@ -108,7 +108,10 @@ func (m *Model) mouse(msg tea.MouseMsg) {
 	if mouse.Y == 0 {
 		for _, span := range f.tabSpans {
 			if span.start <= mouse.X && mouse.X < span.end {
+				fromTab := m.tab
 				m.setTab(span.tab)
+				m.tabHint = ""
+				m.afterTabChange(fromTab, true)
 				clickedTab = true
 			}
 		}
@@ -125,7 +128,7 @@ func (m *Model) mouse(msg tea.MouseMsg) {
 	}
 	switch {
 	case f.listArrowShown && row == 0 && column == 0 && changes.ChangesListWidth(UsableWidth(m.width), new(true)) == 0:
-		// Too narrow for the list beside: the ◀ shows it in place, as ← does.
+		// Too narrow for the list beside: the ◀ shows it in place, as Ctrl+B does.
 		m.fileListFocused, m.planListFocused = m.tab == "Changes", m.tab != "Changes"
 		return
 	case f.listArrowShown && row == 0 && column == 0 || f.left > 0 && row >= 0 && column == f.left-1:

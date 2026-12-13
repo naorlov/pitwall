@@ -281,12 +281,12 @@ uncommitted work together. It shows the first file you haven't reviewed.
 
 - Ctrl+N and Ctrl+P show the next and previous file. Alt+↓ and Alt+↑ go to the next and previous
   hunk, on into the next or previous file past the last one.
-- Ctrl+F switches to the file list and back. The list is a directory tree, a chain of directories
+- Ctrl+B shows the file list with the focus in it, and hides it again. The list is a directory tree, a chain of directories
   with nothing else in them on one row, and Ctrl+N goes through it in order. ↑↓ pick a file, Enter shows its diff, typing comments on
-  the file. ← goes to the list too, and → back to the diff. In the list, ← folds the directory picked,
+  the file. In the list, ← folds the directory picked,
   or a repo's heading when there are several, to the count of files under it, and → opens it again; ←
-  on a file picks its directory. Ctrl+N, Alt+↓ and the next file to review skip what is folded. From 120 columns the list stays on the left beside the diff, and Ctrl+F moves the focus
-  between them; `PITWALL_DIFF=wide`, `narrow` or a width overrides where that starts, and `/split`, Ctrl+B or a
+  on a file picks its directory. In the diff, ← and → fold and open its sections. Ctrl+N, Alt+↓ and the next file to review skip what is folded. From 120 columns the list stays on the left beside the diff, and Esc moves the focus
+  between them; below that, Ctrl+B shows the list in place of the diff. `PITWALL_DIFF=wide`, `narrow` or a width overrides where that starts, and `/split`, Ctrl+B or a
   click on the ◀ or the list's divider turns the list beside the diff, or the plan, on or off in a
   running pane.
 - In Since review, Ctrl+Y in a file's diff marks the hunk under the selection reviewed: it leaves the
@@ -359,8 +359,9 @@ heading's level in its style: `##` underlined, `###` bold only and deeper ones d
 questions that wait on you stay in the Status tab. ↑/↓ select a line, Shift+↑/↓ or Shift+click extend
 the selection from it to another line, and ↑/↓, a click or Esc go back to one; Alt+↑/↓ go to the previous or next section, Shift+←/→ fold and unfold the section the line is in, and Ctrl+O folds or opens
 them all, as `/fold-all` and `/open-all` do; the footer shows Ctrl+O in place of ↑/↓. The session's plans are listed beside the plan from 120 columns, as the files are beside a
-diff: ← or Ctrl+F moves to the list, ↑/↓ there show another plan, and →, Enter or Ctrl+F go back; on a
-narrower pane ← shows the list in place of the plan. Start typing and you write a comment on the selected line, just
+diff: Esc moves between the list and the plan, ↑/↓ in the list show another plan, and → or Enter go back to it; ←
+and → in the plan fold and open its sections. Ctrl+B hides the list, or shows it with the focus in it, on a
+narrower pane in place of the plan. Start typing and you write a comment on the selected line, just
 under it; on several lines selected, it names them `@N-M`, lines N to M, followed by the quoted text of line N only. An `@N` of plan lines in the comment selects them all instead. Enter queues the comment with
 the line's text, and it stays under the line until the agent answers by revising the plan or asking you
 something. The agent can ask under Waiting on you or as `- [ ]` items in the plan's
@@ -454,7 +455,11 @@ into the list.
 The top line holds four tabs, Status, Plan, Changes and Later, the one shown underlined, each with how many
 things wait in it: questions in the status, open questions in the plan, comments on the changes.
 Ctrl+T moves to the next tab, round from the last, and Ctrl+Shift+T to the one before; a click on a tab, or `/status`, `/plan`, `/changes` or
-`/later`, goes straight to it. In select mode, ↑ from the first line selects the tabs: ←→ show
+`/later`, goes straight to it. So does Alt with the tab's underlined letter, from anywhere, even while typing: Alt+S Status,
+Alt+R Replies, Alt+P Plan, Alt+A Artifacts, Alt+C Changes, Alt+L Later and Alt+K the agent's tab; the letter of the tab
+shown goes back to the tab before. Ctrl+Shift with the letter does the same where the terminal tells it from Ctrl, and on a
+Mac Alt needs the terminal to send Option as Meta. Until you have jumped five times, reaching a tab the slow way, with
+Ctrl+T, a click or Esc, shows its jump in the footer for a few seconds. In select mode, ↑ from the first line selects the tabs: ←→ show
 the one before or after, and ↓ or Enter go back to its lines. The Plan tab is there even before there is a plan. Typing `/` lists the commands that apply, as in Claude Code: ↑/↓ choose, Tab completes, Enter
 runs. After a command's name and a space, the list is its arguments, where it takes some from a
 known list: the values of `/usage-view`, `/usage-place`, `/project-place` and `/notify`, the value

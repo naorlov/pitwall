@@ -314,7 +314,7 @@ func TestAltArrowsInAPlanGoFromSectionToSection(t *testing.T) {
 	p.WaitFor(selected("Decision"))
 }
 
-func TestLeftFocusesTheListOfPlansBesideAPlan(t *testing.T) {
+func TestEscGoesBetweenTheListOfPlansBesideAPlanAndThePlan(t *testing.T) {
 	p := newTestPaneInItsOwnHome(t)
 	p.WriteSteps(2, "")
 	t.Setenv("PITWALL_DIFF", "wide")
@@ -325,49 +325,72 @@ func TestLeftFocusesTheListOfPlansBesideAPlan(t *testing.T) {
 	if !slices.ContainsFunc(rows, func(row string) bool { return strings.Contains(row, "● Plan") && strings.Contains(row, "│") }) {
 		t.Fatalf("the list of plans isn't beside the plan:\n%s", strings.Join(rows, "\n"))
 	}
-	p.Press("Left", "Down")
+	p.Press("Escape", "Down")
 	p.WaitFor(contains("Done before."))
 	p.Press("Enter", "M-Up")
 	p.WaitFor(func(string) bool { return strings.HasSuffix(p.SelectedRow(), "Earlier plan") })
-	p.Press("Left", "Up", "Up", "Up")
+	p.Press("Escape")
+	p.WaitFor(contains("↑↓ plan"))
+	p.Press("Escape")
+	p.WaitFor(func(text string) bool { return !strings.Contains(text, "↑↓ plan") })
+	p.Press("Escape", "Up", "Up", "Up")
 	p.WaitFor(func(string) bool { return p.tabDrawnSelected("Plan") })
 }
 
-func TestLeftOrAClickOnTheArrowOnANarrowPaneShowsTheListOfPlansInPlaceOfThePlan(t *testing.T) {
+func TestLeftFoldsASectionOfThePlanBesideTheListOfPlans(t *testing.T) {
+	p := newTestPaneInItsOwnHome(t)
+	p.WriteSteps(2, "")
+	t.Setenv("PITWALL_DIFF", "wide")
+	p.Open()
+	p.Write(p.SessionFile(".plan"), testPlan)
+	p.WaitFor(contains("Keep the plan apart"))
+	p.Press("Left")
+	p.WaitFor(func(text string) bool {
+		return !strings.Contains(text, "Keep the plan apart") && !strings.Contains(text, "↑↓ plan")
+	})
+	p.Press("Right")
+	p.WaitFor(contains("Keep the plan apart"))
+}
+
+func TestCtrlBOrAClickOnTheArrowOnANarrowPaneShowsTheListOfPlansInPlaceOfThePlan(t *testing.T) {
 	p := paneWithPlan(t)
 	listShown := func(text string) bool {
 		return strings.Contains(text, "● Plan") && !strings.Contains(text, "Keep the plan apart")
 	}
-	p.Press("Left")
+	p.Resize(45, testHeight)
+	p.WaitFor(contains("Keep the plan apart"))
+	p.Press("C-b")
 	p.WaitFor(listShown)
 	p.Press("Enter")
-	p.Resize(45, testHeight)
 	rows := strings.Split(p.WaitFor(contains("Keep the plan apart", "◀")), "\n")
 	hint := slices.IndexFunc(rows, func(row string) bool { return strings.HasPrefix(row, "◀") })
 	p.Click(0, hint)
 	p.WaitFor(listShown)
 }
 
-func TestCtrlFMovesToTheListOfPlansAndBack(t *testing.T) {
+func TestCtrlBShowsTheListOfPlansWithTheFocusInItAndHidesIt(t *testing.T) {
 	p := paneWithPlan(t)
-	p.Press("C-f")
+	p.Press("C-b")
 	p.WaitFor(func(text string) bool {
-		return strings.Contains(text, "● Plan") && !strings.Contains(text, "Keep the plan apart")
+		return strings.Contains(text, "● Plan") && strings.Contains(text, "↑↓ plan") && !strings.Contains(text, "Keep the plan apart")
 	})
-	p.Press("C-f")
+	p.Press("C-b")
 	p.WaitFor(contains("Keep the plan apart"))
 }
 
 func TestRightOrAClickOnAPlanInTheListOfPlansOpensIt(t *testing.T) {
 	p := paneWithPlan(t)
-	p.Press("Left")
-	p.WaitFor(func(text string) bool {
+	listShown := func(text string) bool {
 		return strings.Contains(text, "● Plan") && !strings.Contains(text, "Keep the plan apart")
-	})
+	}
+	p.Resize(45, testHeight)
+	p.WaitFor(contains("Keep the plan apart"))
+	p.Press("C-b")
+	p.WaitFor(listShown)
 	p.Press("Right")
 	p.WaitFor(contains("Keep the plan apart"))
-	p.Press("Left")
-	rows := strings.Split(p.WaitFor(func(text string) bool { return !strings.Contains(text, "Keep the plan apart") }), "\n")
+	p.Press("C-b")
+	rows := strings.Split(p.WaitFor(listShown), "\n")
 	p.clickRow(yOfRowWith(t, rows, "● Plan"))
 	p.WaitFor(contains("Keep the plan apart"))
 }
@@ -503,12 +526,12 @@ func TestEachDecidedPlanIsKeptAndTheListOfPlansOpensOne(t *testing.T) {
 	}
 	p.Press("C-t")
 	p.WaitFor(contains("✗ Rejected ·", "Second plan"))
-	p.Press("Left")
+	p.Press("C-b")
 	p.WaitFor(contains("✗ Second plan", "✓ Plan"))
 	p.Press("Down")
 	p.Press("Enter")
 	p.WaitFor(func(text string) bool {
-		return strings.Contains(text, "✓ Approved ·") && !strings.Contains(text, "Second plan")
+		return strings.Contains(text, "✓ Approved ·") && !strings.Contains(text, "✗ Rejected ·")
 	})
 }
 
