@@ -1,12 +1,12 @@
 #!/bin/sh
-# curl -fsSL https://raw.githubusercontent.com/naorlov/status-pane/main/install.sh | sh
+# curl -fsSL https://raw.githubusercontent.com/naorlov/pitwall/main/install.sh | sh
 set -e
 dir=${PITWALL_CLONE_DIR:-$HOME/.local/share/pitwall}
 
 if [ -d "$dir/.git" ]; then
     git -C "$dir" pull -q --ff-only
 else
-    git clone -q https://github.com/naorlov/status-pane "$dir"
+    git clone -q https://github.com/naorlov/pitwall "$dir"
 fi
 
 # pitwall is one Go binary, built from the clone.
@@ -70,8 +70,8 @@ EOF
 
 # Claude Code reads an @<path> line in CLAUDE.md as an import, so updating the clone updates
 # the instructions without reinstalling. Add none when CLAUDE.md already imports a
-# clone's instructions.md (written with ~ or another path; the repo is still named status-pane,
-# so a clone may be too), or still has the
+# clone's instructions.md (written with ~ or another path; the repo was named status-pane,
+# and a clone may still be), or still has the
 # `## Live session status` section an earlier install copied in, so the rules aren't loaded twice.
 if ! grep -qsE '^@.*(pitwall|status-pane).*/instructions\.md$' ~/.claude/CLAUDE.md \
     && ! grep -qs "^## Live session status" ~/.claude/CLAUDE.md; then

@@ -22,7 +22,7 @@ ships. MIT licensed.
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/naorlov/status-pane/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/naorlov/pitwall/main/install.sh | sh
 ```
 
 The script clones the repo to `~/.local/share/pitwall` (set `PITWALL_CLONE_DIR` to change
@@ -223,7 +223,7 @@ the tabs' line, the footer, both, or nowhere. Either takes the one wanted after 
 `usage_view` and `usage_place`. A figure more than 10 minutes old is dimmed whole.
 
 The session's project shows dimmed too, as what it is named after: its repo's origin as
-`github:naorlov/status-pane`, a `.com` host without its `.com`, or the directory it started in
+`github:naorlov/pitwall`, a `.com` host without its `.com`, or the directory it started in
 outside a repo, such as `~`. `/project-place` steps through where: the end of the tabs' line,
 before the rate limits; the Claude tab's frame, after its working directory; the footer; the tabs'
 line only in Plan, Artifacts and Later, whose files are the project's; or nowhere; `/project-place
