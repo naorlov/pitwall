@@ -44,7 +44,8 @@ watches it live. Keep the status file consistent, not only up to date:
   the current step. End it only when you need something from the user, and then ask it under
   Waiting on you, or when the step waits on background work, which its substep then says. Keep
   Waiting on you empty when nothing is needed; never write there that nothing is. The pitwall-gate
-  hook blocks, once, a turn that ends with a current step and nothing under Waiting on you.
+  hook blocks, once, a turn that ends with a current step and nothing under Waiting on you,
+  unless that step is `[~]` with a `[~]` substep saying what it waits on.
 - When you end a turn by suggesting more work, such as a follow-up, a fix you noticed or an offer
   to do more, put each suggestion in the status file, not only in the chat. Work you will do
   without asking is a `- [ ]` step, and if nothing stops you doing it now, do it rather than end

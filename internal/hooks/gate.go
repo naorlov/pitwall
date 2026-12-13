@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -96,6 +97,11 @@ func claimWrittenPlansAndArtifacts(sessionID, path string, written []string) {
 	}
 }
 
+// pausedWithPausedSubstep is whether step is paused with a paused substep, which says what it waits on.
+func pausedWithPausedSubstep(step status.Step) bool {
+	return step.State == "~" && slices.ContainsFunc(step.Substeps, func(sub status.Step) bool { return sub.State == "~" })
+}
+
 func isStatusUpkeep(call agents.ToolCall) bool {
 	return strings.HasPrefix(call.FilePath, state.Dir()) ||
 		strings.Contains(call.Command, "pitwall-inbox-wait") || strings.Contains(call.Command, "pitwall inbox-wait")
@@ -122,11 +128,11 @@ func blockReasons(agent agents.Agent, input agents.HookInput, path string, calls
 			"Read the file and rewrite it whole with Write, so each step agrees with its "+
 			"substeps and at most one top-level step is [>] or [~].", path, strings.Join(contradictions, "\n- ")))
 	}
-	if current := s.CurrentSteps(); len(current) > 0 && len(s.WaitingOnYou) == 0 {
+	if current := s.CurrentSteps(); len(current) > 0 && len(s.WaitingOnYou) == 0 && !slices.ContainsFunc(current, pausedWithPausedSubstep) {
 		reasons = append(reasons, fmt.Sprintf("The live status file %s has a current step, `%s`, and no question "+
 			"under Waiting on you, so nothing explains why the turn is ending. Carry on with the step. "+
 			"If you need something from the user, ask it under Waiting on you, as a question with its "+
-			"options; if the step waits on background work, say so in its substep and finish. Never "+
+			"options; if the step waits on background work, mark it and that substep [~], the substep saying so, and finish. Never "+
 			"write under Waiting on you that nothing is needed.", path, current[0].Text))
 	}
 	for _, misnamed := range misnamedPlans(path) {

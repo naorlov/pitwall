@@ -93,6 +93,13 @@ def test_a_current_step_with_nothing_under_waiting_on_you_blocks_the_turn(home: 
     assert "has a current step" in claude_block_reason(run_gate(home, {"transcript_path": str(transcript)}))
 
 
+def test_a_paused_step_whose_substep_says_what_it_waits_on_ends_the_turn(home: Path) -> None:
+    status_file(home).write_text("# Goal\nShip it\n\n# Waiting on you\n\n# Steps\n- [~] Write the parser\n  - [x] The lexer\n  - [~] Waiting on background work: the benchmark\n")
+    mark_waiter_running(home)
+    transcript = claude_transcript(home, ("Write", {"file_path": str(status_file(home))}))
+    assert claude_block_reason(run_gate(home, {"transcript_path": str(transcript)})) == ""
+
+
 def test_steps_handed_over_to_subagents_do_not_block_the_turn(home: Path) -> None:
     status_file(home).write_text("# Goal\nShip it\n\n# Waiting on you\n\n# Steps\n- [x] Plan it\n- [>] Write the parser → parser\n- [~] Write the tests → tests\n")
     mark_waiter_running(home)
