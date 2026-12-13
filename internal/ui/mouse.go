@@ -214,6 +214,16 @@ func (m *Model) mouse(msg tea.MouseMsg) {
 		if !strings.HasPrefix(line, clickedText) {
 			continue
 		}
+		if status.IsStepFoldKey(fold) {
+			// A current step folds or opens only from its mark, so a click on its text just selects it.
+			if mark := f.textLeft + leadingSpaces(f.shown[row].Text); column == mark || column == mark+1 {
+				m.foldedSteps[fold] = !m.foldedSteps[fold]
+				if !m.foldedSteps[fold] {
+					delete(m.foldedSteps, fold)
+				}
+			}
+			break
+		}
 		m.openedFolds[fold] = !m.openedFolds[fold]
 		if !m.openedFolds[fold] {
 			delete(m.openedFolds, fold)

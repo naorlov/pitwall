@@ -88,6 +88,8 @@ type Model struct {
 	// Escape hides the answer box until the line is edited.
 	answerBoxHidden bool
 	openedFolds     map[string]bool
+	// Current steps whose substeps ← folded, by status.StepFoldKey.
+	foldedSteps map[string]bool
 	// Per tab: select mode, where ↑↓ move a selection and typing comments on it, or input mode,
 	// where the line at the bottom has the cursor.
 	selectingIn map[string]bool
@@ -275,6 +277,7 @@ func newModel(path string, agent agents.Process) *Model {
 		width:                    80,
 		height:                   24,
 		openedFolds:              map[string]bool{},
+		foldedSteps:              map[string]bool{},
 		foldedSections:           map[string]bool{},
 		foldedChanges:            map[string]bool{},
 		unfoldedDismissedReplies: map[string]bool{},

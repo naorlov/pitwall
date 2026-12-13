@@ -36,13 +36,14 @@ type reloadState struct {
 	// PlanWasUnderReview alone comes from an older pane, which knew only the older single-plan file `<session id>.plan`.
 	PlansWereUnderReview  []string `json:"plans_were_under_review"`
 	PanesNotRestartedNote string   `json:"panes_not_restarted_note"`
+	FoldedSteps           []string `json:"folded_steps"`
 }
 
 const reloadStateVariable = "PITWALL_RELOAD_STATE"
 
 // reload quits, for the binary to start again in its place, with what the pane shows in the environment.
 func (m *Model) reload() {
-	saved := reloadState{m.tab, m.scroll, m.selectingIn, m.selectedKey, m.centredScrolling, m.notifyLevel, m.reviewInStatus, nil, len(m.plansWereUnderReview) > 0, m.selected, nil, m.chosenPlan, slices.Collect(maps.Keys(m.foldedInFileList)), m.splitView, m.plansWereUnderReview, m.panesNotRestartedNote}
+	saved := reloadState{m.tab, m.scroll, m.selectingIn, m.selectedKey, m.centredScrolling, m.notifyLevel, m.reviewInStatus, nil, len(m.plansWereUnderReview) > 0, m.selected, nil, m.chosenPlan, slices.Collect(maps.Keys(m.foldedInFileList)), m.splitView, m.plansWereUnderReview, m.panesNotRestartedNote, slices.Collect(maps.Keys(m.foldedSteps))}
 	for fold := range m.openedFolds {
 		saved.OpenedFolds = append(saved.OpenedFolds, fold)
 	}
@@ -74,6 +75,9 @@ func (m *Model) restore() {
 	}
 	for _, heading := range saved.FoldedSections {
 		m.foldedSections[heading] = true
+	}
+	for _, fold := range saved.FoldedSteps {
+		m.foldedSteps[fold] = true
 	}
 	maps.Copy(m.splitView, saved.SplitView)
 	for _, folder := range saved.FoldedInFileList {

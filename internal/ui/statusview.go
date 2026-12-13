@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"pitwall/internal/status"
 )
@@ -51,6 +52,10 @@ type RenderedStatus struct {
 	Selectable []string
 	// The same keys by the index of their row, for a click to select it.
 	SelectableByLine map[int]string
+	// The step fold each line selected by its key is in, the innermost: what ← folds.
+	StepFoldBySelection map[string]string
+	// By the key of each line a folded step hides, that step's item, which takes its selection.
+	FoldedStepByHiddenKey map[string]string
 }
 
 type StatusRenderOptions struct {
@@ -58,6 +63,7 @@ type StatusRenderOptions struct {
 	Numbered           bool
 	RequestLinesByItem map[string][]RequestLine
 	OpenedFolds        map[string]bool
+	FoldedSteps        map[string]bool
 	Durations          map[string]string
 	PickedOptions      map[string]PickedOption
 	Selected           string
@@ -91,7 +97,7 @@ func RenderStatus(s status.Status, options StatusRenderOptions) RenderedStatus {
 	for question, option := range options.PickedOptions {
 		picked[question] = option.Option
 	}
-	render := RenderedStatus{FoldKeyByLine: map[string]string{}, SelectableByLine: map[int]string{}}
+	render := RenderedStatus{FoldKeyByLine: map[string]string{}, SelectableByLine: map[int]string{}, StepFoldBySelection: map[string]string{}, FoldedStepByHiddenKey: map[string]string{}}
 	// A request quotes an item's text alone, so it goes under the first line that says it.
 	requestsDrawn := map[string]bool{}
 	addItem := func(text string, attr Attr, item, marginNote string) {
@@ -118,7 +124,13 @@ func RenderStatus(s status.Status, options StatusRenderOptions) RenderedStatus {
 			render.Rows = append(render.Rows, Row{Label: CommentDraftLabel, MarginNote: indent})
 		}
 	}
-	for _, line := range status.Layout(s, status.LayoutOptions{Width: options.Width, OpenedFolds: options.OpenedFolds, PickedOptions: picked}) {
+	for _, line := range status.Layout(s, status.LayoutOptions{Width: options.Width, OpenedFolds: options.OpenedFolds, FoldedSteps: options.FoldedSteps, PickedOptions: picked}) {
+		if line.EnclosingStepFold != "" {
+			render.StepFoldBySelection[line.SelectionKey()] = line.EnclosingStepFold
+		}
+		for _, hidden := range line.HiddenKeys {
+			render.FoldedStepByHiddenKey[hidden] = line.Item
+		}
 		switch line.Kind {
 		case status.Blank:
 			render.Rows = append(render.Rows, Row{})
@@ -145,14 +157,20 @@ func RenderStatus(s status.Status, options StatusRenderOptions) RenderedStatus {
 			}
 			render.Rows = append(render.Rows, Row{Text: line.Text, Attr: attr, MarginNote: line.MarginNote})
 		case status.StepLine:
+			text := line.Text + line.SubstepsDoneNote
 			if line.FoldKey != "" {
-				render.FoldKeyByLine[strings.TrimSpace(line.Text)] = line.FoldKey
+				render.FoldKeyByLine[strings.TrimSpace(text)] = line.FoldKey
 			}
 			marginNote := options.Durations[line.Item]
 			if line.MarginNote != "" {
 				marginNote = line.MarginNote
 			}
-			addItem(line.Text, stepAttr(line), line.Item, marginNote)
+			row := len(render.Rows)
+			addItem(text, stepAttr(line), line.Item, marginNote)
+			if line.SubstepsDoneNote != "" {
+				end := utf8.RuneCountInString(text)
+				render.Rows[row].Colours = []ColourSpan{{end - utf8.RuneCountInString(line.SubstepsDoneNote), end, Dim}}
+			}
 		case status.SubagentLine:
 			note := " · no file yet"
 			if !line.SubagentFileMtime.IsZero() {

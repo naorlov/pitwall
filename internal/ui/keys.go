@@ -87,13 +87,31 @@ func (m *Model) press(key Key) {
 		}
 		allOpen := true
 		for fold := range folds {
-			allOpen = allOpen && m.openedFolds[fold]
+			open := m.openedFolds[fold]
+			if status.IsStepFoldKey(fold) {
+				open = !m.foldedSteps[fold]
+			}
+			allOpen = allOpen && open
 		}
 		if allOpen {
 			m.openedFolds = map[string]bool{}
-		} else {
 			for fold := range folds {
-				m.openedFolds[fold] = true
+				if status.IsStepFoldKey(fold) {
+					m.foldedSteps[fold] = true
+				}
+			}
+		} else {
+			m.foldedSteps = map[string]bool{}
+			for fold := range folds {
+				if !status.IsStepFoldKey(fold) {
+					m.openedFolds[fold] = true
+				}
+			}
+			// The finished runs a folded step hid open with it.
+			for hidden := range f.render.FoldedStepByHiddenKey {
+				if run, ok := strings.CutPrefix(hidden, status.FoldSelectionKey("")); ok {
+					m.openedFolds[run] = true
+				}
 			}
 		}
 	case len(f.commands) > 0 && key.Is("up", "down"):
@@ -307,6 +325,13 @@ func (m *Model) press(key Key) {
 		fold := f.render.FoldKeyByLine[status.Marks["x"]+" "+status.ItemText(m.selectedKey)]
 		delete(m.openedFolds, fold)
 		m.selectedKey = status.FoldSelectionKey(fold)
+	case f.selecting && len(f.render.Selectable) > 0 && m.line.Draft == "" && key.Is("right") && m.foldedSteps[f.render.StepFoldBySelection[m.selectedKey]]:
+		delete(m.foldedSteps, f.render.StepFoldBySelection[m.selectedKey])
+	case f.selecting && len(f.render.Selectable) > 0 && m.line.Draft == "" && key.Is("left") && f.render.StepFoldBySelection[m.selectedKey] != "":
+		// From the step or any line under it, as ← folds a plan's section from any of its lines.
+		fold := f.render.StepFoldBySelection[m.selectedKey]
+		m.foldedSteps[fold] = true
+		m.selectedKey = status.StepOfFold(fold)
 	case f.selecting && len(f.render.Selectable) > 0 && strings.TrimSpace(m.line.Draft) == "" && key.IsEnter() && slices.Contains(f.numberedItems, m.selectedKey):
 		// Enter on an option picks it; on a question it opens the answer box.
 		reference := "@" + strconv.Itoa(indexOf(f.numberedItems, m.selectedKey)+1)

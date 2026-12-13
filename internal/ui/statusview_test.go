@@ -178,8 +178,81 @@ func TestCtrlOOpensEveryFoldAndThenClosesThem(t *testing.T) {
 	if text := p.WaitFor(contains("✓ A", "✓ sub 1")); strings.Contains(text, "done") {
 		t.Fatalf("a fold is still closed:\n%s", text)
 	}
+	// Folding every fold folds the current step's substeps too.
 	p.Press("C-o")
-	p.WaitFor(contains("1 done: A", "4 done: sub 1"))
+	if text := p.WaitFor(contains("1 done: A", "▶ C · 5 of 6 done")); strings.Contains(text, "sub ") {
+		t.Fatalf("a substep still shows:\n%s", text)
+	}
+	// Opening them all opens the finished runs the folded step hid, too.
+	p.Press("C-o")
+	if text := p.WaitFor(contains("✓ A", "✓ sub 1", "○ next")); strings.Contains(text, "done") {
+		t.Fatalf("a fold is still closed:\n%s", text)
+	}
+}
+
+func TestLeftFoldsACurrentStepFromAnyOfItsSubstepsAndRightOpensIt(t *testing.T) {
+	p := paneWithFinishedSubsteps(t)
+	p.clickRow(yOfRowWith(t, p.Rows(), "○ next"))
+	p.Press("Left")
+	text := p.WaitFor(contains("▶ C · 5 of 6 done"))
+	if strings.Contains(text, "next") || strings.Contains(text, "sub ") {
+		t.Fatalf("not folded:\n%s", text)
+	}
+	y := yOfRowWith(t, p.Rows(), "▶ C")
+	if row := p.Rows()[y]; !strings.HasSuffix(row, "▶") {
+		t.Fatalf("no ▶ in the margin of %q", row)
+	}
+	if attr := p.AttrOf(y, "· 5 of 6 done"); attr&Dim == 0 {
+		t.Fatalf("the count is drawn %v", attr)
+	}
+	if highlighted := p.HighlightedRows(); len(highlighted) != 1 || !strings.Contains(highlighted[0], "▶ C") {
+		t.Fatalf("selected %q, not the step", highlighted)
+	}
+	p.Press("Right")
+	p.WaitFor(contains("○ next", "4 done: sub 1"))
+}
+
+func TestAClickOnACurrentStepsMarkFoldsItAndOneOnItsTextOnlySelectsIt(t *testing.T) {
+	p := paneWithFinishedSubsteps(t)
+	y := yOfRowWith(t, p.Rows(), "▶ C")
+	row := p.Rows()[y]
+	mark := DisplayWidth(row[:strings.Index(row, "▶ C")])
+	p.Click(mark+2, y)
+	p.WaitFor(func(string) bool {
+		return slices.ContainsFunc(p.HighlightedRows(), func(row string) bool { return strings.Contains(row, "▶ C") })
+	})
+	if text := strings.Join(p.Rows(), "\n"); !strings.Contains(text, "○ next") {
+		t.Fatalf("a click on the text folded it:\n%s", text)
+	}
+	p.Click(mark, y)
+	p.WaitFor(contains("▶ C · 5 of 6 done"))
+	p.Click(mark, y)
+	p.WaitFor(contains("○ next"))
+}
+
+func TestFoldingEveryStepMovesTheSelectionToTheStepThatHidIt(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.Write(p.StatusFile(), "# Steps\n- [~] Mine\n  - [ ] mine 1\n- [>] Port → porter\n")
+	p.Write(status.SubagentFile(p.StatusFile(), "porter"), "# Steps\n- [x] Harness\n- [>] Status tests\n- [ ] Changes tests\n")
+	p.Open()
+	p.clickRow(yOfRowWith(t, strings.Split(p.WaitFor(contains("○ Changes tests")), "\n"), "○ Changes tests"))
+	p.Press("C-o")
+	p.WaitFor(contains("▷ Mine · 0 of 1 done", "▶ Port → porter · 1 of 3 done"))
+	if highlighted := p.HighlightedRows(); len(highlighted) != 1 || !strings.Contains(highlighted[0], "Port") {
+		t.Fatalf("selected %q, not the step that hid the line", highlighted)
+	}
+}
+
+func TestAFoldedStepStaysFoldedAcrossAReload(t *testing.T) {
+	p := newTestPaneInItsOwnHome(t)
+	p.Write(p.StatusFile(), finishedSubstepsStatus)
+	p.Open()
+	p.model.foldedSteps[status.StepFoldKey("C")] = true
+	p.model.reload()
+	t.Setenv(reloadStateVariable, p.model.reloadStateJSON)
+	if restored := New(p.StatusFile()); !restored.foldedSteps[status.StepFoldKey("C")] {
+		t.Fatalf("restored %v", restored.foldedSteps)
+	}
 }
 
 func TestFoldLineShowsRightArrowAndOpenedFoldShowsDownArrow(t *testing.T) {

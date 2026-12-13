@@ -637,7 +637,7 @@ func (m *Model) render() {
 		f.numberedItems = f.plan.NumberedItems
 	} else if m.status != nil {
 		options := StatusRenderOptions{
-			Width: textWidth + 1, Numbered: f.numbered, RequestLinesByItem: requestLinesByItem, OpenedFolds: m.openedFolds,
+			Width: textWidth + 1, Numbered: f.numbered, RequestLinesByItem: requestLinesByItem, OpenedFolds: m.openedFolds, FoldedSteps: m.foldedSteps,
 			Durations: m.stepTimes.Durations(*m.status, m.now()), PickedOptions: pickedOptions, Now: m.now(),
 		}
 		if f.selecting && !m.tabsFocused {
@@ -645,13 +645,16 @@ func (m *Model) render() {
 		}
 		f.render = RenderStatus(*m.status, options)
 		if selectable := f.render.Selectable; f.selecting && len(selectable) > 0 && !slices.Contains(selectable, m.selectedKey) {
-			// An item gone from the status gives way to its question, if it was an option, or to the current step.
+			// An item gone from the status gives way to the step whose fold hid it, to its question if it
+			// was an option, or to the current step.
 			question, _, _ := strings.Cut(m.selectedKey, " › ")
 			current := ""
 			if steps := m.status.CurrentSteps(); len(steps) > 0 {
 				current = steps[0].Text
 			}
 			switch {
+			case f.render.FoldedStepByHiddenKey[m.selectedKey] != "":
+				m.selectedKey = f.render.FoldedStepByHiddenKey[m.selectedKey]
 			case slices.Contains(selectable, question):
 				m.selectedKey = question
 			case current != "" && slices.Contains(selectable, current):

@@ -1,6 +1,7 @@
 package status
 
 import (
+	"cmp"
 	"strconv"
 	"strings"
 	"time"
@@ -31,9 +32,15 @@ type Line struct {
 	// What an @N of it names, and what selects it; empty for a line that is no item. A subagent's
 	// step's is StepItem's, so it isn't taken for a step of the same text elsewhere.
 	Item string
-	// Of a fold line, and of each step of an opened fold: what opens or folds it.
+	// Of a fold line, of each step of an opened fold, and of a step whose substeps fold: what opens or folds it.
 	FoldKey    string
 	MarginNote string
+	// The step fold this line is in, the innermost; of a step whose substeps fold, its own.
+	EnclosingStepFold string
+	// Of a step whose substeps are folded: how many of them are done, drawn after its text, and the
+	// keys that select the lines its fold hides.
+	SubstepsDoneNote string
+	HiddenKeys       []string
 	// Of a step line: its state, and whether it is drawn as contradicting itself.
 	State        string
 	Contradicted bool
@@ -52,11 +59,16 @@ type LayoutOptions struct {
 	Width int
 	// Folds opened, by the text of their first step.
 	OpenedFolds map[string]bool
+	// Current steps whose substeps are folded, by StepFoldKey; the others show them.
+	FoldedSteps map[string]bool
 	// By question, the option a request picked: shown in place of its options.
 	PickedOptions map[string]string
 }
 
-const foldSelectionPrefix = "\x00fold:"
+const (
+	foldSelectionPrefix = "\x00fold:"
+	stepFoldPrefix      = "\x00step:"
+)
 
 // StepItem is the item of a step with text: the text itself for the session's own step, and for a
 // subagent's the text and, after a NUL, the subagent's name.
@@ -76,10 +88,28 @@ func ItemText(item string) string {
 // FoldSelectionKey is what selects a fold line: it is no item, so @N never names it.
 func FoldSelectionKey(foldKey string) string { return foldSelectionPrefix + foldKey }
 
+// StepFoldKey is what folds the substeps of the current step with item: unlike a finished run, it
+// shows them until folded.
+func StepFoldKey(item string) string { return stepFoldPrefix + item }
+
+// IsStepFoldKey is whether key folds a step's substeps, not a run of finished steps.
+func IsStepFoldKey(key string) bool { return strings.HasPrefix(key, stepFoldPrefix) }
+
+// StepOfFold is the item of the step whose substeps the step fold key folds.
+func StepOfFold(key string) string { return strings.TrimPrefix(key, stepFoldPrefix) }
+
+// SelectionKey is what selects the line: its item, or a fold line's FoldSelectionKey; "" for neither.
+func (l Line) SelectionKey() string {
+	if l.Kind == FoldLine {
+		return FoldSelectionKey(l.FoldKey)
+	}
+	return l.Item
+}
+
 // Layout is the status as the pane lays it out: the goal, the questions with their options, and the
-// steps, finished runs folded unless opened, only the current step's substeps shown. A step handed
-// over to a subagent has a subagent line under it until it is done, and shows the subagent's steps as
-// its substeps while it is current, each checked by the subagent's own rules.
+// steps, finished runs folded unless opened, only the current step's substeps shown, unless folded. A
+// step handed over to a subagent has a subagent line under it until it is done, and shows the
+// subagent's steps as its substeps while it is current, each checked by the subagent's own rules.
 func Layout(s Status, options LayoutOptions) []Line {
 	var lines []Line
 	if len(s.Goal) > 0 {
@@ -159,16 +189,42 @@ func Layout(s Status, options LayoutOptions) []Line {
 				lines = append(lines, stepLine(step, indent, false, subagent))
 				continue
 			}
+			stepAt := len(lines)
 			lines = append(lines, stepLine(step, indent, contradicted(step), subagent))
 			if step.IsHandedOver() && step.State != "x" {
 				lines = append(lines, Line{Kind: SubagentLine, Text: indent + "   " + step.Subagent, Subagent: step.Subagent, SubagentFileMtime: step.SubagentFileMtime})
 			}
-			switch {
-			case step.IsCurrent() && step.IsHandedOver():
+			if !step.IsCurrent() || len(step.Substeps) == 0 {
+				continue
+			}
+			substepsAt := len(lines)
+			if step.IsHandedOver() {
 				addSteps(step.Substeps, indent+"   ", 3, contradictionCheckFor(step.Substeps), step.Subagent)
-			case step.IsCurrent():
+			} else {
 				addSteps(step.Substeps, indent+"   ", 3, nil, subagent)
 			}
+			key := StepFoldKey(lines[stepAt].Item)
+			lines[stepAt].FoldKey, lines[stepAt].EnclosingStepFold = key, key
+			if !options.FoldedSteps[key] {
+				for i := substepsAt; i < len(lines); i++ {
+					lines[i].EnclosingStepFold = cmp.Or(lines[i].EnclosingStepFold, key)
+				}
+				continue
+			}
+			for _, hidden := range lines[substepsAt:] {
+				if selection := hidden.SelectionKey(); selection != "" {
+					lines[stepAt].HiddenKeys = append(lines[stepAt].HiddenKeys, selection)
+				}
+			}
+			done := 0
+			for _, substep := range step.Substeps {
+				if substep.State == "x" {
+					done++
+				}
+			}
+			lines = lines[:substepsAt]
+			lines[stepAt].MarginNote = "▶"
+			lines[stepAt].SubstepsDoneNote = " · " + strconv.Itoa(done) + " of " + strconv.Itoa(len(step.Substeps)) + " done"
 		}
 	}
 	addSteps(s.Steps, "", 2, contradictionCheckFor(s.Steps), "")
