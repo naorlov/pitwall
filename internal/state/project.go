@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"pitwall/internal/memo"
 )
 
 const (
@@ -192,6 +194,23 @@ func UnderHome(path string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// Kept because a transcript asks of nearly every line, about the same few directories.
+var withinCache = memo.New[[2]string, bool](1000)
+
+// Within is whether path is dir or inside it, compared with links resolved on both sides.
+func Within(path, dir string) bool {
+	return withinCache.Get([2]string{path, dir}, func(key [2]string) bool {
+		path, dir := key[0], key[1]
+		for _, candidate := range [][2]string{{dir, path}, {resolved(dir), resolved(path)}} {
+			relative, err := filepath.Rel(candidate[0], candidate[1])
+			if err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 func resolved(path string) string {

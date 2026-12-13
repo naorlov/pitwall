@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"pitwall/internal/state"
 )
 
 func homeDir() string {
@@ -110,7 +112,8 @@ func withoutControlCharacters(text string) string {
 type SessionTranscriptReader struct {
 	SessionID string
 	IsKimi    bool
-	// LatestCwd is the working directory the Claude Code session's transcript last records, "" before any.
+	// LatestCwd is the working directory the Claude Code session's transcript last records outside the
+	// state dir, "" before any: an agent that cd's in there to edit its files still works where it was.
 	LatestCwd string
 	// TranscriptPath is the Claude Code session's transcript, "" until it is found.
 	TranscriptPath   string
@@ -149,7 +152,7 @@ func (t *SessionTranscriptReader) Read() string {
 		if json.Unmarshal(line, &record) != nil {
 			continue
 		}
-		if record.Cwd != "" {
+		if record.Cwd != "" && !state.Within(record.Cwd, state.Dir()) {
 			t.LatestCwd = record.Cwd
 		}
 		switch {

@@ -136,7 +136,8 @@ terminal in columns, else tab-separated for scripts and `fzf`, as the session id
 the sessions of the directory whose folder pitwall kept but whose agent's record isn't on this
 machine, marked `not here`. `pitwall --resume <session id>` starts the pane on that session, with
 the agent it belongs to, in the directory it last worked in; `pitwall claude --resume <id>` and
-`pitwall kimi --resume <id>` do the same for their own agent's sessions.
+`pitwall kimi --resume <id>` do the same for their own agent's sessions. A directory inside pitwall's
+state dir never counts as where a session works: an agent goes there only to edit its plans and status.
 
 The Claude tab, or `/claude`, shows Claude Code's own screen: its answers, its questions and its
 permission prompts. It is read-only; what you type goes to the input line. When Claude waits for a

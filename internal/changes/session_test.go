@@ -198,6 +198,20 @@ func TestATranscriptMovedByCdIsFoundAgainAndLatestCwdFollowsTheSession(t *testin
 	}
 }
 
+func TestLatestCwdIgnoresADirectoryInsideTheStateDir(t *testing.T) {
+	f := newFixture(t)
+	repo, _, _ := sessionWithChanges(t, f, "Add the parser")
+	plans := filepath.Join(f.dirs.State, "home", "plans")
+	transcript := filepath.Join(f.dirs.ClaudeProjects, "p", "test.jsonl")
+	text, _ := os.ReadFile(transcript)
+	writeFile(t, transcript, string(text)+`{"cwd":"`+plans+`","timestamp":"2026-12-07T11:00:00Z","message":{"content":[]}}`+"\n")
+	session := NewSession("test", false, f.dirs)
+	session.Read(f.statusFile, time.Now())
+	if latest := session.Snapshot().LatestCwd; latest != repo.root {
+		t.Errorf("latest = %q", latest)
+	}
+}
+
 func TestAKimiSessionsEditsComeFromItsWireTranscript(t *testing.T) {
 	f := newFixture(t)
 	const sessionID = "session_c092e50a-bff7-4cda-a354-68b0439cf84d"

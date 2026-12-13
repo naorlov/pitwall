@@ -46,6 +46,7 @@ type Snapshot struct {
 	BranchRanges map[string]BranchRange
 	FirstCwd     string
 	// Where the session works now, which a Claude Code session can move from its first directory; the Later tab follows it.
+	// A directory inside the state dir is ignored: an agent cd's there only to edit its own files.
 	LatestCwd string
 	// Of the repos hidden in <session id>.hidden-repos, those the session touched; the others are left out.
 	HiddenRepos []string
@@ -411,7 +412,7 @@ func (s *Session) readTranscript() {
 	s.transcriptOffset = end
 	for _, line := range splitByteLines(complete) {
 		var latestCwd string
-		if found := cwdFieldPattern.FindSubmatch(line); found != nil && json.Unmarshal(slices.Concat([]byte(`"`), found[1], []byte(`"`)), &latestCwd) == nil {
+		if found := cwdFieldPattern.FindSubmatch(line); found != nil && json.Unmarshal(slices.Concat([]byte(`"`), found[1], []byte(`"`)), &latestCwd) == nil && !state.Within(latestCwd, s.Dirs.State) {
 			s.update(func(snapshot *Snapshot) { snapshot.LatestCwd = filepath.Clean(latestCwd) })
 		}
 		if !bytes.Contains(line, []byte(`"file_path"`)) && s.snapshot.FirstCwd != "" {

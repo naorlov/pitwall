@@ -120,6 +120,22 @@ func TestSessionTitleFollowsTheTranscriptWhenCdMovesIt(t *testing.T) {
 	}
 }
 
+func TestLatestCwdIgnoresADirectoryInsideTheStateDir(t *testing.T) {
+	home := testHome(t)
+	work := filepath.Join(home, "work")
+	plans := filepath.Join(home, ".local", "state", "pitwall", "home", "plans")
+	transcript := filepath.Join(home, ".claude", "projects", "-work", "test.jsonl")
+	writeFile(t, transcript, `{"type":"user","cwd":"`+work+`"}`+"\n"+`{"type":"user","cwd":"`+plans+`"}`+"\n")
+	reader := &SessionTranscriptReader{SessionID: "test"}
+	reader.Read()
+	if reader.LatestCwd != work {
+		t.Fatalf("latest cwd = %q", reader.LatestCwd)
+	}
+	if got := SessionCwd("test"); got != work {
+		t.Fatalf("SessionCwd = %q", got)
+	}
+}
+
 func TestSessionTitleOfAKimiSessionComesFromStateJSON(t *testing.T) {
 	home := testHome(t)
 	sessionID := "session_11111111-1111-1111-1111-111111111111"
