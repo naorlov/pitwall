@@ -64,6 +64,7 @@ const usage = `usage: pitwall [<session id> | --resume [<session id>]]
        pitwall queue [--session <session id>] [--old] [--range <base>..<source>] [--line-text <text>] <file>:<line>[-<line>]
        pitwall queue [--session <session id>] [--open <fold key>]...
        pitwall paths [<session id>]
+       pitwall quota
        pitwall project move <from> <to>
        pitwall migrate [--force]
        pitwall sync [init <remote> | settings [on|off] | timer [on|off]]
@@ -210,6 +211,10 @@ func run(args []string) int {
 		}
 	case "queue":
 		return queue(args[1:], os.Stdin)
+	case "quota":
+		if len(args) == 1 {
+			return printQuota()
+		}
 	case "paths":
 		if len(args) <= 2 {
 			return printPaths(args[1:])
@@ -433,6 +438,31 @@ func migrate(force bool) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "pitwall migrate:", err)
 		return 1
+	}
+	return 0
+}
+
+// printQuota prints how much of the Kimi Code quota each rate-limit window has used, fetched once with
+// Kimi Code's sign-in and once with pi's, so the agent sees the figures without ever reading a token.
+func printQuota() int {
+	client := &http.Client{Timeout: 8 * time.Second}
+	for _, source := range []struct {
+		name  string
+		fetch func() (ratelimits.Reading, bool)
+	}{
+		{"Kimi Code", func() (ratelimits.Reading, bool) { return ratelimits.FetchKimi(client, agents.KimiDir(), time.Now()) }},
+		{"pi (kimi-coding)", func() (ratelimits.Reading, bool) {
+			return ratelimits.FetchKimiForPi(client, agents.PiAgentDir(), time.Now())
+		}},
+	} {
+		reading, ok := source.fetch()
+		if !ok {
+			fmt.Printf("%s: no reading\n", source.name)
+			continue
+		}
+		for _, window := range reading.Windows {
+			fmt.Printf("%s: %.0f%% of %s, resets %s\n", source.name, window.UsedPercent, window.Name, window.ResetsAt.Local().Format("15:04 Jan 2"))
+		}
 	}
 	return 0
 }
