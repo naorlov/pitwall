@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -32,6 +33,10 @@ type Child struct {
 	modesMu sync.Mutex
 	// The terminal modes the program has turned on or off.
 	modes map[ansi.Mode]bool
+
+	clipboardMu sync.Mutex
+	// The program's OSC 52 bodies setting the clipboard, not yet passed on.
+	clipboardWrites []string
 
 	mu sync.Mutex
 	// How many lines the view is scrolled back into the scrollback, and how long the scrollback was
@@ -82,6 +87,15 @@ func attach(process *os.Process, terminal *os.File, width, height int) *Child {
 		}
 	}
 	c.screen.SetCallbacks(cvt.Callbacks{EnableMode: setMode(true), DisableMode: setMode(false)})
+	c.screen.RegisterOscHandler(52, func(data []byte) bool {
+		// A query would hand the program what the user copied elsewhere, so only a set is passed on.
+		if _, payload, ok := strings.Cut(strings.TrimPrefix(string(data), "52;"), ";"); ok && payload != "?" {
+			c.clipboardMu.Lock()
+			defer c.clipboardMu.Unlock()
+			c.clipboardWrites = append(c.clipboardWrites, string(data))
+		}
+		return true
+	})
 	// Keys, and the screen's answers to the program's queries, go back to the program.
 	go io.Copy(terminal, c.screen)
 	go func() {
@@ -100,6 +114,16 @@ func attach(process *os.Process, terminal *os.File, width, height int) *Child {
 
 // Exited is closed once the program has exited.
 func (c *Child) Exited() <-chan struct{} { return c.exited }
+
+// TakeClipboardWrites are the OSC 52 bodies, such as "52;c;<base64>", the program has written to set
+// the clipboard since last asked, for the terminal the user looks at.
+func (c *Child) TakeClipboardWrites() []string {
+	c.clipboardMu.Lock()
+	defer c.clipboardMu.Unlock()
+	writes := c.clipboardWrites
+	c.clipboardWrites = nil
+	return writes
+}
 
 func (c *Child) PID() int { return c.process.Pid }
 

@@ -173,6 +173,9 @@ func SlashCommands(c CommandContext) []Command {
 			found = append(found, Command{"/select", "Select items with ↑↓ to comment on"})
 		}
 	}
+	if !c.ClaudeShown {
+		found = append(found, Command{"/copy", "Copy the lines selected, or with none the whole text, to the clipboard; /copy all copies it all"})
+	}
 	return append(found, pause, Command{"/history", "Pick one of the last requests to send again"}, Command{"/help", "What the pane does"},
 		Command{"/shortcuts", "The keys"}, Command{"/update", "Update pitwall and restart its panes on the new code, keeping what they show"})
 }

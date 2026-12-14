@@ -110,7 +110,7 @@ func (m *Model) mouse(msg tea.MouseMsg) {
 			if span.start <= mouse.X && mouse.X < span.end {
 				fromTab := m.tab
 				m.setTab(span.tab)
-				m.tabHint = ""
+				m.footerNote = ""
 				m.afterTabChange(fromTab, true)
 				clickedTab = true
 			}

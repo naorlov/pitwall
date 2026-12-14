@@ -11,7 +11,7 @@ var tabJumpLetters = map[string]string{"Status": "s", "Replies": "r", "Plan": "p
 // After this many jumps the pane stops suggesting them.
 const tabJumpsBeforeHintStops = 5
 
-const tabHintDuration = 3 * time.Second
+const footerNoteDuration = 3 * time.Second
 
 // tabForJumpKey is the tab key goes straight to, or "".
 func tabForJumpKey(key Key) string {
@@ -49,6 +49,6 @@ func (m *Model) afterTabChange(fromTab string, suggestJumpKey bool) {
 	}
 	m.previousTab = fromTab
 	if suggestJumpKey && m.tabJumps < tabJumpsBeforeHintStops {
-		m.tabHint, m.tabHintUntil = tabJumpKey(m.tab)+" goes straight here", m.now().Add(tabHintDuration)
+		m.footerNote, m.footerNoteUntil = tabJumpKey(m.tab)+" goes straight here", m.now().Add(footerNoteDuration)
 	}
 }

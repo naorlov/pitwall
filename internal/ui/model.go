@@ -81,6 +81,10 @@ type Model struct {
 	scroll        int
 	status        *status.Status
 	statusMtime   time.Time
+	// The status file as last read, for a copy of its lines as written.
+	statusFileText string
+	// OSC 52 writes waiting to go to the terminal.
+	pendingClipboardWrites []string
 	// How the state dir's last sync went, as read when its file was last written then.
 	lastSync      statesync.LastSync
 	lastSyncMtime time.Time
@@ -183,9 +187,9 @@ type Model struct {
 	// The tab shown before this one, for a jump back; and the jumps made, as settingsFile keeps them.
 	previousTab string
 	tabJumps    int
-	// The footer's suggestion of the key that jumps to the tab just reached, until tabHintUntil.
-	tabHint      string
-	tabHintUntil time.Time
+	// A note in the footer until footerNoteUntil: the key that jumps to the tab just reached, or what a copy took.
+	footerNote      string
+	footerNoteUntil time.Time
 	// Claude Code's rate limits as `pitwall statusline` last kept them for the session, and that file's mtime.
 	claudeRateLimits      ratelimits.Reading
 	claudeRateLimitsMtime time.Time
@@ -352,7 +356,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		m.render()
-		return m, tea.Batch(tick(), m.bell(), m.nameTerminalTab())
+		return m, tea.Batch(tick(), m.bell(), m.nameTerminalTab(), m.writeClipboard())
 	case tea.KeyPressMsg:
 		if m.keysGoToClaude() && !m.paneKeepsKey(msg.String()) {
 			m.claude.SendKey(uv.KeyPressEvent(msg))
@@ -421,7 +425,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.pendingBuild {
 		m.pendingBuild, build = false, rebuild
 	}
-	return m, tea.Batch(m.bell(), m.nameTerminalTab(), build)
+	return m, tea.Batch(m.bell(), m.nameTerminalTab(), build, m.writeClipboard())
 }
 
 // TerminalHungUp is whether the terminal on stdin has hung up, its other end closed; a read would
@@ -430,6 +434,20 @@ func TerminalHungUp() bool {
 	fds := []unix.PollFd{{Fd: int32(os.Stdin.Fd()), Events: unix.POLLIN}}
 	n, err := unix.Poll(fds, 0)
 	return err == nil && n > 0 && fds[0].Revents&unix.POLLHUP != 0
+}
+
+func (m *Model) writeClipboard() tea.Cmd {
+	if m.claude != nil {
+		for _, body := range m.claude.TakeClipboardWrites() {
+			m.pendingClipboardWrites = append(m.pendingClipboardWrites, osc52Sequences(body)...)
+		}
+	}
+	var writes []tea.Cmd
+	for _, sequence := range m.pendingClipboardWrites {
+		writes = append(writes, tea.Raw(sequence))
+	}
+	m.pendingClipboardWrites = nil
+	return tea.Sequence(writes...)
 }
 
 func (m *Model) bell() tea.Cmd {
@@ -484,7 +502,7 @@ func (m *Model) readStatus(numbered bool) {
 	}
 	info, err := os.Stat(m.path)
 	if err != nil {
-		m.status, m.statusMtime = nil, time.Time{}
+		m.status, m.statusMtime, m.statusFileText = nil, time.Time{}, ""
 		return
 	}
 	text, err := os.ReadFile(m.path)
@@ -496,7 +514,7 @@ func (m *Model) readStatus(numbered bool) {
 		parsed.WaitingOnYou = append([]string{m.agentWaitingItem()}, parsed.WaitingOnYou...)
 	}
 	parsed.ReadSubagentFiles(m.path)
-	m.status, m.statusMtime = &parsed, info.ModTime()
+	m.status, m.statusMtime, m.statusFileText = &parsed, info.ModTime(), string(text)
 	m.stepTimes.Record(parsed, m.now())
 }
 

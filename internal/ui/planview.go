@@ -96,6 +96,11 @@ type RenderedPlan struct {
 	NumberedItems []string
 	// The text of each line that can be selected.
 	SelectableLines []string
+	// The document's lines as written, keeping indent, list and step marks and a diff's hidden change marks; each
+	// paragraph is joined into one line, and folded lines are left out.
+	SourceLines []string
+	// For each selectable line, the index of its line in SourceLines; -1 for a line removed.
+	SourceLineOf []int
 	// For each selectable line, the index of the heading whose section it is in, -1 before the first heading.
 	HeadingOf []int
 	// The selected line's index, kept within the selectable lines.
@@ -226,7 +231,7 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 			nonBlank += len(removed)
 		}
 	}
-	render := RenderedPlan{NumberedItems: numberedItems, Selected: min(options.Selected, max(nonBlank-1, 0))}
+	render := RenderedPlan{NumberedItems: numberedItems, Selected: min(options.Selected, max(nonBlank-1, 0)), SourceLines: slices.Clone(texts)}
 	var spans map[int][]plans.Span
 	if options.IsDiff {
 		spans = plans.ChangedSpansByLine(lines)
@@ -283,6 +288,7 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 			render.Rows[render.SelectableLineRows[len(render.SelectableLineRows)-1]].ChangeBar = true
 			render.HeadingOf = append(render.HeadingOf, currentHeading)
 			render.SelectableLines = append(render.SelectableLines, removed)
+			render.SourceLineOf = append(render.SourceLineOf, -1)
 		}
 	}
 	addRemovedLines("", "")
@@ -387,6 +393,7 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 		}
 		render.HeadingOf = append(render.HeadingOf, currentHeading)
 		render.SelectableLines = append(render.SelectableLines, item)
+		render.SourceLineOf = append(render.SourceLineOf, index)
 		addRemovedLines(item, strings.Repeat(" ", leadingSpaces(shown)))
 		if folded {
 			render.Rows = append(render.Rows, Row{})

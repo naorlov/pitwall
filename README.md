@@ -177,6 +177,19 @@ substeps, and every section of a plan or a diff. Esc steps back one thing at a t
 commit, then to the status. The footer shows at most four keys that do something right then, and `/`
 for the rest.
 
+## Copying
+
+In select mode, Ctrl+C copies the lines selected to the clipboard, as their file has them: a step with
+its mark and indent, a plan's lines with the blank ones between them, a diff's lines with their `+`
+and `-`. It doesn't count towards the two presses that end the pane. `/copy` does the same, or copies
+the whole text shown when nothing is selected, and `/copy all` always copies the whole text, however
+tall. The footer says how many lines went. The copy goes to the terminal as an OSC 52 escape, so it
+lands on the clipboard of the machine you look at, even when the pane runs over SSH; a terminal that
+doesn't take OSC 52 copies nothing. Inside tmux it goes unwrapped, for tmux's `set-clipboard`, and wrapped for
+passthrough too where `allow-passthrough` is on; a copy above 100 kB, more than tmux passes on, isn't
+sent, and the footer says so. The Claude tab leaves copying to the agent: a copy it makes reaches the
+clipboard the same way.
+
 ## Updating pitwall
 
 A pane whose binary was built in a clone of pitwall fetches that clone's upstream a minute after it

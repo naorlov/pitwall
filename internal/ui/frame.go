@@ -980,8 +980,8 @@ func (m *Model) render() {
 		m.answerBox = AnswerBoxAtCursor(m.line, f.numberedItems, f.openQuestions, m.answerBox)
 	}
 	switch {
-	case m.tabHint != "" && m.now().Before(m.tabHintUntil):
-		footer = m.tabHint
+	case m.footerNote != "" && m.now().Before(m.footerNoteUntil):
+		footer = m.footerNote
 	case len(f.commands) > 0:
 		footer = "↑↓ choose · Tab completes · Enter runs"
 	case m.answerBox != nil:

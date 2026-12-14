@@ -25,7 +25,7 @@ func (m *Model) press(key Key) {
 	f := &m.frame
 	tab := m.tab
 	items := f.plan.SelectableLines
-	m.tabHint = ""
+	m.footerNote = ""
 	defer m.afterTabChange(tab, key.Is("ctrl+t", "ctrl+shift+t", "esc"))
 	// Any key but ←→ leaves the tabs, and ↓ or Enter do nothing else.
 	leavingTabs := m.tabsFocused && (key.Is("down") || key.IsEnter())
@@ -44,6 +44,8 @@ func (m *Model) press(key Key) {
 	case pendingSwitch != nil && key.IsEnter():
 		m.switchAgent(*pendingSwitch)
 	case pendingSwitch != nil:
+	case key.Is("ctrl+c") && m.frame.selecting && tab != "Claude":
+		m.copyToClipboard(m.textToCopy(false))
 	case key.Is("ctrl+c") && m.claude != nil && !ctrlCPressed:
 		m.ctrlCPressed = true
 	case key.Is("ctrl+c"):
@@ -709,6 +711,10 @@ func (m *Model) run(command string) {
 		m.line.Clear()
 		m.panesNotRestartedNote = ""
 		m.pendingUpdate = true
+		return
+	case "/copy":
+		m.line.Clear()
+		m.copyToClipboard(m.textToCopy(note == "all"))
 		return
 	case "/select":
 		m.selectingIn[m.tab] = !f.selecting

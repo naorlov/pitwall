@@ -120,3 +120,14 @@ func TestAnAdoptedChildIsDrawnAndTakesKeys(t *testing.T) {
 		t.Fatalf("%v:\n%s", err, output)
 	}
 }
+
+func TestTheChildsClipboardWritesAreKeptAndClipboardReadsAreNot(t *testing.T) {
+	child := start(t, `printf '\033]52;c;?\007\033]52;c;aGk=\007done'; sleep 5`, 20, 3)
+	waitForScreen(t, child, "done")
+	if got := child.TakeClipboardWrites(); len(got) != 1 || got[0] != "52;c;aGk=" {
+		t.Fatalf("kept %q", got)
+	}
+	if got := child.TakeClipboardWrites(); len(got) != 0 {
+		t.Fatalf("kept %q again", got)
+	}
+}
