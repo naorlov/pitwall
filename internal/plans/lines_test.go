@@ -139,3 +139,11 @@ func TestStyleLine(t *testing.T) {
 		}
 	}
 }
+
+func TestALineEndingInALineBreakIsNotJoinedToTheNext(t *testing.T) {
+	got := texts(Lines("simple text  \nunderline\\\n*just italics*\n**bold**\n", true))
+	want := []string{"simple text", "underline\\", "*just italics* **bold**"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

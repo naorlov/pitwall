@@ -38,10 +38,11 @@ type Line struct {
 }
 
 // Lines are the plan's lines. With joinWrapped, a line continuing a paragraph or a list item, as
-// Markdown reads it, is joined to it.
+// Markdown reads it, is joined to it, unless the line before it ends in a line break.
 func Lines(text string, joinWrapped bool) []Line {
 	var found []Line
 	inCode, language := false, ""
+	previousEndsWithBreak := false
 	for index, source := range SplitLines(text) {
 		if fence := FencePattern.FindStringIndex(source); fence != nil {
 			inCode, language = !inCode, ""
@@ -50,11 +51,13 @@ func Lines(text string, joinWrapped bool) []Line {
 			}
 			continue
 		}
+		endsWithBreak := strings.HasSuffix(source, "  ") || strings.HasSuffix(source, "\\")
 		source = rstrip(source)
 		previous := ""
-		if len(found) > 0 && found[len(found)-1].End == index {
+		if len(found) > 0 && found[len(found)-1].End == index && !previousEndsWithBreak {
 			previous = found[len(found)-1].Text
 		}
+		previousEndsWithBreak = endsWithBreak
 		if joinWrapped && !inCode && strip(source) != "" && acceptsContinuation(previous) && !found[len(found)-1].InCode && !startsBlock(source) {
 			last := &found[len(found)-1]
 			last.Text, last.End = previous+" "+strip(source), index+1
