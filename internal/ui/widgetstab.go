@@ -1,7 +1,11 @@
 package ui
 
 import (
+	"cmp"
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -63,6 +67,14 @@ func (m *Model) tickWidgets(f *frame, dir string) {
 		m.widgetRunner = m.newWidgetRunner()
 	}
 	f.widgets = widgets.List(state.SessionFile(m.path, "widgets"))
+	if m.widgetSizes == nil {
+		m.widgetSizes = readWidgetSizes(widgetSizesFile(m.path))
+	}
+	for i, w := range f.widgets {
+		if size, ok := m.widgetSizes[w.Name]; ok {
+			f.widgets[i].Wide, f.widgets[i].Height = size.Wide, size.Height
+		}
+	}
 	f.widgetByStep = widgetsByStep(m.status, f.widgets)
 	shown := map[string]bool{}
 	for _, w := range f.widgets {
@@ -98,6 +110,58 @@ func (m *Model) tickWidgets(f *frame, dir string) {
 	if len(f.widgets) > 0 && !slices.ContainsFunc(f.widgets, func(w widgets.Widget) bool { return w.Name == m.selectedWidget }) {
 		m.selectedWidget = f.widgets[0].Name
 	}
+}
+
+// widgetSize is the size the user gave a widget's box in the grid, over the one its script asks for.
+type widgetSize struct {
+	Wide   bool `json:"wide"`
+	Height int  `json:"height"`
+}
+
+const widgetBoxMinHeight = 3
+
+// widgetSizesFile keeps the sizes the user gave widgets, beside their scripts, which the runner leaves be.
+func widgetSizesFile(statusFile string) string {
+	return filepath.Join(state.SessionFile(statusFile, "widgets"), "sizes.json")
+}
+
+func readWidgetSizes(file string) map[string]widgetSize {
+	sizes := map[string]widgetSize{}
+	if data, err := os.ReadFile(file); err == nil {
+		json.Unmarshal(data, &sizes)
+	}
+	return sizes
+}
+
+// resizeSelectedWidget grows or shrinks the selected widget's box by a line, or makes it wide or not,
+// and keeps the size for the next time; reset goes back to what its script asks for.
+func (m *Model) resizeSelectedWidget(f *frame, key Key, reset bool) {
+	at := slices.IndexFunc(f.widgets, func(w widgets.Widget) bool { return w.Name == m.selectedWidget })
+	if at < 0 {
+		return
+	}
+	w := f.widgets[at]
+	size := widgetSize{Wide: w.Wide, Height: cmp.Or(w.Height, widgetBoxDefaultHeight)}
+	switch {
+	case reset:
+		delete(m.widgetSizes, w.Name)
+	case key.Is("shift+up"):
+		size.Height = max(size.Height-1, widgetBoxMinHeight)
+	case key.Is("shift+down"):
+		size.Height = min(size.Height+1, max(f.bodyHeight, widgetBoxMinHeight))
+	case key.Is("shift+right"):
+		size.Wide = true
+	case key.Is("shift+left"):
+		size.Wide = false
+	}
+	if !reset {
+		m.widgetSizes[w.Name] = size
+	}
+	file := widgetSizesFile(m.path)
+	if data, err := json.MarshalIndent(m.widgetSizes, "", "  "); err == nil && os.MkdirAll(filepath.Dir(file), 0o755) == nil {
+		os.WriteFile(file, append(data, '\n'), 0o644)
+	}
+	m.scrollToSelection = true
 }
 
 // widgetsByStep are the widgets shown under steps, by the step's text: a step ending ` ⧉ <name>`, or

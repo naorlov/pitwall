@@ -568,7 +568,10 @@ A widget is a shell script the agent writes to `widgets/<name>.sh` in the sessio
 how background work is going, such as a copy's progress read from its log. The pane runs each widget
 and shows its latest output in the Widgets tab, Alt+W, which appears once the session has one: a box
 each, in a grid as wide as the pane allows. ←→↑↓ move between boxes by where they sit, Enter opens one
-full size, with its lines selectable, and Esc goes back. Typing on a box, or on a line of an opened
+full size, with its lines selectable, and Esc goes back. Shift+↑↓ make the box picked a line
+shorter or taller, from 3 lines to the pane's height, and Shift+→ gives it the grid's whole width,
+Shift+← its share back; the size is kept in `widgets/sizes.json`, over what the script asks for, until
+`/widget-size-reset`. Typing on a box, or on a line of an opened
 one, sends the agent `@widget <name>:` with what you typed.
 
 A script runs with `/bin/sh`, or what its `#!` line names, in the directory the session works in. Its
@@ -585,7 +588,7 @@ settings are lines anywhere in it, `#widget <key> <value>`, the last of a key co
 - `done-when <regex>` marks the widget done, stops it and notifies you; `notify-when <regex>`
   notifies you each time the output starts matching; `tell-agent-when <regex>` sends the agent
   `@widget <name>:` with the output's last lines instead, so it can act.
-- `size wide` takes the grid's whole width, `height <lines>` the box's height, 6 by default.
+- `size wide` takes the grid's whole width, `height <lines>` the box's height, 6 by default; Shift+arrows in the grid change both.
 - `step <text>` names the step the widget belongs to, as a step's line ending ` ⧉ <name>` does: the
   Status tab then shows one dimmed line under that step, the widget's progress, or the first line of
   its output when it has none, and runs it at its interval while the Status tab is shown. Enter on the

@@ -190,6 +190,7 @@ type Model struct {
 	widgetEvents   *widgetEvents
 	selectedWidget string
 	openedWidget   string
+	widgetSizes    map[string]widgetSize
 	// unfoldedGdocs are the Google Docs, by id, whose tabs the Artifacts list shows under the Doc's entry.
 	unfoldedGdocs map[string]bool
 	// The artifact the Artifacts tab showed at the last frame, "" outside it: leaving it marks it seen.

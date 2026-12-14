@@ -162,6 +162,8 @@ func (m *Model) press(key Key) {
 	case m.tabsFocused && key.Is("left", "right"):
 		tabs := shownTabs(tab, f, m.claude != nil)
 		m.setTab(tabs[min(max(indexOf(tabs, tab)+direction(key), 0), len(tabs)-1)])
+	case f.widgetGrid && len(f.widgetBoxes) > 0 && m.line.Draft == "" && m.answerBox == nil && key.Is("shift+up", "shift+down", "shift+left", "shift+right"):
+		m.resizeSelectedWidget(f, key, false)
 	case f.widgetGrid && len(f.widgetBoxes) > 0 && f.selecting && m.line.Draft == "" && m.answerBox == nil && key.Is("up", "down", "left", "right"):
 		m.moveWidgetSelection(key)
 	case f.widgetGrid && len(f.widgetBoxes) > 0 && strings.TrimSpace(m.line.Draft) == "" && key.IsEnter():
@@ -819,6 +821,10 @@ func (m *Model) run(command string) {
 		m.centredScrolling, m.scrollToSelection = !m.centredScrolling, true
 	case "/fold-all", "/open-all":
 		m.setEverySectionFolded(command == "/fold-all")
+	case "/widget-size-reset":
+		if f.widgetGrid {
+			m.resizeSelectedWidget(f, Key{}, true)
+		}
 	case "/fold-ticked", "/open-ticked":
 		m.setEveryTickedItemFolded(command == "/fold-ticked")
 	case "/notify":

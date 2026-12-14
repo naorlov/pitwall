@@ -1011,7 +1011,7 @@ func (m *Model) render() {
 		HasReplies: len(f.replies) > 0, NotDismissedReplyCount: waitingIn["Replies"],
 		PauseState: pauseState, NotifyLevel: m.notifyLevel, UsageView: m.usageView, UsagePlace: m.usagePlace, ProjectPlace: m.projectPlace, AgentName: agentName, Offer: f.offer != nil,
 		HasStartedAgent: m.claude != nil, ClaudeShown: tab == "Claude", TrustAsked: m.trustAsked, CanSwitchAgent: m.claude != nil && m.StartAgent != nil, FileShown: f.shownFile != nil, HiddenRepoCount: f.hiddenRepoCount,
-		FoldableDocumentShown: f.document != nil && m.tab != "Later" && !f.planDraftShown, TickedItemsShown: len(f.tickedItems) > 0, ChangesScope: string(m.changesScope), GdocShown: tab == "Artifacts" && f.artifactShown && gdoc.IsDoc(f.shownPlanFile),
+		FoldableDocumentShown: f.document != nil && m.tab != "Later" && !f.planDraftShown, TickedItemsShown: len(f.tickedItems) > 0, WidgetGridShown: f.widgetGrid && len(f.widgetBoxes) > 0, ChangesScope: string(m.changesScope), GdocShown: tab == "Artifacts" && f.artifactShown && gdoc.IsDoc(f.shownPlanFile),
 	}
 	if m.revisionPicker != nil {
 		f.commands = m.revisionPicker.matching(m.line.Draft)
@@ -1324,7 +1324,7 @@ func (m *Model) footerKeys(f *frame) []string {
 			keys[2] = "Alt+Y reviewed"
 		}
 	case f.widgetGrid && len(f.widgetBoxes) > 0:
-		keys = []string{"←→↑↓ widget", "Enter opens", "type to comment"}
+		keys = []string{"←→↑↓ widget", "Shift+arrows size", "Enter opens", "type to comment"}
 	case m.tab == "Widgets" && m.openedWidget != "":
 		keys = []string{"↑↓ pick", "type to comment", "Esc back"}
 	case m.tab == "Changes" && m.openedChange != nil:

@@ -103,3 +103,46 @@ func TestWidgetBoxesFillAWidePaneWithTheirRightBordersShowing(t *testing.T) {
 		}
 	}
 }
+
+func TestShiftArrowsResizeTheBoxPickedAndTheSizeIsKept(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(1, "")
+	p.writeWidget("first", "#widget height 5\necho one\n")
+	p.writeWidget("second", "echo two\n")
+	p.Open()
+	p.Resize(100, 30)
+	p.Press("M-w")
+	p.WaitFor(contains("one", "two"))
+	box := p.model.frame.widgetBoxes
+	if box[0].top != box[1].top || box[0].height != 5+2 {
+		t.Fatalf("not side by side at 100 columns: %+v", box)
+	}
+	p.Press("S-Right", "S-Down", "S-Down")
+	box = p.model.frame.widgetBoxes
+	if box[1].left != 0 || box[1].top != box[0].top+7+2 {
+		t.Fatalf("Shift+→ and Shift+↓ twice: %+v", box)
+	}
+	for range 10 {
+		p.Press("S-Up")
+	}
+	if h := p.model.frame.widgetBoxes[0].height; h != 3+2 {
+		t.Errorf("shrinks to %d rows, not 3 lines and the borders", h)
+	}
+	if len(p.model.frame.widgets) != 2 {
+		t.Errorf("the sizes file is taken for a widget: %+v", p.model.frame.widgets)
+	}
+
+	p.Press("S-Left")
+	p.model.widgetSizes = nil
+	p.Resize(100, 30)
+	box = p.model.frame.widgetBoxes
+	if box[0].top != box[1].top || box[0].height != 3+2 {
+		t.Fatalf("the kept size is lost: %+v", box)
+	}
+
+	p.Type("/widget-size-reset")
+	p.Press("Enter")
+	if h := p.model.frame.widgetBoxes[0].height; h != 5+2 {
+		t.Errorf("reset leaves %d rows, not the script's 5 lines and the borders", h)
+	}
+}

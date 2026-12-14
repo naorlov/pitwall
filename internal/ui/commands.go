@@ -53,6 +53,7 @@ type CommandContext struct {
 	// A plan, an artifact, the replies or a diff is shown, whose sections fold.
 	FoldableDocumentShown bool
 	TickedItemsShown      bool
+	WidgetGridShown       bool
 	// The Changes tab shows a file's diff, and how many of the session's repos are hidden from it.
 	FileShown       bool
 	HiddenRepoCount int
@@ -91,6 +92,9 @@ func SlashCommands(c CommandContext) []Command {
 	}
 	if c.FoldableDocumentShown {
 		found = append(found, Command{"/fold-all", "Fold every section; Ctrl+O folds them all, or opens them if one is folded"}, Command{"/open-all", "Open every section"})
+	}
+	if c.WidgetGridShown {
+		found = append(found, Command{"/widget-size-reset", "Give the widget picked the size its script asks for again"})
 	}
 	if c.TickedItemsShown {
 		found = append(found, Command{"/fold-ticked", "Fold every ticked item to its first row"}, Command{"/open-ticked", "Open every ticked item"})
@@ -307,6 +311,7 @@ var ShortcutsText = []string{
 	"Alt+Y       in an artifact, mark every changed line reviewed, as /review-all does; Ctrl+Shift+Y too",
 	"←→          in a plan, fold or open a changed line, then its section",
 	"←→          in a plan or an artifact, fold or open a ticked item; ticked items start folded; /fold-ticked, /open-ticked",
+	"Shift+↑↓    Widgets: make the box picked a line shorter or taller; Shift+→ the grid's whole width, Shift+← back; /widget-size-reset",
 	"Shift+←→    in Later, fold or open the details of the idea at the caret; Ctrl+O all of them",
 	"In a draft  Ctrl+←→ a word, Home/End, Ctrl+W/Ctrl+K delete, Tab/Shift+Tab indent an item, Esc to the commands",
 	"Ctrl+T      the next tab: Status, Plan, Changes, Later, Claude; Ctrl+Shift+T the one before; or ↑ from the first line, then ←→",
