@@ -33,6 +33,9 @@ type Process interface {
 }
 
 func NewProcess(sessionID string) Process {
+	if IsPiSession(sessionID) {
+		return PiProcessOf(sessionID, 0)
+	}
 	if IsKimiSession(sessionID) {
 		return &KimiProcess{sessionID: sessionID}
 	}
@@ -210,6 +213,10 @@ func (p *KimiProcess) AgentName() string { return "Kimi" }
 
 // SessionRunning is whether an agent process has the session open now.
 func SessionRunning(sessionID string) bool {
+	if IsPiSession(sessionID) {
+		_, running := PiProcessRecordOf(sessionID, 0)
+		return running
+	}
 	if IsKimiSession(sessionID) {
 		dir := KimiSessionDir(sessionID)
 		return dir != "" && len(KimiPIDsWithSessionOpen(dir)) > 0

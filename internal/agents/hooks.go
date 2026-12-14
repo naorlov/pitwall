@@ -51,6 +51,8 @@ func ByName(name string) (Agent, bool) {
 		return Claude{}, true
 	case "kimi":
 		return Kimi{}, true
+	case "pi":
+		return Pi{}, true
 	}
 	return nil, false
 }

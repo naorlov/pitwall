@@ -27,6 +27,9 @@ func LastClaudeSessionIn(dir string) string {
 // SessionCwd is the working directory a session last worked in, where its agent resumes it; "" for
 // a session this machine has no record of.
 func SessionCwd(sessionID string) string {
+	if IsPiSession(sessionID) {
+		return PiSessionCwd(sessionID)
+	}
 	if IsKimiSession(sessionID) {
 		return ReadKimiSessionState(sessionID).Cwd
 	}

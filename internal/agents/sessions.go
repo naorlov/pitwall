@@ -108,10 +108,11 @@ func withoutControlCharacters(text string) string {
 
 // SessionTranscriptReader follows a session's title and working directory: Claude Code's from its
 // transcript, where a /rename overrides the title it generates; Kimi Code's title from the session's
-// state.json.
+// state.json; pi's both from its extension's record.
 type SessionTranscriptReader struct {
 	SessionID string
 	IsKimi    bool
+	IsPi      bool
 	// LatestCwd is the working directory the Claude Code session's transcript last records outside the
 	// state dir, "" before any: an agent that cd's in there to edit its files still works where it was.
 	LatestCwd string
@@ -126,6 +127,13 @@ type SessionTranscriptReader struct {
 func (t *SessionTranscriptReader) Read() string {
 	if t.IsKimi {
 		return withoutControlCharacters(ReadKimiSessionState(t.SessionID).Title)
+	}
+	if t.IsPi {
+		record, _ := PiProcessRecordOf(t.SessionID, 0)
+		if record.Cwd != "" && !state.Within(record.Cwd, state.Dir()) {
+			t.LatestCwd = record.Cwd
+		}
+		return withoutControlCharacters(record.Name)
 	}
 	if t.TranscriptPath == "" {
 		t.TranscriptPath = firstGlobIn(ClaudeProjectsDir(), filepath.Join("*", t.SessionID+".jsonl"))

@@ -352,7 +352,8 @@ func (m *Model) sessionID() string { return state.SessionIDOf(m.path) }
 func (m *Model) openSession(path string) {
 	m.path = path
 	_, isKimi := m.agent.(*agents.KimiProcess)
-	m.line, m.sessionReader, m.stepTimes = InputLineFor(path), &agents.SessionTranscriptReader{SessionID: m.sessionID(), IsKimi: isKimi}, StepTimesFor(path)
+	_, isPi := m.agent.(*agents.PiProcess)
+	m.line, m.sessionReader, m.stepTimes = InputLineFor(path), &agents.SessionTranscriptReader{SessionID: m.sessionID(), IsKimi: isKimi, IsPi: isPi}, StepTimesFor(path)
 	m.line.QueuePlanComment = m.queuePlanComment
 	m.scroll, m.status, m.answerBox = 0, nil, nil
 	m.planText, m.plansWereUnderReview, m.selected = nil, nil, 0

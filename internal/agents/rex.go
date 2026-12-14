@@ -50,10 +50,10 @@ func LabelRexPaneAndTab(name string) {
 	runRex("api", "call", "session.set_window_label", string(window))
 }
 
-// RexAgentSessionID is the session of the Claude Code or Kimi Code running in another pane of this
+// RexAgentSessionID is the session of the Claude Code, Kimi Code or pi running in another pane of this
 // pane's Rex tab; "" outside Rex or when there is none. Of several, the one whose status was written
-// last. Kimi Code is found by its pid alone, not by name: the npm install's process names itself
-// kimi-code.
+// last. Kimi Code and pi are found by their pid alone, not by name: the npm install's process names
+// itself kimi-code, and pi runs as node.
 func RexAgentSessionID() string {
 	if os.Getenv("REX_BLOCK") == "" {
 		return ""
@@ -102,6 +102,9 @@ func agentSessionInRexBlock(blockID string) string {
 		if record.SessionID != "" {
 			return record.SessionID
 		}
+	}
+	if record, ok := PiProcessRecordOf("", pid); ok {
+		return record.SessionID
 	}
 	return KimiSessionOfPID(pid)
 }
