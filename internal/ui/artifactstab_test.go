@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"pitwall/internal/artifacts"
+	"pitwall/internal/gdoc"
 	"pitwall/internal/state"
 )
 
@@ -264,4 +265,20 @@ func TestATickedItemStartsFoldedToItsFirstRowAndArrowsOpenAndFoldIt(t *testing.T
 	p.Type("/fold-ticked")
 	p.Press("Enter")
 	p.WaitFor(func(text string) bool { return !strings.Contains(text, "the nested detail") })
+}
+
+func TestAnArchivedGoogleDocKeepsItsMarkInTheList(t *testing.T) {
+	p := paneWithArtifact(t)
+	gdoc.WriteState(p.artifactFile("merge"), gdoc.DocState{ID: "doc1"})
+	p.Press("C-b")
+	p.Press("C-x")
+	p.WaitFor(contains("Archived: 1"))
+	p.Press("Down")
+	p.Press("Right")
+	text := p.WaitFor(contains("Merge the stack"))
+	for _, line := range strings.Split(text, "\n") {
+		if strings.Contains(line, "Merge the stack") && !strings.Contains(line, "G ") {
+			t.Errorf("the archived Doc lost its G: %q", line)
+		}
+	}
 }

@@ -119,6 +119,8 @@ func planListMarkAndName(f *frame, file string) (string, string) {
 		return "G", artifacts.Title(file)
 	case slices.Contains(f.artifactFiles, file):
 		return "◆", artifacts.Title(file)
+	case slices.Contains(f.archivedArtifactFiles, file) && gdoc.IsDoc(unarchivedPath(file)):
+		return "G", artifacts.Title(file)
 	case slices.Contains(f.archivedArtifactFiles, file):
 		return "◇", artifacts.Title(file)
 	case slices.Contains(f.draftFiles, file):
@@ -286,4 +288,10 @@ func (m *Model) moveIdeaToDraft() {
 	m.tab, m.planListFocused, m.chosenPlan = "Plan", false, draft
 	m.selected, m.scroll, m.scrollToSelection = 0, 0, true
 	m.selectingIn["Plan"] = false
+}
+
+// unarchivedPath is where an archived artifact was before archiving moved it into archive/, the
+// directory that still holds its other files, a Google Doc's state among them.
+func unarchivedPath(archived string) string {
+	return filepath.Join(filepath.Dir(filepath.Dir(archived)), filepath.Base(archived))
 }
