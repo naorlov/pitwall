@@ -242,3 +242,26 @@ func TestCtrlYReviewsTheSelectedArtifactHunkAndMovesToTheNext(t *testing.T) {
 		t.Fatalf("with every hunk reviewed, marks stay:\n%s", text)
 	}
 }
+
+func TestATickedItemStartsFoldedToItsFirstRowAndArrowsOpenAndFoldIt(t *testing.T) {
+	p := paneWithArtifact(t)
+	long := strings.Repeat("moved and checked again ", 12) + "the end of it"
+	p.Write(p.artifactFile("merge"), "# Merge the stack\n\n- [x] ai-00 "+long+"\n  - the nested detail\n- [ ] ai-01 on main\n")
+	text := p.WaitFor(contains("ai-01 on main"))
+	if strings.Contains(text, "the end of it") || strings.Contains(text, "the nested detail") || !strings.Contains(text, "…") {
+		t.Fatalf("the ticked item isn't folded to one row:\n%s", text)
+	}
+	for !strings.Contains(p.SelectedRow(), "ai-00") {
+		p.Press("Down")
+	}
+	p.Press("Right")
+	p.WaitFor(contains("the end of it", "the nested detail"))
+	p.Press("Left")
+	p.WaitFor(func(text string) bool { return !strings.Contains(text, "the nested detail") })
+	p.Type("/open-ticked")
+	p.Press("Enter")
+	p.WaitFor(contains("the nested detail"))
+	p.Type("/fold-ticked")
+	p.Press("Enter")
+	p.WaitFor(func(text string) bool { return !strings.Contains(text, "the nested detail") })
+}

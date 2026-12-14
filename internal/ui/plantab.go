@@ -231,12 +231,26 @@ func (m *Model) anySectionFolded(f *frame) bool {
 	return slices.ContainsFunc(f.plan.SelectableLines, func(item string) bool { return m.foldedSections[item] }) || len(m.foldedChanges) > 0
 }
 
+// setEveryTickedItemFolded folds every ticked item of the document shown to its first row, or opens them;
+// /fold-ticked and /open-ticked.
+func (m *Model) setEveryTickedItemFolded(folded bool) {
+	for item := range m.frame.tickedItems {
+		if folded {
+			delete(m.openedTickedItems, item)
+		} else {
+			m.openedTickedItems[item] = true
+		}
+	}
+	m.scrollToSelection = true
+}
+
 // setEverySectionFolded folds every section of the document shown but its title, and every change
 // with them, or opens them all; Ctrl+O, /fold-all and /open-all.
 func (m *Model) setEverySectionFolded(folded bool) {
 	f := &m.frame
 	items := f.plan.SelectableLines
 	m.setEveryChangeFolded(folded)
+	m.setEveryTickedItemFolded(folded)
 	if folded {
 		for _, heading := range f.plan.HeadingOf[min(1, len(f.plan.HeadingOf)):] {
 			if heading > 0 {

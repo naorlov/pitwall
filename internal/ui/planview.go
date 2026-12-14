@@ -152,6 +152,7 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 	var visible []visibleLine
 	var lines []plans.Line
 	foldedLevel := 0
+	foldedItemIndent := -1
 	// The changes' documents are laid out line by line, so only a plan's lines are joined.
 	for _, line := range plans.Lines(text, !options.IsDiff) {
 		var heading []string
@@ -164,6 +165,15 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 		foldedLevel = 0
 		if heading != nil && options.FoldedSections[strings.TrimSpace(line.Text)] {
 			foldedLevel = len(heading[1])
+		}
+		if foldedItemIndent >= 0 && strings.TrimSpace(line.Text) != "" {
+			if indentWidth(line.Text) > foldedItemIndent && heading == nil {
+				continue
+			}
+			foldedItemIndent = -1
+		}
+		if !options.IsDiff && isTickedItem(line) && options.FoldedSections[strings.TrimSpace(line.Text)] {
+			foldedItemIndent = indentWidth(line.Text)
 		}
 		visible = append(visible, visibleLine{line, heading != nil})
 		lines = append(lines, line)
@@ -363,7 +373,8 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 				shown = withChangedWords(shown, item, old, line.InCode)
 			}
 		}
-		folded := line.isHeading && options.FoldedSections[item]
+		foldedItem := !options.IsDiff && isTickedItem(line.Line) && options.FoldedSections[item]
+		folded := line.isHeading && options.FoldedSections[item] || foldedItem
 		if line.isHeading && options.HeadingsWithoutUnderline[item] {
 			attr &^= Underline
 		}
@@ -383,6 +394,12 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 		if folded {
 			row.MarginNote = "▶"
 		}
+		if foldedItem && options.Width > 0 {
+			indent := strings.Repeat(" ", indentWidth(shown)+2)
+			if parts := Wrap(shown, options.Width-2, indent); len(parts) > 1 {
+				row.PrewrappedRows = []string{parts[0] + "…"}
+			}
+		}
 		if !line.InCode && plans.CommitGraphRowPattern.MatchString(source) {
 			hanging := "  " + changes.GraphContinuation(source)
 			row.HangingIndent = &hanging
@@ -395,7 +412,7 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 		render.SelectableLines = append(render.SelectableLines, item)
 		render.SourceLineOf = append(render.SourceLineOf, index)
 		addRemovedLines(item, strings.Repeat(" ", leadingSpaces(shown)))
-		if folded {
+		if folded && !foldedItem {
 			render.Rows = append(render.Rows, Row{})
 		}
 		if grid != nil && index == grid.end-1 {
@@ -498,3 +515,23 @@ func planHeaderRows(planText string, underReview bool, requests []request, planI
 }
 
 func isBoxDrawing(r rune) bool { return r >= '─' && r <= '╿' }
+
+// tickedItemsOf are the ticked list items of a plan, by their text as RenderPlan selects them.
+func tickedItemsOf(text string) map[string]bool {
+	var ticked map[string]bool
+	for _, line := range plans.Lines(text, true) {
+		if isTickedItem(line) {
+			if ticked == nil {
+				ticked = map[string]bool{}
+			}
+			ticked[strings.TrimSpace(line.Text)] = true
+		}
+	}
+	return ticked
+}
+
+// isTickedItem is whether line is a list item with its box ticked, which can be folded to its first row.
+func isTickedItem(line plans.Line) bool {
+	item := plans.ListItemPattern.FindStringSubmatch(line.Text)
+	return !line.InCode && item != nil && strings.EqualFold(item[2], "x")
+}

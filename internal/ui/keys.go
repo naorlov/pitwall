@@ -383,6 +383,9 @@ func (m *Model) press(key Key) {
 		m.setTab(tabs[(indexOf(tabs, tab)+step)%len(tabs)])
 	case (tab == "Plan" || tab == "Artifacts") && f.selecting && m.line.Draft == "" && key.Is("left", "shift+left") && m.changeToFold() != "":
 		m.foldChange(m.changeToFold())
+	case f.selecting && len(items) > 0 && m.line.Draft == "" && key.Is("left", "shift+left") && m.selected < len(items) && f.tickedItems[items[m.selected]] && m.openedTickedItems[items[m.selected]]:
+		delete(m.openedTickedItems, items[m.selected])
+		m.scrollToSelection = true
 	case f.selecting && len(items) > 0 && m.line.Draft == "" && key.Is("left", "shift+left") && m.selected < len(f.plan.HeadingOf) && f.plan.HeadingOf[m.selected] >= 0:
 		m.selected = f.plan.HeadingOf[m.selected]
 		m.foldedSections[items[m.selected]] = true
@@ -395,6 +398,9 @@ func (m *Model) press(key Key) {
 			delete(m.foldedChanges, m.selectedFoldedChangeKey())
 		}
 		delete(m.foldedSections, items[min(m.selected, len(items)-1)])
+		if item := items[min(m.selected, len(items)-1)]; f.tickedItems[item] {
+			m.openedTickedItems[item] = true
+		}
 		if tab == "Replies" {
 			m.unfoldedDismissedReplies[items[min(m.selected, len(items)-1)]] = true
 		}
@@ -799,6 +805,8 @@ func (m *Model) run(command string) {
 		m.centredScrolling, m.scrollToSelection = !m.centredScrolling, true
 	case "/fold-all", "/open-all":
 		m.setEverySectionFolded(command == "/fold-all")
+	case "/fold-ticked", "/open-ticked":
+		m.setEveryTickedItemFolded(command == "/fold-ticked")
 	case "/notify":
 		m.notifyLevel = namedOrNext(note, NotifyLevels, m.notifyLevel)
 	case "/trust":

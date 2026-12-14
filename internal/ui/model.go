@@ -162,6 +162,8 @@ type Model struct {
 	foldedChanges map[string]bool
 	// The dismissed replies opened again by → in the Replies tab, by their headings.
 	unfoldedDismissedReplies map[string]bool
+	// The ticked list items opened by → in a plan or an artifact, which start folded, by their text.
+	openedTickedItems map[string]bool
 	// The plan picked from the list of the session's plans; "" shows the latest.
 	chosenPlan string
 	// A draft opened from + New plan whose first line isn't saved yet: it has no file until then.
@@ -307,6 +309,7 @@ func newModel(path string, agent agents.Process) *Model {
 		foldedSections:           map[string]bool{},
 		foldedChanges:            map[string]bool{},
 		unfoldedDismissedReplies: map[string]bool{},
+		openedTickedItems:        map[string]bool{},
 		openedPlansBeforeRewrite: map[string]bool{},
 		changesScope:             changes.ScopeSinceReview,
 		sideBySide:               os.Getenv("PITWALL_SIDE_BY_SIDE") == "on",

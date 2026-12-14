@@ -371,7 +371,9 @@ which `<name>.owner` beside it names. The pane shows it as Markdown in place of 
 heading's level in its style: `##` underlined, `###` bold only and deeper ones dimmed; the
 questions that wait on you stay in the Status tab. ↑/↓ select a line, Shift+↑/↓ or Shift+click extend
 the selection from it to another line, and ↑/↓, a click or Esc go back to one; Alt+↑/↓ go to the previous or next section, Shift+←/→ fold and unfold the section the line is in, and Ctrl+O folds or opens
-them all, as `/fold-all` and `/open-all` do; the footer shows Ctrl+O in place of ↑/↓. The session's plans are listed beside the plan from 120 columns, as the files are beside a
+them all, as `/fold-all` and `/open-all` do; the footer shows Ctrl+O in place of ↑/↓. A ticked list item, in a plan or
+an artifact, starts folded to its first row, ending in `…`, with the items nested under it hidden, so the open ones come into
+view: → opens it, ← folds it again, and `/open-ticked` and `/fold-ticked` open or fold them all, as `/open-all` and `/fold-all` do too. The session's plans are listed beside the plan from 120 columns, as the files are beside a
 diff: Esc moves between the list and the plan, ↑/↓ in the list show another plan, and → or Enter go back to it (only Enter in the Artifacts tab); typing there comments on the whole plan, or
 artifact in the Artifacts tab, as typing on an empty one does; ←
 and → in the plan fold and open its sections. Ctrl+B hides the list, or shows it with the focus in it, on a
