@@ -506,7 +506,8 @@ one at a time, the next once the agent has marked the last answered in `<name>.a
 a plan. Space ticks or unticks the box of a `- [ ]` line, in the file itself; on several lines selected, it
 ticks every box among them, or unticks them all when all are ticked. Ctrl+X in the list, or
 `/archive`, moves the artifact picked to `archive/`, listed under an Archived row at the end of the list;
-Ctrl+X on it brings it back.
+Ctrl+X on it brings it back. A Google Doc's tabs are archived and brought back together, from the Doc's
+row or any of its tabs, and an archived Doc is no longer synced.
 
 ### Google Docs
 
@@ -540,7 +541,8 @@ as `##`, bulleted, numbered and checklist items, bold, italics, underline and li
 drawings are left out of the artifact, and stay in the Doc, since only the paragraphs changed are written
 back. When the Doc changes, the pane reads all its tabs at once and writes only the artifacts whose text
 changed. A tab added to the Doc gets an artifact, a renamed one keeps its own, and a deleted one's
-artifact is archived. The mode and the comments are the Doc's, for all its tabs.
+artifact is archived. A tab whose artifact you archived isn't recreated; `/gdoc` on its link does.
+The mode and the comments are the Doc's, for all its tabs.
 
 Beside the artifact, `<name>.gdoc` keeps the Doc's and the tab's id, the revision, mode and comments,
 and `<name>.gdoc-base` the tab's Markdown as last read. The sign-in is kept in `~/.config/pitwall/google.json`, mode 0600, outside the

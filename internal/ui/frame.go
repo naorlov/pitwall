@@ -1007,7 +1007,7 @@ func (m *Model) render() {
 		HasRounds:               tab == "Plan" && len(f.shownPlanRounds.Rounds) > 0 && m.thoughtsShownFor == "",
 		PlanChangesToReview:     tab == "Plan" && f.planChanges != nil && len(f.planChanges.Changes) > 0,
 		ArtifactChangesToReview: tab == "Artifacts" && m.artifactChangesToReview(&f),
-		ArtifactsShown:          tab == "Artifacts", HasArtifacts: f.hasArtifacts(), ArchivablePicked: tab == "Artifacts" && fileExists(m.currentPlanEntry()) || tab == "Plan" && plans.CanArchive(m.path, m.currentPlanEntry()),
+		ArtifactsShown:          tab == "Artifacts", HasArtifacts: f.hasArtifacts(), ArchivablePicked: tab == "Artifacts" && (fileExists(m.currentPlanEntry()) || strings.HasPrefix(m.currentPlanEntry(), gdocEntryPrefix)) || tab == "Plan" && plans.CanArchive(m.path, m.currentPlanEntry()),
 		HasThoughts: f.hasThoughts, LaterShown: tab == "Later", IdeaAtCaret: f.caretIdeaFile != "", RepliesShown: tab == "Replies",
 		HasReplies: len(f.replies) > 0, NotDismissedReplyCount: waitingIn["Replies"],
 		PauseState: pauseState, NotifyLevel: m.notifyLevel, UsageView: m.usageView, UsagePlace: m.usagePlace, ProjectPlace: m.projectPlace, AgentName: agentName, Offer: f.offer != nil,

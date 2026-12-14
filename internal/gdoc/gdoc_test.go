@@ -456,3 +456,36 @@ func TestATabAddedToAnOpenDocShowsAllItsLinesAsNotYetReviewed(t *testing.T) {
 		t.Error("a tab the Doc already had was marked reviewed")
 	}
 }
+
+func TestAnArchivedDocIsNotSyncedNorItsTabsRecreated(t *testing.T) {
+	g, c, _, files := openTabbedDoc(t)
+	dir := filepath.Dir(files[0])
+	archived := func(file string) string { return filepath.Join(dir, "archive", filepath.Base(file)) }
+	os.MkdirAll(filepath.Join(dir, "archive"), 0o755)
+	for _, file := range files {
+		os.Rename(file, archived(file))
+	}
+	g.edit(func(g *fakeGoogle) { g.more[0].text = "Ship it today" })
+	w := &Watcher{Now: func() time.Time { return testNow.Add(time.Hour) }, NewClient: func() (*Client, error) { return c, nil }}
+	w.SetWatched(dir, "")
+	w.SyncDue()
+	for _, file := range files {
+		if fileExists(file) {
+			t.Errorf("%s was recreated", filepath.Base(file))
+		}
+	}
+	if text, _ := os.ReadFile(archived(files[1])); string(text) != "Ship it\n" {
+		t.Errorf("the archived tab was synced: %q", text)
+	}
+
+	for _, file := range files[:2] {
+		os.Rename(archived(file), file)
+	}
+	w.SyncDue()
+	if text, _ := os.ReadFile(files[1]); string(text) != "Ship it today\n" {
+		t.Errorf("brought back, the tab isn't synced: %q", text)
+	}
+	if fileExists(files[2]) {
+		t.Error("a tab still archived was recreated")
+	}
+}

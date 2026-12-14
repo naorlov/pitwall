@@ -2,6 +2,7 @@ package ui
 
 import (
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -300,4 +301,46 @@ func TestShiftDownSelectsArtifactsInTheListAndCtrlXArchivesThemAll(t *testing.T)
 	p.Press("C-x")
 	p.WaitFor(func(string) bool { return !exists(p.artifactFile("merge")) && !exists(p.artifactFile("runbook")) })
 	p.WaitFor(contains("Archived: 2"))
+}
+
+func TestCtrlXArchivesEveryTabOfAGoogleDocAndBringsThemAllBack(t *testing.T) {
+	p := paneWithArtifact(t)
+	tabs := []string{p.artifactFile("gdoc-notes--intro"), p.artifactFile("gdoc-notes--plans")}
+	for i, tab := range tabs {
+		gdoc.WriteState(tab, gdoc.DocState{ID: "doc1", Title: "Notes", TabID: "t" + strconv.Itoa(i), TabTitle: "Tab " + strconv.Itoa(i), TabIndex: i})
+		p.Write(tab, "# Tab "+strconv.Itoa(i)+"\n")
+	}
+	p.WaitFor(contains("Notes"))
+	p.Press("C-b")
+	p.pressUntilPicked(t, "Down", "Notes")
+	p.Press("C-x")
+	archived := artifacts.ArchiveDir(p.StatusFile())
+	p.WaitFor(func(string) bool { return exists(archived+"/gdoc-notes--intro.md") && exists(archived+"/gdoc-notes--plans.md") })
+	if exists(tabs[0]) || exists(tabs[1]) {
+		t.Fatal("a tab of the Doc stayed in the list's directory")
+	}
+	p.WaitFor(contains("Archived: 2"))
+	p.pressUntilPicked(t, "Up", "Tab 1")
+	p.Press("C-x")
+	p.WaitFor(func(string) bool { return exists(tabs[0]) && exists(tabs[1]) })
+
+	p.Press("Up")
+	p.pressUntilPicked(t, "Up", "Notes")
+	p.Press("Right")
+	p.Press("Down")
+	p.Press("C-x")
+	p.WaitFor(func(string) bool { return !exists(tabs[0]) && !exists(tabs[1]) })
+	p.WaitFor(contains("a Doc's tabs are archived together"))
+}
+
+// pressUntilPicked presses key until the row picked holds text, failing the test after twenty presses.
+func (p *testPane) pressUntilPicked(t *testing.T, key, text string) {
+	t.Helper()
+	for range 20 {
+		if strings.Contains(p.SelectedRow(), text) {
+			return
+		}
+		p.Press(key)
+	}
+	t.Fatalf("no row with %q picked; picked %q, row %q:\n%s", text, p.model.currentPlanEntry(), p.SelectedRow(), p.Text())
 }

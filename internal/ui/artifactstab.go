@@ -346,7 +346,23 @@ func (m *Model) toggleListArchived() {
 		entries = []string{picked}
 	}
 	m.listSelectionAnchor = ""
-	refused := false
+	refused, movedSiblingTabs := false, false
+	if m.tab == "Artifacts" {
+		var expanded []string
+		for _, entry := range entries {
+			tabs := m.docTabs(entry)
+			movedSiblingTabs = movedSiblingTabs || len(tabs) > 1 && fileExists(entry)
+			for _, tab := range tabs {
+				if !slices.Contains(expanded, tab) {
+					expanded = append(expanded, tab)
+				}
+			}
+		}
+		if tabs := m.docTabs(picked); len(tabs) > 0 {
+			picked = tabs[0]
+		}
+		entries = expanded
+	}
 	for _, entry := range entries {
 		if !fileExists(entry) || m.tab == "Plan" && !plans.CanArchive(m.path, entry) {
 			refused = refused || m.tab == "Plan" && entry != archivedPlansEntry
@@ -367,6 +383,39 @@ func (m *Model) toggleListArchived() {
 	if refused {
 		m.footerNote, m.footerNoteUntil = "only a decided plan can be archived", m.now().Add(footerNoteDuration)
 	}
+	if movedSiblingTabs {
+		m.footerNote, m.footerNoteUntil = "a Doc's tabs are archived together", m.now().Add(footerNoteDuration)
+	}
+}
+
+// docTabs are the artifacts archived or brought back with entry: a Google Doc's every tab on the same
+// side of the archive as entry, since a tab archived alone would be recreated by the Doc's next sync;
+// entry alone when it is no Doc's.
+func (m *Model) docTabs(entry string) []string {
+	dir := artifacts.Dir(m.path)
+	id, isDocEntry := gdocOfEntry(entry)
+	if !isDocEntry {
+		docState, err := gdoc.ReadState(filepath.Join(dir, filepath.Base(entry)))
+		if err != nil || docState.ID == "" {
+			return []string{entry}
+		}
+		id = docState.ID
+	}
+	tabs := gdoc.DocArtifacts(dir, id)
+	if artifacts.IsArchived(entry) {
+		tabs = nil
+		stateFiles, _ := filepath.Glob(filepath.Join(dir, "gdoc-*.gdoc"))
+		for _, stateFile := range stateFiles {
+			name := strings.TrimSuffix(filepath.Base(stateFile), ".gdoc") + ".md"
+			if docState, err := gdoc.ReadState(filepath.Join(dir, name)); err == nil && docState.ID == id && fileExists(filepath.Join(dir, "archive", name)) {
+				tabs = append(tabs, filepath.Join(dir, "archive", name))
+			}
+		}
+	}
+	if !isDocEntry && !slices.Contains(tabs, entry) {
+		return []string{entry}
+	}
+	return tabs
 }
 
 // listSelection is the entries of the list beside the text selected with Shift+↑↓, from where the

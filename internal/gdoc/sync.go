@@ -213,6 +213,14 @@ func addTabArtifacts(dir string, docState DocState, doc Document, existing []str
 			byTab[s.TabID] = file
 		}
 	}
+	// On a sync, a tab whose artifact was archived stays archived; opening the Doc again recreates it.
+	archivedTabs := map[string]bool{}
+	for _, stateFile := range globOrNil(filepath.Join(dir, "gdoc-*.gdoc")) {
+		file := strings.TrimSuffix(stateFile, ".gdoc") + ".md"
+		if s, err := ReadState(file); err == nil && s.ID == docState.ID && !fileExists(file) && fileExists(filepath.Join(dir, "archive", filepath.Base(file))) {
+			archivedTabs[s.TabID] = true
+		}
+	}
 	base := ""
 	for _, file := range existing {
 		name := strings.TrimSuffix(filepath.Base(file), ".md")
@@ -233,6 +241,9 @@ func addTabArtifacts(dir string, docState DocState, doc Document, existing []str
 		path = append(path[:min(tab.Depth, len(path))], slugOf(tab.Title, "tab"))
 		if file, ok := byTab[tab.ID]; ok {
 			files = append(files, file)
+			continue
+		}
+		if existing != nil && archivedTabs[tab.ID] {
 			continue
 		}
 		name := base
@@ -377,7 +388,7 @@ func syncTabs(c *Client, tabs []*tabArtifact, now time.Time, tell func(string, s
 		}
 		tab.state.Revision = doc.RevisionID
 	}
-	var kept []string
+	kept := []string{}
 	for _, tab := range tabs {
 		docTab, ok := doc.Tab(tab.state.TabID)
 		if ok && !(hasUntabbedArtifact && tab.state.TabID == "") {
