@@ -23,6 +23,9 @@ var jumpPattern = regexp.MustCompile(`^@(\d+)$`)
 
 // press handles a key, as the frame last drawn shows things.
 func (m *Model) press(key Key) {
+	if m.headless && key.IsEnter() && strings.TrimSpace(m.line.Draft) != "" {
+		return
+	}
 	f := &m.frame
 	tab := m.tab
 	items := f.plan.SelectableLines

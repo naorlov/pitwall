@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -12,7 +11,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	uv "github.com/charmbracelet/ultraviolet"
 
 	"pitwall/internal/plans"
 	"pitwall/internal/ratelimits"
@@ -238,44 +236,14 @@ func (p *testPane) send(msg tea.Msg) { p.model.Update(msg) }
 // as the mouse.
 func (p *testPane) Type(text string) {
 	p.t.Helper()
-	var decoder uv.EventDecoder
-	for buf := []byte(text); len(buf) > 0; {
-		n, event := decoder.Decode(buf)
-		if n == 0 {
-			p.t.Fatalf("can't decode %q", buf)
-		}
-		buf = buf[n:]
-		switch event := event.(type) {
-		case uv.KeyPressEvent:
-			p.send(tea.KeyPressMsg(event))
-		case uv.MouseClickEvent:
-			p.send(tea.MouseClickMsg(event))
-		case uv.MouseReleaseEvent:
-			p.send(tea.MouseReleaseMsg(event))
-		case uv.MouseMotionEvent:
-			p.send(tea.MouseMotionMsg(event))
-		case uv.MouseWheelEvent:
-			p.send(tea.MouseWheelMsg(event))
-		default:
-			p.t.Fatalf("%q decodes as %T, which a terminal doesn't send as typing", text, event)
-		}
+	msgs, err := decodeTyping(text)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	for _, msg := range msgs {
+		p.send(msg)
 	}
 }
-
-// keyBytes are what tmux sends for the key names its send-keys takes, as an xterm does.
-var keyBytes = map[string]string{
-	"Enter": "\r", "Escape": "\x1b", "BSpace": "\x7f", "Tab": "\t", "BTab": "\x1b[Z", "Space": " ",
-	"Up": "\x1b[A", "Down": "\x1b[B", "Right": "\x1b[C", "Left": "\x1b[D",
-	"Home": "\x1b[1~", "End": "\x1b[4~", "DC": "\x1b[3~",
-	// Shift+Enter as the kitty keyboard protocol sends it, and Alt+Enter as Escape and Enter.
-	"S-Enter": "\x1b[13;2u", "M-Enter": "\x1b\r",
-	"PageUp": "\x1b[5~", "PPage": "\x1b[5~", "PageDown": "\x1b[6~", "NPage": "\x1b[6~",
-}
-
-var arrowFinals = map[string]string{"Up": "A", "Down": "B", "Right": "C", "Left": "D"}
-
-// The xterm modifier parameter of S-, M- and C- and their sums.
-var modifierParameters = map[string]int{"S-": 2, "M-": 3, "M-S-": 4, "C-": 5, "C-S-": 6, "C-M-": 7}
 
 // Press sends keys named as tmux names them: Enter, C-t, S-Down, M-y and so on. A name that isn't a key
 // is typed, as tmux does.
@@ -284,28 +252,6 @@ func (p *testPane) Press(keys ...string) {
 	for _, key := range keys {
 		p.Type(bytesOfKey(key))
 	}
-}
-
-func bytesOfKey(key string) string {
-	if bytes, ok := keyBytes[key]; ok {
-		return bytes
-	}
-	if m := regexp.MustCompile(`^((?:[CMS]-)+)(Up|Down|Right|Left)$`).FindStringSubmatch(key); m != nil {
-		if parameter, ok := modifierParameters[m[1]]; ok {
-			return fmt.Sprintf("\x1b[1;%d%s", parameter, arrowFinals[m[2]])
-		}
-	}
-	if letter, ok := strings.CutPrefix(key, "C-S-"); ok && len(letter) == 1 {
-		// As the kitty keyboard protocol sends it, which tells it apart from C- alone.
-		return fmt.Sprintf("\x1b[%d;6u", letter[0])
-	}
-	if letter, ok := strings.CutPrefix(key, "C-"); ok && len(letter) == 1 {
-		return string(rune(letter[0] & 0x1f))
-	}
-	if letter, ok := strings.CutPrefix(key, "M-"); ok && len(letter) == 1 {
-		return "\x1b" + letter
-	}
-	return key
 }
 
 // ShiftClick is Click with Shift held.

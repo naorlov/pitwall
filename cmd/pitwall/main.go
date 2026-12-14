@@ -74,6 +74,7 @@ const usage = `usage: pitwall [<session id> | --resume [<session id>]]
        pitwall replies dismiss [--session <session id>] <question>
        pitwall later add
        pitwall revisions --json [--side base|source] <repo>
+       pitwall screen [--session <session id>] [--size <columns>x<rows>] [--tab <tab>] [--keys <key>,...] [--ansi]
        pitwall range [--session <session id>] [--default] [--base <revision>] [--source <revision>] [--exact|--fork] [--swap] <repo>
 
 Shows an agent session's live status, plans, changes and ideas put off for later, and takes
@@ -141,6 +142,11 @@ follows the session whose status was written last.
                 too, as /base, /source, /scope branch exact|default and Ctrl+R in their menu do:
                 --default first goes back to the defaults, --exact compares the two ends and
                 --fork from where the source forked, and --swap, last, swaps base and source
+  screen        print the session's pane as it would draw it, 100x30 unless --size, on --tab, after the
+                keys pressed in turn, named as tmux names them (M-p, C-b, S-Down, Enter) or Rex does
+                (alt+p, ctrl+b, shift+down, enter), any other name typed; with --ansi in colour. It
+                runs on a copy of the session's project folder, so it changes nothing, sends nothing
+                typed, and syncs no Google Doc; widgets do run, to show their output
   gdoc login    sign in to Google, through your own Google Cloud project's OAuth client, for /gdoc
   -h, --help    show this`
 
@@ -258,6 +264,8 @@ func run(args []string) int {
 		}
 	case "range":
 		return rangeCommand(args[1:])
+	case "screen":
+		return screenCommand(args[1:])
 	case "gdoc":
 		if code, ok := gdocCommand(args[1:]); ok {
 			return code

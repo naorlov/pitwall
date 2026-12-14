@@ -260,6 +260,23 @@ Past 4 MB the file moves to `.profile.old`. `PITWALL_PROFILE` names another file
 it. `PITWALL_PPROF=localhost:6060` also serves Go's profiles there, for
 `go tool pprof http://localhost:6060/debug/pprof/profile?seconds=10`.
 
+## Debugging the pane
+
+`pitwall screen` prints a session's pane as it would draw it, without a terminal, so an agent can see
+what the user sees without driving the user's pane:
+
+```
+pitwall screen --session <session id> --size 100x30 --tab plan --keys ctrl+b,down
+```
+
+The keys are pressed in turn, named as tmux names them (`M-p`, `C-b`, `S-Down`, `Enter`) or as Rex
+does (`alt+p`, `ctrl+b`, `shift+down`, `enter`); any other name is typed. The screen is printed once
+what the pane reads in the background has come in, such as the changes and each widget's first run,
+or after 2 s; `--ansi` keeps its colours. It runs on a copy of the session's project folder and the
+state dir's settings, removed after, so it changes nothing there; Enter sends nothing typed on the
+input line, and no Google Doc is synced. Widgets do run, to show their output, and reading the
+changes may write git objects into the repo, as the pane does.
+
 ## Replies
 
 A request that only asks for information, such as why the tests are slow, gets its reply in the

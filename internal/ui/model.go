@@ -107,8 +107,10 @@ type Model struct {
 	centredScrolling bool
 	reviewInStatus   bool
 	notifyLevel      string
-	notifiedStatus   *status.Status
-	notifiedState    string
+	// Drawn for `pitwall screen`: Enter sends nothing typed on the input line, neither request nor command.
+	headless       bool
+	notifiedStatus *status.Status
+	notifiedState  string
 	// The questions replied to at the last read, to notify of a new reply; nil before the first.
 	notifiedReplies map[string]bool
 	// The key of the selected line in the status, kept by its text.

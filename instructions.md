@@ -17,7 +17,8 @@ folds them. Show it in a pane beside yours with `~/.claude/bin/pitwall <session 
 in Rex, `rex split -b "$REX_BLOCK" --split=right -- ~/.claude/bin/pitwall <session id>`, then
 give it two thirds of the width with `rex api call session.resize_pane` (`direction` horizontal,
 `before_block_id` your block, `after_block_id` the one split returned, `ratio` 0.33, and the
-`session_id` from `rex whoami --json`); split's `--ratio` is ignored.
+`session_id` from `rex whoami --json`); split's `--ratio` is ignored. To see what the pane shows, run `~/.claude/bin/pitwall screen`, with `--tab` and `--keys`,
+rather than drive the user's pane.
 
 Once the file exists, the `pitwall-gate` Stop hook won't let a turn that used tools end until
 the file is rewritten after the turn's last tool call (reading files doesn't count). What the
