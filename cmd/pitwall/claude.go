@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/rand"
 	"fmt"
 	"os"
@@ -20,14 +21,19 @@ const startedClaudePrompt = hooks.PaneIsTherePrompt + " " +
 	"Keep the status file updated as the Live session status section of ~/.claude/CLAUDE.md describes, starting with your first reply. " +
 	hooks.PaneTypesRequestsPrompt
 
-// startAgent starts program, Claude Code or Kimi Code as agent names it, in dir in a pseudo-terminal:
-// on a new session with resume "", else on the session resume names, ui.ResumeLastSession for the
-// directory's last. It returns the session it was started on; for a new Kimi, which can't be given an
-// id beforehand, agents.KimiPendingSessionID until its session appears.
+// startAgent starts program, Claude Code, Kimi Code or pi as agent names it, in dir in a
+// pseudo-terminal: on a new session with resume "", else on the session resume names,
+// ui.ResumeLastSession for the directory's last. It returns the session it was started on; for a new
+// Kimi, which can't be given an id beforehand, agents.KimiPendingSessionID until its session appears.
 func startAgent(agent, program, dir, resumeSessionID string) (*childterm.Child, string, error) {
 	sessionID := agents.KimiPendingSessionID
 	var args []string
 	switch {
+	case agent == "pi":
+		var err error
+		if sessionID, args, err = piArgs(dir, resumeSessionID); err != nil {
+			return nil, "", err
+		}
 	case agent == "kimi" && resumeSessionID == ui.ResumeLastSession:
 		args = []string{"--continue"}
 	case agent == "kimi" && resumeSessionID != "":
@@ -54,12 +60,37 @@ func startAgent(agent, program, dir, resumeSessionID string) (*childterm.Child, 
 			cmd.Env = append(cmd.Env, variable)
 		}
 	}
-	cmd.Env = append(cmd.Env, "TERM=xterm-256color", state.PanePastesRequestsVariable+"=1")
+	cmd.Env = append(cmd.Env, "TERM=xterm-256color")
+	// pi's extension takes the requests from the inbox itself, and wakes pi with them.
+	if agent != "pi" {
+		cmd.Env = append(cmd.Env, state.PanePastesRequestsVariable+"=1")
+	}
 	child, err := childterm.Start(cmd, 80, 24)
 	if err != nil {
 		return nil, "", err
 	}
 	return child, sessionID, nil
+}
+
+// piArgs are pi's arguments for the session resume names, as startAgent takes it. pi resumes a
+// session in the directory it was started in, so one resumed in another directory, as /cd asks, is
+// forked there under the same id, which keeps its status.
+func piArgs(dir, resumeSessionID string) (string, []string, error) {
+	prompt := []string{"--append-system-prompt", hooks.PaneIsTherePrompt}
+	switch resumeSessionID {
+	case "":
+		sessionID := newSessionID()
+		return sessionID, append([]string{"--session-id", sessionID}, prompt...), nil
+	case ui.ResumeLastSession:
+		if resumeSessionID = agents.LastPiSessionIn(dir); resumeSessionID == "" {
+			return "", nil, fmt.Errorf("no pi session to resume in %s", dir)
+		}
+	}
+	file := cmp.Or(agents.PiSessionFile(resumeSessionID), resumeSessionID)
+	if cwd := agents.PiSessionCwd(resumeSessionID); cwd != "" && cwd != dir {
+		return resumeSessionID, append([]string{"--fork", file, "--session-id", resumeSessionID}, prompt...), nil
+	}
+	return resumeSessionID, append([]string{"--session", file}, prompt...), nil
 }
 
 func newSessionID() string {

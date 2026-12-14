@@ -121,6 +121,17 @@ func IsPiSession(sessionID string) bool {
 	return strings.TrimSpace(string(text)) == "pi"
 }
 
+// SessionAgent is the agent the session is of: claude, kimi or pi.
+func SessionAgent(sessionID string) string {
+	switch {
+	case IsPiSession(sessionID):
+		return "pi"
+	case IsKimiSession(sessionID):
+		return "kimi"
+	}
+	return "claude"
+}
+
 // PiProcessRecordsDir holds the extension's record of each running pi, <pid>.json, which it removes as pi
 // ends.
 func PiProcessRecordsDir() string { return filepath.Join(selfupdate.RuntimeDir(), "pi") }
@@ -193,14 +204,40 @@ func PiSessionFile(sessionID string) string {
 	return lastWritten(globIn(filepath.Join(PiAgentDir(), "sessions"), filepath.Join("*", "*_"+sessionID+".jsonl")))
 }
 
+// PiSessionFilesIn are the files of the pi sessions whose working directory is dir.
+func PiSessionFilesIn(dir string) []string { return globIn(piSessionsDir(dir), "*.jsonl") }
+
+// PiSessionIDOf is the id of the session kept in file, named <time>_<id>.jsonl.
+func PiSessionIDOf(file string) string {
+	_, id, _ := strings.Cut(strings.TrimSuffix(filepath.Base(file), ".jsonl"), "_")
+	return id
+}
+
+// PiSessionName is the name the session in file was last given, with /name or otherwise.
+func PiSessionName(file string) string {
+	data, _ := os.ReadFile(file)
+	name := ""
+	for _, line := range bytes.Split(data, []byte("\n")) {
+		if !bytes.Contains(line, []byte(`"session_info"`)) {
+			continue
+		}
+		var info struct {
+			Type string `json:"type"`
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(line, &info) == nil && info.Type == "session_info" {
+			name = info.Name
+		}
+	}
+	return withoutControlCharacters(name)
+}
+
 // LastPiSessionIn is the pi session last written to in dir, which `pi --continue` would resume.
 func LastPiSessionIn(dir string) string {
-	latest := lastWritten(globIn(piSessionsDir(dir), "*.jsonl"))
-	if latest == "" {
-		return ""
+	if latest := lastWritten(PiSessionFilesIn(dir)); latest != "" {
+		return PiSessionIDOf(latest)
 	}
-	_, id, _ := strings.Cut(strings.TrimSuffix(filepath.Base(latest), ".jsonl"), "_")
-	return id
+	return ""
 }
 
 // PiSessionCwd is the directory the session file's header names.

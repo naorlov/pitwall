@@ -54,11 +54,11 @@ func (t lineFeedAsIndWriter) Write(p []byte) (int, error) {
 }
 
 const usage = `usage: pitwall [<session id> | --resume [<session id>]]
-       pitwall claude|kimi [--resume [<session id>]]
+       pitwall claude|kimi|pi [--resume [<session id>]]
        pitwall sessions [--all] [--json]
        pitwall update
-       pitwall gate [--agent claude|kimi]
-       pitwall start [--agent claude|kimi]
+       pitwall gate [--agent claude|kimi|pi]
+       pitwall start [--agent claude|kimi|pi]
        pitwall statusline [-- <command>]
        pitwall inbox-wait <session id>
        pitwall queue [--session <session id>] [--old] [--range <base>..<source>] [--line-text <text>] <file>:<line>[-<line>]
@@ -78,17 +78,18 @@ const usage = `usage: pitwall [<session id> | --resume [<session id>]]
        pitwall range [--session <session id>] [--default] [--base <revision>] [--source <revision>] [--exact|--fork] [--swap] <repo>
 
 Shows an agent session's live status, plans, changes and ideas put off for later, and takes
-requests for it. With no session id, inside Rex it follows the Claude Code or Kimi Code session
-in another pane of its tab; in tmux, the Claude Code in another pane of
+requests for it. With no session id, inside Rex it follows the Claude Code, Kimi Code or pi
+session in another pane of its tab; in tmux, the Claude Code in another pane of
 its window. With none beside it, it starts Claude Code itself, in the working directory, or Kimi
 Code when only kimi is on the PATH, and shows the agent's own screen in a tab named after it; the
-agent ends with the pane, and /agent puts the other in its place. With neither on the PATH, it
-follows the session whose status was written last.
+agent ends with the pane, and /agent puts another in its place. It starts pi only when asked. With
+neither on the PATH, it follows the session whose status was written last.
 
-  <session id>  follow that session: a Claude Code session id, or Kimi Code's session_<uuid>
+  <session id>  follow that session: a Claude Code or pi session id, or Kimi Code's session_<uuid>
   --resume      start Claude Code itself on the working directory's last session; with a session
                 id, start that session's agent on it, in the directory it last worked in
-  claude, kimi  start that agent itself, on a new session or, with --resume, the directory's last
+  claude, kimi, pi
+                start that agent itself, on a new session or, with --resume, the directory's last
                 or the one named
   sessions      print the working directory's past sessions, newest first, to resume: tab-separated,
                 or in columns on a terminal, or as JSON; --all adds those whose agent's record isn't here
@@ -164,20 +165,16 @@ func run(args []string) int {
 			return view("", "claude", ui.ResumeLastSession)
 		}
 		if len(args) == 2 {
-			agent := "claude"
-			if agents.IsKimiSession(args[1]) {
-				agent = "kimi"
-			}
-			return view("", agent, args[1])
+			return view("", agents.SessionAgent(args[1]), args[1])
 		}
-	case "claude", "kimi":
+	case "claude", "kimi", "pi":
 		switch {
 		case len(args) == 1:
 			return view("", args[0], "")
 		case len(args) == 2 && args[1] == "--resume":
 			return view("", args[0], ui.ResumeLastSession)
 		case len(args) == 3 && args[1] == "--resume":
-			if agents.IsKimiSession(args[2]) != (args[0] == "kimi") {
+			if agents.SessionAgent(args[2]) != args[0] {
 				fmt.Fprintf(os.Stderr, "pitwall: %s is no %s session\n", args[2], args[0])
 				return 2
 			}

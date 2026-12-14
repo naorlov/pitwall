@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"pitwall/internal/agents"
 	"pitwall/internal/changes"
 	"pitwall/internal/gdoc"
 	"pitwall/internal/later"
@@ -928,10 +929,15 @@ func (m *Model) run(command string) {
 	case "/gdoc-comments":
 		m.showGdocComments()
 	case "/cd", "/rename":
+		if _, isPi := m.agent.(*agents.PiProcess); isPi {
+			m.line.Clear()
+			m.piCdOrRename(command, strings.TrimSpace(strings.TrimPrefix(typed, command)))
+			return
+		}
 		m.typeToClaude(typed)
 	case "/sessions":
 		m.openSessionPicker()
-	case "/agent claude", "/agent kimi":
+	case "/agent claude", "/agent kimi", "/agent pi":
 		m.line.Clear()
 		to := agentSwitch{agent: strings.TrimPrefix(command, "/agent ")}
 		if slices.Contains(strings.Fields(typed), "--resume") {

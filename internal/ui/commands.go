@@ -163,13 +163,14 @@ func SlashCommands(c CommandContext) []Command {
 	if c.HasStartedAgent && !c.ClaudeShown {
 		found = append(found, Command{"/claude", "Switch to " + agent + "'s own screen; there, Ctrl+K hands it every key"})
 	}
-	// /cd and /rename are typed into Claude Code as its own commands, which Kimi Code hasn't.
-	if c.HasStartedAgent && agent == "Claude" {
-		found = append(found, Command{"/cd", "Move Claude to another directory: /cd ~/src/app"}, Command{"/rename", "Rename the session: /rename fix the build"})
+	// Kimi Code has no commands for these.
+	if c.HasStartedAgent && (agent == "Claude" || agent == "pi") {
+		found = append(found, Command{"/cd", "Move " + agent + " to another directory: /cd ~/src/app"}, Command{"/rename", "Rename the session: /rename fix the build"})
 	}
 	if c.CanSwitchAgent {
 		found = append(found, Command{"/agent claude", "End " + agent + " and start Claude Code in its place; --resume for the directory's last session"},
-			Command{"/agent kimi", "End " + agent + " and start Kimi Code in its place; --resume for the directory's last session"})
+			Command{"/agent kimi", "End " + agent + " and start Kimi Code in its place; --resume for the directory's last session"},
+			Command{"/agent pi", "End " + agent + " and start pi in its place; --resume for the directory's last session"})
 	}
 	found = append(found, Command{"/sessions", "List this directory's past sessions, to take one up in " + agent + "'s place"})
 	if !c.PlanShown && !c.ArtifactsShown && !c.ChangesShown && !c.LaterShown && !c.RepliesShown {
@@ -422,7 +423,7 @@ func CommandArguments(c CommandContext, command string) (arguments []Command, ne
 		add("branch exact", "The branch against its base itself, not where it forked", false)
 		add("branch default", "The branch with its base and source back to the defaults", false)
 		next = string(changes.Scopes[(slices.Index(changes.Scopes, changes.Scope(c.ChangesScope))+1)%len(changes.Scopes)])
-	case "/agent claude", "/agent kimi":
+	case "/agent claude", "/agent kimi", "/agent pi":
 		add("--resume", "Take up the directory's last session", false)
 	case "/gdoc-mode":
 		add("edit", "Write the agent's edits into the Doc", false)

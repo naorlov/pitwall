@@ -20,7 +20,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// NewWithAgent is the pane for the agent, claude or kimi, pitwall started itself, as child, on the
+// NewWithAgent is the pane for the agent, claude, kimi or pi, pitwall started itself, as child, on the
 // session of the status file at path: the pane follows that process, whichever session it moves to.
 func NewWithAgent(path string, child *childterm.Child, agent string) *Model {
 	m := newModel(path, agentProcess(agent, path, child))
@@ -51,13 +51,16 @@ func (m *Model) StartedAgent() *childterm.Child { return m.claude }
 
 func agentProcess(agent, path string, child *childterm.Child) agents.Process {
 	sessionID := state.SessionIDOf(path)
-	if agent == "kimi" {
+	switch agent {
+	case "kimi":
 		return agents.KimiProcessOf(sessionID, child.PID())
+	case "pi":
+		return agents.PiProcessOf(sessionID, child.PID())
 	}
 	return agents.ClaudeProcessOf(sessionID, child.PID())
 }
 
-// AgentStarter starts agent, claude or kimi, in dir, on a new session with resume "", else on the
+// AgentStarter starts agent, claude, kimi or pi, in dir, on a new session with resume "", else on the
 // session resume names, ResumeLastSession for its last there; and returns it with the session it is on.
 type AgentStarter func(agent, dir, resumeSessionID string) (*childterm.Child, string, error)
 
@@ -89,6 +92,27 @@ func (m *Model) switchAgent(to agentSwitch) {
 	m.agent = agentProcess(to.agent, path, child)
 	m.openSession(path)
 	m.tab = "Claude"
+}
+
+// piCdOrRename does /cd and /rename for pi: its /name renames the session, and, having no command
+// to change directory, it is started again in the new one on the same session.
+func (m *Model) piCdOrRename(command, argument string) {
+	if command == "/rename" {
+		m.typeToClaude("/name " + argument)
+		return
+	}
+	dir := argument
+	if home, _ := os.UserHomeDir(); dir == "~" || strings.HasPrefix(dir, "~/") {
+		dir = filepath.Join(home, strings.TrimPrefix(dir, "~"))
+	}
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(m.workingDirectory(), dir)
+	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		m.switchError = "/cd: no directory " + dir
+		return
+	}
+	m.askToSwitchAgent(agentSwitch{agent: "pi", resumeSessionID: m.sessionID(), dir: dir})
 }
 
 // workingDirectory is the directory the session last worked in, else the pane's.
@@ -256,7 +280,7 @@ func (m *Model) claudeNotice() string {
 	return ""
 }
 
-var agentNames = map[string]string{"claude": "Claude", "kimi": "Kimi"}
+var agentNames = map[string]string{"claude": "Claude", "kimi": "Kimi", "pi": "pi"}
 
 // askToSwitchAgent switches to the agent /agent named or the session /sessions picked, after asking
 // while the one running is in the middle of a turn or another process has that session open.
@@ -273,9 +297,9 @@ func (m *Model) askToSwitchAgent(to agentSwitch) {
 // a message typed while it works, so only a dialog holding the keys, or the user typing to Claude,
 // holds them back. A Kimi the pane started takes them as the first prompt that opens its session, once
 // its input shows, empty. No key goes to an agent asking whether to trust its folder: Claude Code's
-// cursor starts on the choice that exits.
+// cursor starts on the choice that exits. pi's extension takes the requests itself.
 func (m *Model) typeQueuedRequests() {
-	if m.claude == nil || m.keysHandedToClaude || m.trustAsked {
+	if _, isPi := m.agent.(*agents.PiProcess); m.claude == nil || m.keysHandedToClaude || m.trustAsked || isPi {
 		return
 	}
 	kimiInput, atKimisFirstPrompt := "", false

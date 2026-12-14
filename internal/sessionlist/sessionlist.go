@@ -18,7 +18,7 @@ import (
 
 type Session struct {
 	ID string
-	// Agent is "claude" or "kimi".
+	// Agent is "claude", "kimi" or "pi".
 	Agent      string
 	Title      string
 	LastActive time.Time
@@ -33,8 +33,8 @@ type Session struct {
 	QuestionCount int
 }
 
-// In lists the sessions whose working directory is dir, newest first: every Claude Code and Kimi Code
-// session this machine has a record of there, and with all, the sessions of dir's project whose folder
+// In lists the sessions whose working directory is dir, newest first: every Claude Code, Kimi Code and
+// pi session this machine has a record of there, and with all, the sessions of dir's project whose folder
 // says they started in dir but whose record isn't here.
 func In(dir string, all bool) []Session {
 	var found []Session
@@ -53,6 +53,13 @@ func In(dir string, all bool) []Session {
 		}
 		found = append(found, Session{ID: id, Agent: "kimi", Title: kimiState.Title, Resumable: true,
 			LastActive: time.UnixMilli(cmp.Or(kimiState.UpdatedAt, kimiState.CreatedAt))})
+	}
+	for _, file := range agents.PiSessionFilesIn(dir) {
+		session := Session{ID: agents.PiSessionIDOf(file), Agent: "pi", Title: agents.PiSessionName(file), Resumable: true}
+		if info, err := os.Stat(file); err == nil {
+			session.LastActive = info.ModTime()
+		}
+		found = append(found, session)
 	}
 	if all {
 		found = append(found, unresumable(dir, found)...)
@@ -81,10 +88,7 @@ func unresumable(dir string, found []Session) []Session {
 		if state.StartDir(statusFile) != dir || slices.ContainsFunc(found, func(s Session) bool { return s.ID == id }) {
 			continue
 		}
-		session := Session{ID: id, Agent: "claude"}
-		if agents.IsKimiSession(id) {
-			session.Agent = "kimi"
-		}
+		session := Session{ID: id, Agent: agents.SessionAgent(id)}
 		if info, err := os.Stat(statusFile); err == nil {
 			session.LastActive = info.ModTime()
 		}
