@@ -87,6 +87,27 @@ else
     echo "Claude Code not found; install the plugins later with: claude plugin install pitwall-inbox@pitwall pitwall-request-view@pitwall"
 fi
 
+# Kimi Code and pi read an AGENTS.md, which has no imports, so it is a link to the instructions
+# when it can be, and otherwise keeps a copy between markers that every install rewrites.
+link_instructions() {
+    AGENTS_FILE=$1 INSTRUCTIONS=$dir/instructions.md python3 - <<'EOF'
+import os
+import re
+from pathlib import Path
+
+agents, instructions = Path(os.environ["AGENTS_FILE"]), Path(os.environ["INSTRUCTIONS"])
+if not agents.exists() or (agents.is_symlink() and agents.resolve().name == "instructions.md"):
+    agents.unlink(missing_ok=True)
+    agents.parent.mkdir(parents=True, exist_ok=True)
+    agents.symlink_to(instructions)
+else:
+    marked = f"<!-- pitwall -->\n{instructions.read_text().strip()}\n<!-- /pitwall -->"
+    current = agents.read_text()
+    updated, replaced = re.subn(r"<!-- pitwall -->.*?<!-- /pitwall -->", lambda _: marked, current, flags=re.S)
+    agents.write_text(updated if replaced else current.rstrip("\n") + "\n\n" + marked + "\n")
+EOF
+}
+
 if command -v kimi >/dev/null; then
     PITWALL_CLONE_DIR=$dir KIMI_VERSION=$(kimi --version 2>/dev/null) python3 - <<'EOF'
 import os
@@ -122,20 +143,81 @@ if "pitwall-gate.py" not in text and "pitwall' gate" not in text:
     with config.open("a") as file:
         file.write(("" if text.endswith("\n") or not text else "\n") + block)
     print("Kimi Code sessions started from now on run pitwall's hooks.")
-
-# AGENTS.md has no imports, so it is a link to the instructions when it can be, and otherwise
-# keeps a copy between markers that every install rewrites.
-agents = kimi_dir / "AGENTS.md"
-instructions = Path(clone) / "instructions.md"
-if not agents.exists() or (agents.is_symlink() and agents.resolve().name == "instructions.md"):
-    agents.unlink(missing_ok=True)
-    agents.symlink_to(instructions)
-else:
-    marked = f"<!-- pitwall -->\n{instructions.read_text().strip()}\n<!-- /pitwall -->"
-    current = agents.read_text()
-    updated, replaced = re.subn(r"<!-- pitwall -->.*?<!-- /pitwall -->", lambda _: marked, current, flags=re.S)
-    agents.write_text(updated if replaced else current.rstrip("\n") + "\n\n" + marked + "\n")
 EOF
+    link_instructions "${KIMI_CODE_HOME:-$HOME/.kimi-code}/AGENTS.md"
+fi
+
+# pi has no hook config: pitwall's extension asks the hooks, installed as a pi package from the
+# clone, so the extension and the binary it runs stay the same version.
+if command -v pi >/dev/null; then
+    pi install "$dir" >/dev/null
+    PITWALL_CLONE_DIR=$dir PI_VERSION=$(pi --version 2>/dev/null) python3 - <<'PI'
+import json
+import os
+import re
+import tomllib
+from pathlib import Path
+
+clone = Path(os.environ["PITWALL_CLONE_DIR"])
+pi_dir = Path(os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".pi" / "agent")
+kimi_dir = Path(os.environ.get("KIMI_CODE_HOME") or Path.home() / ".kimi-code")
+# The version pitwall's extension was tested with: pi's extension API changes often.
+TESTED_VERSION = (1, 10, 0)
+
+found = re.search(r"(\d+)\.(\d+)\.(\d+)", os.environ.get("PI_VERSION", ""))
+if found and tuple(int(part) for part in found.groups()) > TESTED_VERSION:
+    print(f"pitwall was tested with pi {'.'.join(map(str, TESTED_VERSION))}; if pi sessions stop showing in the pane, a newer pi changed its extension API.")
+
+
+def read_json(path: Path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def update_json(path: Path, change) -> None:
+    """Applies change to the file's object, or to a new one when there is no file; a file that isn't
+    a JSON object is left alone."""
+    current = read_json(path) if path.exists() else {}
+    if isinstance(current, dict) and change(current):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(current, indent=2) + "\n")
+
+
+# pi's kimi-coding provider uses the Kimi Code subscription, and signs in on kimi.com unless told
+# otherwise; Kimi Code's own config knows the account's region.
+try:
+    kimi_provider = tomllib.loads((kimi_dir / "config.toml").read_text())["providers"]["managed:kimi-code"]
+except (OSError, ValueError, KeyError, TypeError):
+    kimi_provider = {}
+base_url = kimi_provider.get("base_url") if isinstance(kimi_provider, dict) else None
+
+
+def set_kimi_base_url(models: dict) -> bool:
+    provider = models.setdefault("providers", {}).setdefault("kimi-coding", {})
+    if not isinstance(provider, dict) or provider.get("baseUrl"):
+        return False
+    provider["baseUrl"] = base_url
+    return True
+
+
+if base_url:
+    update_json(pi_dir / "models.json", set_kimi_base_url)
+
+
+def set_default_provider(settings: dict) -> bool:
+    if "defaultProvider" in settings:
+        return False
+    settings["defaultProvider"] = "kimi-coding"
+    return True
+
+
+update_json(pi_dir / "settings.json", set_default_provider)
+if "kimi-coding" not in (read_json(pi_dir / "auth.json") or {}):
+    print("pi runs on your Kimi Code subscription once signed in: run pi, then /login kimi-coding")
+PI
+    link_instructions "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/AGENTS.md"
 fi
 
 # Sessions from before session folders keep their files side by side in the state dir, as <id>.md.

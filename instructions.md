@@ -193,3 +193,8 @@ the status file is your todo list. `CreateGoal` switches you to auto mode, where
 list and skip the status file and the plan for review. Before changing code for a new task, write a
 plan for review as above and wait for its approval. Auto mode still allows this; it blocks only
 AskUserQuestion, so put questions under Waiting on you.
+
+In pi, your session id and the status file's absolute path are in the message pitwall's extension
+gave you as the session started: write to that path. Requests arrive on their own, as a message that
+starts a turn while you are idle and joins the turn while you work; nothing needs to wait for them.
+The gate's reasons for holding a turn arrive the same way, as a message once the turn would end.

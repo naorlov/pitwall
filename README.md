@@ -55,6 +55,15 @@ AGENTS.md of your own, keeps a copy of the instructions in it between `<!-- pitw
 which every run rewrites. Kimi Code sessions started afterwards get a status file from their first
 prompt. See [Kimi Code](#kimi-code) for what differs from Claude Code.
 
+With [pi](https://pi.dev) on your PATH, the script installs this repo's clone as a pi package
+(`pi install`; elsewhere `pi install git:github.com/naorlov/pitwall`), whose extension, `pi/pitwall.ts`,
+asks pitwall's hooks and wakes an idle pi with what you type in the pane. It links
+`~/.pi/agent/AGENTS.md` to `instructions.md` as for Kimi Code, and makes pi's default provider
+`kimi-coding`, your Kimi Code subscription, unless you chose one. Sign pi in to it once with
+`/login kimi-coding`. The extension points the sign-in, and the script points `kimi-coding` in
+`~/.pi/agent/models.json`, at the region (kimi.com or kimi.ai) Kimi Code's own config names. The pane
+starts pi only when asked, with `pitwall pi` or `/agent pi`.
+
 Then ask the agent to "watch the status" and open the pane beside it, for example
 `tmux split-window -h pitwall <session id>`. With no session ID, inside Rex the viewer follows
 the Claude Code or Kimi Code running in another pane of its tab (of several, the one whose
@@ -753,7 +762,7 @@ for the end-of-turn check and for waking an idle session with a request.
 | --- | --- | --- | --- |
 | Claude Code | works | Stop hook | `pitwall-inbox` plugin |
 | Kimi Code | works, 2.9.0 and newer | Stop hook | when the pane started it, by pasting the request into its input |
-| [pi](https://github.com/earendil-works/pi) | next | extension on `agent_before_settle` | the extension sends the request as a message |
+| [pi](https://github.com/earendil-works/pi) | works, 1.10.0 | extension on `agent_before_settle` | the extension sends the request as a message |
 | [opencode](https://github.com/anomalyco/opencode) | after pi | no hook can stop a turn ending; the plugin re-prompts the agent on `session.idle` | plugin on `session.idle` |
 | Codex | after opencode | Stop hook | no way yet |
 
@@ -930,6 +939,13 @@ tests, the changes package's slowest, a run takes about twelve:
 
 ```sh
 go test ./...
+```
+
+The pi extension's tests run it against a stub `pitwall`, and `tests/test_pi.py` runs the real pi
+against a fake model it serves, so it needs no sign-in; it is skipped without pi on the PATH:
+
+```sh
+node --test pi/pitwall.test.ts
 ```
 
 `tests/test_viewer.py` runs the viewer inside tmux as an `xterm-256color` terminal, for what only a
