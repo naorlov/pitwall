@@ -192,11 +192,16 @@ func denyWhilePaused(path string, stdout io.Writer) bool {
 	if !state.Exists(state.SessionFile(path, "pause")) {
 		return false
 	}
-	agents.WriteJSON(stdout, map[string]any{"hookSpecificOutput": map[string]string{
-		"permissionDecision":       "deny",
-		"permissionDecisionReason": "The user paused this session from the pitwall pane. Make no more tool calls, and end your turn now.",
-	}})
+	denyToolCall(stdout, "The user paused this session from the pitwall pane. Make no more tool calls, and end your turn now.")
 	return true
+}
+
+// denyToolCall names the hook event because Claude Code rejects a hookSpecificOutput without one, and
+// then runs the call it was told to deny.
+func denyToolCall(stdout io.Writer, reason string) {
+	agents.WriteJSON(stdout, map[string]any{"hookSpecificOutput": map[string]string{
+		"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason,
+	}})
 }
 
 // denyToolCallsBeforeStatusRewrite denies every tool call but a read or a status write, once requests were delivered after
@@ -213,12 +218,9 @@ func denyToolCallsBeforeStatusRewrite(agent agents.Agent, input agents.HookInput
 	if written, err := os.Stat(path); err != nil || !delivered.ModTime().After(written.ModTime()) {
 		return false
 	}
-	agents.WriteJSON(stdout, map[string]any{"hookSpecificOutput": map[string]string{
-		"permissionDecision": "deny",
-		"permissionDecisionReason": fmt.Sprintf("Requests from the pane reached you after your last write to the live status file %s. "+
-			"Rewrite it first: take the answered questions out of Waiting on you, and add, change or tick the steps "+
-			"the requests settle; put the reply to a request that only asks for information in replies.md. Then carry on.", path),
-	}})
+	denyToolCall(stdout, fmt.Sprintf("Requests from the pane reached you after your last write to the live status file %s. "+
+		"Rewrite it first: take the answered questions out of Waiting on you, and add, change or tick the steps "+
+		"the requests settle; put the reply to a request that only asks for information in replies.md. Then carry on.", path))
 	return true
 }
 
@@ -242,11 +244,8 @@ func denyBuiltinTaskTrackingTools(agent agents.Agent, input agents.HookInput, pa
 	if !agent.BuiltinTaskTrackingTools()[input.ToolName] {
 		return
 	}
-	agents.WriteJSON(stdout, map[string]any{"hookSpecificOutput": map[string]string{
-		"permissionDecision": "deny",
-		"permissionDecisionReason": fmt.Sprintf("Track the work in the live status file %s instead. For a new task, write a plan for "+
-			"review to %s/<name>.md and wait for its approval before changing code.", path, plans.PlansDir(path)),
-	}})
+	denyToolCall(stdout, fmt.Sprintf("Track the work in the live status file %s instead. For a new task, write a plan for "+
+		"review to %s/<name>.md and wait for its approval before changing code.", path, plans.PlansDir(path)))
 }
 
 // deliverInboxWithStatusWrite appends the queued requests to the result of a write to the status file.
