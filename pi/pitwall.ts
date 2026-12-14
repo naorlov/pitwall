@@ -59,6 +59,9 @@ export default function (pi: ExtensionAPI) {
 		const host = kimiCodeSetting('[providers."managed:kimi-code".oauth]', "oauth_host");
 		if (host) process.env.KIMI_CODE_OAUTH_HOST = host;
 	}
+	// A pi started as a pitwall subagent keeps a steps file of its parent's session and has no session,
+	// waiter or record of its own; the gate, given the variable, holds it to that file.
+	const isSubagent = Boolean(process.env.PITWALL_SUBAGENT_FILE);
 	let record = { sessionId: "", sessionFile: "", cwd: "", name: "", provider: "", state: "idle" };
 	let waiter: ChildProcess | undefined;
 	let waiterWanted = false;
@@ -66,6 +69,7 @@ export default function (pi: ExtensionAPI) {
 
 	const recordFile = () => join(processRecordsDir(), `${process.pid}.json`);
 	const updateRecord = (change: Partial<typeof record>) => {
+		if (isSubagent) return;
 		record = { ...record, ...change };
 		mkdirSync(processRecordsDir(), { recursive: true });
 		writeFileSync(recordFile() + ".writing", JSON.stringify(record));
@@ -102,6 +106,7 @@ export default function (pi: ExtensionAPI) {
 	};
 
 	pi.on("session_start", async (event, ctx) => {
+		if (isSubagent) return;
 		const sessionId = ctx.sessionManager.getSessionId();
 		updateRecord({
 			sessionId,

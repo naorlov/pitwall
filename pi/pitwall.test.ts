@@ -151,3 +151,21 @@ oauth_host = "https://auth.kimi.ai"
 		delete process.env.KIMI_CODE_OAUTH_HOST;
 	}
 });
+
+test("a pi started as a subagent has no session of its own, and its calls still go to the gate", async () => {
+	delete process.env.PITWALL_PANE_PASTES_REQUESTS;
+	process.env.PITWALL_SUBAGENT_FILE = "/state/session/agents/poc.md";
+	try {
+		stubPitwall({});
+		const { handlers, sent, ctx } = load();
+		await handlers.session_start({ reason: "startup" }, ctx);
+		await handlers.agent_start({}, ctx);
+		await handlers.tool_call({ toolName: "bash", input: { command: "make" } }, ctx);
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		assert.deepEqual(calls().map((call) => call.split(" ").slice(0, 3).join(" ")), ["gate --agent pi"]);
+		assert.equal(sent.length, 0);
+		assert.equal(existsSync(join(dir, "pitwall", "pi", `${process.pid}.json`)), false);
+	} finally {
+		delete process.env.PITWALL_SUBAGENT_FILE;
+	}
+});

@@ -199,3 +199,7 @@ In pi, your session id and the status file's absolute path are in the message pi
 gave you as the session started: write to that path. Requests arrive on their own, as a message that
 starts a turn while you are idle and joins the turn while you work; nothing needs to wait for them.
 The gate's reasons for holding a turn arrive the same way, as a message once the turn would end.
+pi has no subagent tool: to hand work off, start `pi -p '<brief>' </dev/null` in the background, with
+extensions on and `PITWALL_SUBAGENT_FILE` set to the absolute path of its file under `agents/`, which
+gives it no session of its own and holds it to that file. When it ends, queue its report back to you
+with `pitwall queue --session <your session id>`, which wakes you with it.

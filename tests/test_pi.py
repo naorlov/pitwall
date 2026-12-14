@@ -49,7 +49,7 @@ def fake_model():
     server.shutdown()
 
 
-def run_pi(tmp_path: Path, port: int, prompt: str) -> Path:
+def run_pi(tmp_path: Path, port: int, prompt: str, extra_env: dict[str, str] | None = None) -> Path:
     home, work = tmp_path / "home", tmp_path / "work"
     (home / ".pi" / "agent").mkdir(parents=True)
     work.mkdir()
@@ -59,7 +59,7 @@ def run_pi(tmp_path: Path, port: int, prompt: str) -> Path:
     }}}))
     env = {"PATH": "/usr/bin:/bin:" + str(Path(shutil.which("pi")).parent), "HOME": str(home),
            "XDG_RUNTIME_DIR": str(tmp_path / "run"), "XDG_STATE_HOME": str(tmp_path / "state"),
-           "PITWALL_BIN": str(pitwall_binary())}
+           "PITWALL_BIN": str(pitwall_binary()), **(extra_env or {})}
     subprocess.run(["pi", "-e", str(REPO / "pi" / "pitwall.ts"), "--model", "fake/m", "-p", prompt],
                    cwd=work, env=env, check=True, timeout=60, capture_output=True)
     return tmp_path / "state" / "pitwall"
@@ -80,6 +80,23 @@ def test_a_pi_session_gets_a_status_file_and_its_turn_continues_until_the_status
     # The bash call was work the status file wasn't rewritten after, so the turn went on with why.
     assert len(FakeModel.requests) == 3
     assert "is behind this turn's work" in json.dumps(FakeModel.requests[2][-1])
+
+
+def test_a_pi_subagent_is_held_to_its_steps_file_and_gets_no_session(tmp_path: Path, fake_model: int) -> None:
+    steps = tmp_path / "agents" / "poc.md"
+    steps.parent.mkdir()
+    steps.write_text("# Steps\n- [>] Build it\n")
+    FakeModel.replies = [
+        {"tool_calls": [{"index": 0, "id": "call_1", "type": "function",
+                         "function": {"name": "bash", "arguments": json.dumps({"command": "echo hi"})}}]},
+        {"content": "done"},
+    ]
+    state = run_pi(tmp_path, fake_model, "go", {"PITWALL_SUBAGENT_FILE": str(steps)})
+    assert not state.exists()
+    assert "live status file" not in json.dumps(FakeModel.requests[0])
+    assert len(FakeModel.requests) == 3
+    held = json.dumps(FakeModel.requests[2][-1])
+    assert "is behind your work" in held and "`Build it` is still [>]" in held
 
 
 def kimi_signed_in() -> bool:
