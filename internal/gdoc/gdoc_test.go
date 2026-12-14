@@ -1,0 +1,287 @@
+package gdoc
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestAMarkdownLineBecomesTheDocsTextWithItsStylesInUTF16Units(t *testing.T) {
+	line := ParseLine("## Plan: **ship** 🚀 [now](https://example.com) \\*really\\*")
+	if line.Heading != 2 || line.Text != "Plan: ship 🚀 now *really*" {
+		t.Fatalf("got %+v", line)
+	}
+	want := []Span{{Start: 6, End: 10, Bold: true}, {Start: 14, End: 17, Link: "https://example.com"}}
+	if !slices.Equal(line.Styles, want) {
+		t.Errorf("styles %+v, want %+v", line.Styles, want)
+	}
+	if got := ParseLine("- [x] done"); got.List != Checkbox || got.Text != "done" {
+		t.Errorf("checkbox: %+v", got)
+	}
+	if got := ParseLine("snake_case_name"); got.Text != "snake_case_name" {
+		t.Errorf("snake case: %q", got.Text)
+	}
+}
+
+func openTestDoc(t *testing.T, g *fakeGoogle) (*Client, string) {
+	t.Helper()
+	c := fakeClient(t, g)
+	file, err := Open(c, t.TempDir(), "https://docs.google.com/document/d/doc1/edit", testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c, file
+}
+
+func syncOrFail(t *testing.T, c *Client, file string, tell func(string)) {
+	t.Helper()
+	if err := Sync(c, file, testNow, tell); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func editArtifact(t *testing.T, file string, edit func(string) string) {
+	t.Helper()
+	text, _ := os.ReadFile(file)
+	os.WriteFile(file, []byte(edit(string(text))), 0o644)
+}
+
+func TestOpeningADocKeepsItAsAnArtifactInEditModeWhenYouOwnIt(t *testing.T) {
+	g := newFakeGoogle("#Team notes", "First point")
+	_, file := openTestDoc(t, g)
+	if filepath.Base(file) != "gdoc-team-notes.md" {
+		t.Errorf("file %s", file)
+	}
+	text, _ := os.ReadFile(file)
+	if string(text) != "# Team notes\n\nFirst point\n" {
+		t.Errorf("artifact %q", text)
+	}
+	docState, _ := ReadState(file)
+	if docState.ID != "doc1" || docState.Mode != ModeEdit || docState.Revision != "rev0" || !IsDoc(file) {
+		t.Errorf("state %+v", docState)
+	}
+
+	g.owned = false
+	_, other := openTestDoc(t, g)
+	if docState, _ := ReadState(other); docState.Mode != ModePropose {
+		t.Errorf("someone else's Doc opens in %s mode", docState.Mode)
+	}
+}
+
+func TestAnEditToAParagraphIsWrittenToTheDocKeepingItsHeading(t *testing.T) {
+	g := newFakeGoogle("#Team notes", "First point", "Second point")
+	c, file := openTestDoc(t, g)
+	editArtifact(t, file, func(text string) string { return strings.Replace(text, "# Team notes", "# Team notes, **revised**", 1) })
+	syncOrFail(t, c, file, nil)
+	if g.paragraphs()[0] != "Team notes, revised" || g.headings[0] != 1 || g.paragraphs()[1] != "First point" {
+		t.Errorf("Doc is %q %v", g.paragraphs(), g.headings)
+	}
+	text, _ := os.ReadFile(file)
+	base, _ := os.ReadFile(BaseFile(file))
+	if string(text) != g.markdown() || string(base) != g.markdown() {
+		t.Errorf("artifact %q, base %q", text, base)
+	}
+}
+
+func TestAddedAndRemovedLinesAddAndRemoveParagraphs(t *testing.T) {
+	g := newFakeGoogle("Intro", "Middle", "End")
+	c, file := openTestDoc(t, g)
+	editArtifact(t, file, func(string) string { return "Intro\n\nNew one\n\n# New heading\n\nMiddle\n" })
+	syncOrFail(t, c, file, nil)
+	if want := []string{"Intro", "New one", "New heading", "Middle"}; !slices.Equal(g.paragraphs(), want) {
+		t.Fatalf("Doc is %q, want %q", g.paragraphs(), want)
+	}
+	if !slices.Equal(g.headings, []int{0, 0, 1, 0}) {
+		t.Errorf("headings %v", g.headings)
+	}
+}
+
+func TestAnAddedListItemBecomesABullet(t *testing.T) {
+	g := newFakeGoogle("Shopping", "* milk")
+	c, file := openTestDoc(t, g)
+	editArtifact(t, file, func(text string) string { return strings.Replace(text, "* milk", "* milk\n* bread", 1) })
+	syncOrFail(t, c, file, nil)
+	if !slices.Equal(g.paragraphs(), []string{"Shopping", "milk", "bread"}) || !slices.Equal(g.bullets, []bool{false, true, true}) {
+		t.Errorf("Doc is %q %v", g.paragraphs(), g.bullets)
+	}
+}
+
+func TestSomeoneElsesEditComesIntoTheArtifactWithWhoMadeIt(t *testing.T) {
+	g := newFakeGoogle("Intro", "Middle")
+	c, file := openTestDoc(t, g)
+	g.edit(func(g *fakeGoogle) { g.text, g.editor = "Intro\nMiddle, edited by Bo\n", "Bo" })
+	syncOrFail(t, c, file, nil)
+	text, _ := os.ReadFile(file)
+	docState, _ := ReadState(file)
+	if !strings.Contains(string(text), "Middle, edited by Bo") || docState.LastEditor != "Bo" || docState.Revision != "rev1" {
+		t.Errorf("artifact %q, state %+v", text, docState)
+	}
+}
+
+func TestAnEditToAParagraphSomeoneElseChangedIsHandedToTheAgentAndTheRestIsWritten(t *testing.T) {
+	g := newFakeGoogle("Intro", "Middle", "End")
+	c, file := openTestDoc(t, g)
+	g.edit(func(g *fakeGoogle) { g.text = "Intro\nMiddle by Bo\nEnd\n" })
+	editArtifact(t, file, func(string) string { return "Intro\n\nMiddle by the agent\n\nThe end\n" })
+	var told []string
+	syncOrFail(t, c, file, func(request string) { told = append(told, request) })
+	if want := []string{"Intro", "Middle by Bo", "The end"}; !slices.Equal(g.paragraphs(), want) {
+		t.Errorf("Doc is %q, want %q", g.paragraphs(), want)
+	}
+	if len(told) != 1 || !strings.Contains(told[0], "Middle by Bo") || !strings.Contains(told[0], "Middle by the agent") {
+		t.Fatalf("told %q", told)
+	}
+	syncOrFail(t, c, file, func(request string) { told = append(told, request) })
+	if len(told) != 1 {
+		t.Errorf("the conflict was told again: %q", told)
+	}
+}
+
+func TestAWriteRefusedForANewerRevisionLeavesTheDocAndIsTriedAgain(t *testing.T) {
+	g := newFakeGoogle("Intro", "Middle")
+	c, file := openTestDoc(t, g)
+	editArtifact(t, file, func(string) string { return "Intro, edited\n\nMiddle\n" })
+	g.beforeWrite = func(g *fakeGoogle) { g.revision++ }
+	if err := Sync(c, file, testNow, nil); !errors.Is(err, ErrRevisionChanged) {
+		t.Fatalf("error %v", err)
+	}
+	if g.writes != 0 || g.paragraphs()[0] != "Intro" {
+		t.Errorf("the Doc was written: %q", g.paragraphs())
+	}
+	if docState, _ := ReadState(file); docState.Error == "" {
+		t.Error("the Doc's state doesn't say the write failed")
+	}
+	syncOrFail(t, c, file, nil)
+	if g.paragraphs()[0] != "Intro, edited" {
+		t.Errorf("the second try didn't write: %q", g.paragraphs())
+	}
+}
+
+func TestInProposeModeAnEditIsPostedOnceAsACommentAndTheDocIsLeftAlone(t *testing.T) {
+	g := newFakeGoogle("Intro", "Middle")
+	g.owned = false
+	c, file := openTestDoc(t, g)
+	editArtifact(t, file, func(string) string { return "Intro\n\nMiddle, as the agent would have it\n" })
+	syncOrFail(t, c, file, nil)
+	syncOrFail(t, c, file, nil)
+	if g.writes != 0 || g.paragraphs()[1] != "Middle" {
+		t.Errorf("the Doc was written: %q", g.paragraphs())
+	}
+	if len(g.comments) != 1 || g.comments[0].Quoted.Value != "Middle" || g.comments[0].Content != "Proposed: Middle, as the agent would have it" {
+		t.Fatalf("comments %+v", g.comments)
+	}
+	text, _ := os.ReadFile(file)
+	if !strings.Contains(string(text), "as the agent would have it") {
+		t.Errorf("the artifact lost the proposal: %q", text)
+	}
+
+	g.edit(func(g *fakeGoogle) { g.comments[0].Resolved = true })
+	syncOrFail(t, c, file, nil)
+	if docState, _ := ReadState(file); len(docState.Proposals) != 0 || len(docState.DeclinedProposals) != 1 || len(g.comments) != 1 {
+		t.Errorf("a resolved proposal: state %+v, comments %d", docState, len(g.comments))
+	}
+}
+
+func TestInProposeModeSomeoneElsesEditIsMergedIntoTheAgentsVersion(t *testing.T) {
+	g := newFakeGoogle("Intro", "Middle", "End")
+	g.owned = false
+	c, file := openTestDoc(t, g)
+	editArtifact(t, file, func(string) string { return "Intro by the agent\n\nMiddle\n\nEnd\n" })
+	syncOrFail(t, c, file, nil)
+	g.edit(func(g *fakeGoogle) { g.text = "Intro\nMiddle\nEnd by Bo\n" })
+	syncOrFail(t, c, file, nil)
+	text, _ := os.ReadFile(file)
+	if string(text) != "Intro by the agent\n\nMiddle\n\nEnd by Bo\n" {
+		t.Errorf("artifact %q", text)
+	}
+}
+
+func TestSwitchingToEditModeWritesThePendingProposalsAndResolvesTheirComments(t *testing.T) {
+	g := newFakeGoogle("Intro", "Middle")
+	g.owned = false
+	c, file := openTestDoc(t, g)
+	editArtifact(t, file, func(string) string { return "Intro\n\nMiddle, proposed\n" })
+	syncOrFail(t, c, file, nil)
+	if err := SetMode(file, ModeEdit); err != nil {
+		t.Fatal(err)
+	}
+	syncOrFail(t, c, file, nil)
+	if g.paragraphs()[1] != "Middle, proposed" || !g.comments[0].Resolved {
+		t.Errorf("Doc %q, comment %+v", g.paragraphs(), g.comments[0])
+	}
+}
+
+func TestTheDocsOwnCommentsAreKeptToShowButNotProposals(t *testing.T) {
+	g := newFakeGoogle("Intro")
+	c, file := openTestDoc(t, g)
+	g.comments = []Comment{{ID: "x", Content: "Too short"}}
+	g.comments[0].Author.DisplayName, g.comments[0].Quoted.Value = "Bo", "Intro"
+	g.edit(func(*fakeGoogle) {})
+	syncOrFail(t, c, file, nil)
+	docState, _ := ReadState(file)
+	if len(docState.Comments) != 1 || docState.Comments[0] != (DocComment{"Bo", "Intro", "Too short"}) {
+		t.Errorf("comments %+v", docState.Comments)
+	}
+}
+
+func TestAnExpiredAccessTokenIsRefreshedAndSaved(t *testing.T) {
+	g := newFakeGoogle("Intro")
+	c := fakeClient(t, g)
+	c.Credentials.AccessToken, c.Credentials.Expiry = "access-old", testNow.Add(-time.Hour)
+	c.Now = func() time.Time { return testNow }
+	var saved *Credentials
+	c.Save = func(creds *Credentials) error { saved = creds; return nil }
+	if _, err := c.RevisionID("doc1"); err != nil {
+		t.Fatal(err)
+	}
+	if g.refreshes != 1 || saved == nil || saved.AccessToken != "access1" {
+		t.Errorf("refreshes %d, saved %+v", g.refreshes, saved)
+	}
+	if _, err := (&Client{HTTP: c.HTTP, Endpoints: c.Endpoints}).RevisionID("doc1"); !errors.Is(err, ErrNotSignedIn) {
+		t.Errorf("without credentials: %v", err)
+	}
+}
+
+func TestAMergeTakesBothSidesChangesAndKeepsOursWhereTheyClash(t *testing.T) {
+	base := []string{"a", "b", "c", "d"}
+	merged, conflicts := merge3(base, []string{"a", "B", "c", "d"}, []string{"a", "b", "c", "D"})
+	if !slices.Equal(merged, []string{"a", "B", "c", "D"}) || len(conflicts) != 0 {
+		t.Errorf("merged %q, conflicts %v", merged, conflicts)
+	}
+	merged, conflicts = merge3(base, []string{"a", "ours", "c", "d"}, []string{"a", "theirs", "c", "d"})
+	if !slices.Equal(merged, []string{"a", "ours", "c", "d"}) || len(conflicts) != 1 {
+		t.Errorf("merged %q, conflicts %v", merged, conflicts)
+	}
+}
+
+func TestTheWatcherChecksTheDocShownOftenAndAnEditedOneAtOnce(t *testing.T) {
+	g := newFakeGoogle("Intro")
+	_, file := openTestDoc(t, g)
+	now := testNow.Add(10 * time.Second)
+	w := &Watcher{Now: func() time.Time { return now }}
+	if !w.due(file, true) || w.due(file, false) {
+		t.Error("10 seconds on, only the Doc shown is due")
+	}
+	editArtifact(t, file, func(text string) string { return text + "\nMore\n" })
+	if !w.due(file, false) {
+		t.Error("an edited Doc isn't due")
+	}
+}
+
+func TestADocsIDIsFoundInItsAddress(t *testing.T) {
+	for address, want := range map[string]string{
+		"https://docs.google.com/document/d/1AbC_d-EfGhIjKlMnOpQrStUv/edit?tab=t.0": "1AbC_d-EfGhIjKlMnOpQrStUv",
+		"1AbC_d-EfGhIjKlMnOpQrStUv": "1AbC_d-EfGhIjKlMnOpQrStUv",
+	} {
+		if got, ok := DocID(address); !ok || got != want {
+			t.Errorf("%s: %q", address, got)
+		}
+	}
+	if _, ok := DocID("https://example.com"); ok {
+		t.Error("example.com has an id")
+	}
+}
