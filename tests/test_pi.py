@@ -2,6 +2,7 @@
 here, so it needs no sign-in."""
 
 import json
+import os
 import shutil
 import subprocess
 import threading
@@ -79,3 +80,29 @@ def test_a_pi_session_gets_a_status_file_and_its_turn_continues_until_the_status
     # The bash call was work the status file wasn't rewritten after, so the turn went on with why.
     assert len(FakeModel.requests) == 3
     assert "is behind this turn's work" in json.dumps(FakeModel.requests[2][-1])
+
+
+def kimi_signed_in() -> bool:
+    if shutil.which("pi") is None:
+        return False
+    check = subprocess.run(["pi", "auth", "check", "--provider", "kimi-coding", "--no-refresh"],
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+    return check.returncode == 0
+
+
+@pytest.mark.skipif(not kimi_signed_in(), reason="pi isn't signed in to Kimi Code")
+def test_live_a_pi_signed_in_to_kimi_code_answers_with_a_status_file(tmp_path: Path) -> None:
+    """One short prompt to the real model on the real sign-in: the extension loads with -e, and the
+    session goes in a directory of the test's, so pi's own settings and sessions stay as they are."""
+    work = tmp_path / "work"
+    work.mkdir()
+    env = {**os.environ, "XDG_RUNTIME_DIR": str(tmp_path / "run"), "XDG_STATE_HOME": str(tmp_path / "state"),
+           "PITWALL_BIN": str(pitwall_binary())}
+    env.pop("PITWALL_PANE_PASTES_REQUESTS", None)
+    answer = subprocess.run(["pi", "-e", str(REPO / "pi" / "pitwall.ts"), "--model", "kimi-coding/k3.1-pro",
+                             "--session-dir", str(tmp_path / "sessions"), "-p", "Reply with the word ok and nothing else."],
+                            cwd=work, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180)
+    assert answer.returncode == 0, answer.stderr
+    assert "ok" in answer.stdout.lower()
+    [agent_file] = (tmp_path / "state" / "pitwall").glob("*/*/agent")
+    assert agent_file.read_text() == "pi\n"
