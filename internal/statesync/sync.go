@@ -318,7 +318,7 @@ func (r repo) tellOwners(merged MergeResult) {
 func (r repo) tellOwner(p, request string) {
 	file := filepath.Join(r.dir, filepath.FromSlash(p))
 	ownerFile := plans.OwnerFile(file)
-	if base := filepath.Base(filepath.Dir(file)); base == "artifacts" || base == "archive" {
+	if dir := filepath.Dir(file); filepath.Base(dir) == "artifacts" || plans.IsArchived(file) && filepath.Base(filepath.Dir(dir)) == "artifacts" {
 		ownerFile = artifacts.OwnerFile(file)
 	}
 	owner := state.Owner(ownerFile)

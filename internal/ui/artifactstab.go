@@ -11,6 +11,7 @@ import (
 	"pitwall/internal/artifacts"
 	"pitwall/internal/gdoc"
 	"pitwall/internal/handover"
+	"pitwall/internal/plans"
 	"pitwall/internal/rounds"
 	"pitwall/internal/state"
 )
@@ -336,19 +337,47 @@ func (m *Model) canToggleSelectedBox() bool {
 		len(m.selectedBoxes()) > 0
 }
 
-// toggleArtifactArchived archives the artifact picked in the list, or brings an archived one back,
-// and keeps it picked.
-func (m *Model) toggleArtifactArchived() {
-	entry := m.currentPlanEntry()
-	if entry == archivedArtifactsEntry || !fileExists(entry) {
-		return
+// toggleListArchived archives the artifacts or decided plans selected in the list beside the text, else
+// the one picked, or brings archived ones back, and keeps the one picked picked.
+func (m *Model) toggleListArchived() {
+	picked := m.currentPlanEntry()
+	entries := m.listSelection()
+	if entries == nil {
+		entries = []string{picked}
 	}
-	if moved, err := artifacts.ToggleArchived(entry); err == nil {
-		m.chosenArtifact = moved
-		if artifacts.IsArchived(moved) {
-			m.archivedArtifactsShown = true
+	m.listSelectionAnchor = ""
+	refused := false
+	for _, entry := range entries {
+		if !fileExists(entry) || m.tab == "Plan" && !plans.CanArchive(m.path, entry) {
+			refused = refused || m.tab == "Plan" && entry != archivedPlansEntry
+			continue
+		}
+		moved, err := plans.ToggleArchived(entry)
+		if err != nil {
+			continue
+		}
+		if entry == picked {
+			m.pickListEntry(moved)
+		}
+		if plans.IsArchived(moved) {
+			m.archivedArtifactsShown = m.archivedArtifactsShown || m.tab == "Artifacts"
+			m.archivedPlansShown = m.archivedPlansShown || m.tab == "Plan"
 		}
 	}
+	if refused {
+		m.footerNote, m.footerNoteUntil = "only a decided plan can be archived", m.now().Add(footerNoteDuration)
+	}
+}
+
+// listSelection is the entries of the list beside the text selected with Shift+↑↓, from where the
+// selection started to the entry picked; nil while none is.
+func (m *Model) listSelection() []string {
+	entries := m.frame.planListEntries
+	from, to := indexOf(entries, m.listSelectionAnchor), indexOf(entries, m.currentPlanEntry())
+	if m.listSelectionAnchor == "" || from < 0 || to < 0 || from == to {
+		return nil
+	}
+	return entries[min(from, to) : max(from, to)+1]
 }
 
 // pickListEntry picks an entry of the list beside the view: a plan, or in the Artifacts tab an artifact.

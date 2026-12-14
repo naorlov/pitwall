@@ -16,6 +16,9 @@ import (
 // newPlanEntry is the list of plans' first entry, which opens a new draft.
 const newPlanEntry = "/dev/null/New plan"
 
+// archivedPlansEntry is the Plan tab list's last entry, under which the archived plans are listed.
+const archivedPlansEntry = "/dev/null/Archived plans"
+
 // readPlanFiles works out which of the session's plans and drafts the list of plans holds and which
 // one the Plan tab shows, and opens the draft shown, or the Later tab's ideas, in the editor.
 func (m *Model) readPlanFiles(f *frame, planFiles []string) {
@@ -33,6 +36,13 @@ func (m *Model) readPlanFiles(f *frame, planFiles []string) {
 	f.draftFiles = append(f.draftFiles, plans.SessionDraftFiles(m.path)...)
 	f.planBeingWrittenEntries = plans.PlansBeingWritten(m.path)
 	f.planListEntries = slices.Concat([]string{newPlanEntry}, f.draftFiles, f.planBeingWrittenEntries, planFiles)
+	f.archivedPlanFiles = plans.ArchivedPlans(m.path)
+	if len(f.archivedPlanFiles) > 0 {
+		f.planListEntries = append(f.planListEntries, archivedPlansEntry)
+		if m.archivedPlansShown {
+			f.planListEntries = append(f.planListEntries, f.archivedPlanFiles...)
+		}
+	}
 	switch {
 	case slices.Contains(f.planListEntries, m.chosenPlan):
 		f.shownPlanFile = m.chosenPlan
@@ -43,7 +53,7 @@ func (m *Model) readPlanFiles(f *frame, planFiles []string) {
 	}
 	f.newPlanShown = planShown && f.shownPlanFile == newPlanEntry
 	f.planDraftShown = planShown && slices.Contains(f.draftFiles, f.shownPlanFile)
-	f.hasThoughts = planShown && slices.Contains(planFiles, f.shownPlanFile) && fileExists(plans.ThoughtsFile(f.shownPlanFile))
+	f.hasThoughts = planShown && (slices.Contains(planFiles, f.shownPlanFile) || slices.Contains(f.archivedPlanFiles, f.shownPlanFile)) && fileExists(plans.ThoughtsFile(f.shownPlanFile))
 	if !f.hasThoughts || m.thoughtsShownFor != f.shownPlanFile {
 		m.thoughtsShownFor = ""
 	}
@@ -79,6 +89,9 @@ func (m *Model) readPlanFiles(f *frame, planFiles []string) {
 // else a word on what to do.
 func (m *Model) readPlanText(f *frame) string {
 	agentName := m.agent.AgentName()
+	if f.shownPlanFile == archivedPlansEntry {
+		return countPhrase(len(f.archivedPlanFiles), "plan") + " archived. → in the list shows them; Ctrl+X on one brings it back."
+	}
 	text := strings.ReplaceAll(NewPlanPrompt, "{agent}", agentName)
 	if data, err := os.ReadFile(f.shownTextFile); err == nil {
 		text = string(data)
@@ -112,6 +125,10 @@ func planListMarkAndName(f *frame, file string) (string, string) {
 		return "▾", "Archived: " + strconv.Itoa(len(f.archivedArtifactFiles))
 	case file == archivedArtifactsEntry:
 		return "▸", "Archived: " + strconv.Itoa(len(f.archivedArtifactFiles))
+	case file == archivedPlansEntry && slices.Contains(f.planListEntries, f.archivedPlanFiles[0]):
+		return "▾", "Archived: " + strconv.Itoa(len(f.archivedPlanFiles))
+	case file == archivedPlansEntry:
+		return "▸", "Archived: " + strconv.Itoa(len(f.archivedPlanFiles))
 	case slices.Contains(f.artifactFiles, file) && gdoc.IsDoc(file):
 		if docState, err := gdoc.ReadState(file); err == nil && docState.TabTitle != "" && slices.Contains(f.planListEntries, gdocEntryPrefix+docState.ID) {
 			return "G", strings.Repeat("  ", docState.TabDepth+1) + docState.TabTitle
@@ -166,9 +183,13 @@ func (m *Model) drawPlanList(f *frame, top, listWidth, listHeight int) {
 		first = shownRows[0] + len(shownRows)/2 - listHeight/2
 	}
 	first = max(0, min(first, len(rows)-listHeight))
+	selection := m.listSelection()
 	for y, row := range rows[first:min(first+listHeight, len(rows))] {
 		f.shownPlanListFiles = append(f.shownPlanListFiles, row.file)
 		var attr Attr
+		if slices.Contains(selection, row.file) && m.planListFocused {
+			attr = Reverse
+		}
 		if row.file == f.shownPlanFile && !m.tabsFocused {
 			attr = Bold
 			if m.planListFocused {
@@ -225,6 +246,9 @@ func (m *Model) planTitleState(f *frame) string {
 		return "Thoughts"
 	}
 	state, _ := plans.StateOf(f.shownPlanFile)
+	if plans.IsArchived(f.shownPlanFile) {
+		return state.Mark + " " + state.Label + ", archived"
+	}
 	return state.Mark + " " + state.Label
 }
 

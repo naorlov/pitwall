@@ -183,3 +183,40 @@ func TestStateOf(t *testing.T) {
 		t.Error("thoughts have no state")
 	}
 }
+
+func TestAnArchivedPlanKeepsItsNumberAndWhatIsKeptBesideIt(t *testing.T) {
+	project := t.TempDir()
+	statusFile := filepath.Join(project, "s1", "status.md")
+	plansDir := filepath.Join(project, "plans")
+	if err := os.MkdirAll(plansDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	decided := filepath.Join(plansDir, "3-cache.approved.md")
+	write(t, decided, plan, 0)
+	write(t, filepath.Join(plansDir, "3-cache.approved.answered"), "1\n", 0)
+	if !CanArchive(statusFile, decided) || CanArchive(statusFile, filepath.Join(plansDir, "cache.md")) {
+		t.Fatal("only a decided plan can be archived")
+	}
+	archived, err := ToggleArchived(decided)
+	if err != nil || archived != filepath.Join(plansDir, "archive", "3-cache.approved.md") {
+		t.Fatalf("archived to %q: %v", archived, err)
+	}
+	if got := SessionPlanFiles(statusFile); len(got) != 0 {
+		t.Errorf("an archived plan is still listed: %q", got)
+	}
+	if got := ArchivedPlans(statusFile); !reflect.DeepEqual(got, []string{archived}) {
+		t.Errorf("archived plans: %q", got)
+	}
+	if got := AnsweredFile(archived); got != filepath.Join(plansDir, "3-cache.approved.answered") {
+		t.Errorf("what is kept beside it moved: %q", got)
+	}
+	if got := DecidedPlanFile(statusFile, filepath.Join(plansDir, "ui.md"), "approved"); got != filepath.Join(plansDir, "4-ui.approved.md") {
+		t.Errorf("the next decided plan is %q, taking the archived one's number", got)
+	}
+	if got := FreePlanFileFor(statusFile, "Cache"); got != filepath.Join(plansDir, "cache-2.md") {
+		t.Errorf("a new plan takes the archived one's name: %q", got)
+	}
+	if back, err := ToggleArchived(archived); err != nil || back != decided {
+		t.Errorf("brought back to %q: %v", back, err)
+	}
+}

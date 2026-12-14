@@ -96,6 +96,8 @@ func TestAProjectMovesIntoAnotherWhollyAndLeavesOnlyWhereItWent(t *testing.T) {
 	write(t, filepath.Join(gitlab, "plans", "1-api.approved.md"), "# API\n")
 	write(t, filepath.Join(gitlab, "plans", "2-ui.approved.md"), "# UI\n")
 	write(t, filepath.Join(gitlab, "plans", "ui.md"), "# UI again\n")
+	write(t, filepath.Join(gitlab, "plans", "archive", "3-db.approved.md"), "# DB\n")
+	write(t, filepath.Join(gitlab, "plans", "3-db.approved.answered"), "1\n")
 	write(t, filepath.Join(gitlab, "artifacts", "archive", "runbook.md"), "# Runbook\n")
 	write(t, filepath.Join(gitlab, "artifacts", "runbook.answered"), "1\n")
 	write(t, filepath.Join(gitlab, "later", "2026-12-01-100000.md"), "See "+filepath.Join(gitlab, "plans", "2-ui.approved.md")+"\n")
@@ -114,7 +116,8 @@ func TestAProjectMovesIntoAnotherWhollyAndLeavesOnlyWhereItWent(t *testing.T) {
 		"artifacts/archive/runbook.md", "artifacts/runbook.answered",
 		"later/2026-12-01-100000-2.md", "later/2026-12-01-100000-2.plan/plan.md", "later/2026-12-01-100000.md",
 		"later/dropped/2026-11-01-100000.md",
-		"plans/1-ui.approved.md", "plans/2-api.approved.md", "plans/3-ui-3.approved.md", "plans/ui-2.md",
+		"plans/1-ui.approved.md", "plans/2-api.approved.md", "plans/3-ui-3.approved.md", "plans/4-db.approved.answered",
+		"plans/archive/4-db.approved.md", "plans/ui-2.md",
 		"project.json", "s1/status.md", "s2/status.md",
 	}) {
 		t.Errorf("the merged project holds %q", got)

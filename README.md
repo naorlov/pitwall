@@ -375,7 +375,11 @@ them all, as `/fold-all` and `/open-all` do; the footer shows Ctrl+O in place of
 an artifact, starts folded to its first row, ending in `…`, with the items nested under it hidden, so the open ones come into
 view: → opens it, ← folds it again, and `/open-ticked` and `/fold-ticked` open or fold them all, as `/open-all` and `/fold-all` do too. The session's plans are listed beside the plan from 120 columns, as the files are beside a
 diff: Esc moves between the list and the plan, ↑/↓ in the list show another plan, and → or Enter go back to it (only Enter in the Artifacts tab); typing there comments on the whole plan, or
-artifact in the Artifacts tab, as typing on an empty one does; ←
+artifact in the Artifacts tab, as typing on an empty one does. Ctrl+X in the list, or `/archive`, moves the
+decided plan picked to `plans/archive/`, listed under an Archived row at the end of the list, and brings it back;
+what is kept beside it stays in `plans/`, and its number stays taken. A plan under review or a draft can't be archived.
+Shift+↑/↓ in the list, of plans or artifacts, select several entries from the one picked, for Ctrl+X to archive
+or bring back them all; ↑/↓ or Esc go back to one. ←
 and → in the plan fold and open its sections. Ctrl+B hides the list, or shows it with the focus in it, on a
 narrower pane in place of the plan. Start typing and you write a comment on the selected line, just
 under it; on several lines selected, it names them `@N-M`, lines N to M, followed by the quoted text of line N only. An `@N` of plan lines in the comment selects them all instead. Enter queues the comment with

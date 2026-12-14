@@ -171,14 +171,18 @@ func isSessionFolder(path string) bool {
 func movePlans(fromProject, toProject string, shouldMove func(ownerFile string) bool, moves Moves) error {
 	fromDir, toDir := filepath.Join(fromProject, "plans"), filepath.Join(toProject, "plans")
 	files, _ := filepath.Glob(filepath.Join(fromDir, "*.md"))
+	archived, _ := filepath.Glob(filepath.Join(fromDir, "archive", "*.md"))
 	var decided []string
 	var errs []error
-	for _, file := range files {
+	for _, file := range append(files, archived...) {
 		if !shouldMove(plans.OwnerFile(file)) {
 			continue
 		}
 		if decidedPlanName.MatchString(filepath.Base(file)) {
 			decided = append(decided, file)
+			continue
+		}
+		if plans.IsArchived(file) {
 			continue
 		}
 		name := freeName(toProject, strings.TrimSuffix(filepath.Base(file), ".md"))
@@ -190,10 +194,15 @@ func movePlans(fromProject, toProject string, shouldMove func(ownerFile string) 
 		name := freeName(toProject, parts[2])
 		stem := strings.TrimSuffix(filepath.Base(file), ".md")
 		newStem := strconv.Itoa(plans.LastDecidedNumber(toDir)+1) + "-" + name + "." + parts[3]
+		if plans.IsArchived(file) {
+			// What is kept beside an archived plan stays in plans/.
+			errs = append(errs, moveFile(file, filepath.Join(toDir, "archive", newStem+".md"), moves), moveDocument(fromDir, stem, toDir, newStem, "", moves))
+			continue
+		}
 		errs = append(errs, moveDocument(fromDir, stem, toDir, newStem, toDir, moves))
 	}
 	if shouldMove("") {
-		errs = append(errs, moveRest(fromDir, toDir, moves))
+		errs = append(errs, moveRest(filepath.Join(fromDir, "archive"), filepath.Join(toDir, "archive"), moves), moveRest(fromDir, toDir, moves))
 	}
 	return errors.Join(errs...)
 }
@@ -328,7 +337,8 @@ func freeName(projectDir, name string) string {
 	plansDir, artifactsDir := filepath.Join(projectDir, "plans"), filepath.Join(projectDir, "artifacts")
 	decided := map[string]bool{}
 	files, _ := filepath.Glob(filepath.Join(plansDir, "*.md"))
-	for _, file := range files {
+	archived, _ := filepath.Glob(filepath.Join(plansDir, "archive", "*.md"))
+	for _, file := range append(files, archived...) {
 		if parts := decidedPlanName.FindStringSubmatch(filepath.Base(file)); parts != nil {
 			decided[parts[2]] = true
 		}

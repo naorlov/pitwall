@@ -179,6 +179,11 @@ type Model struct {
 	chosenArtifact string
 	// Whether the Artifacts tab's list shows the archived artifacts under its Archived row.
 	archivedArtifactsShown bool
+	// Whether the Plan tab's list shows the archived plans under its Archived row.
+	archivedPlansShown bool
+	// The entry of the list beside the text that Shift+↑↓ started a selection from, "" with none; the
+	// selection runs from it to the entry picked, for Ctrl+X to archive or bring back together.
+	listSelectionAnchor string
 	// The session's widgets' runs, and what they asked the pane to send; the box selected in the Widgets
 	// tab, and the widget opened full size there, "" for the grid.
 	widgetRunner   *widgets.Runner

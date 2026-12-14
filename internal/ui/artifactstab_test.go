@@ -282,3 +282,22 @@ func TestAnArchivedGoogleDocKeepsItsMarkInTheList(t *testing.T) {
 		}
 	}
 }
+
+func TestShiftDownSelectsArtifactsInTheListAndCtrlXArchivesThemAll(t *testing.T) {
+	p := paneWithArtifact(t)
+	p.Write(p.artifactFile("runbook"), "# Runbook\n")
+	p.WaitFor(contains("Runbook"))
+	p.Press("C-b")
+	for !strings.Contains(p.SelectedRow(), "Runbook") {
+		p.Press("Up")
+	}
+	p.Press("S-Down")
+	p.WaitFor(contains("Ctrl+X archive 2"))
+	p.Press("Escape")
+	p.WaitFor(func(text string) bool { return !strings.Contains(text, "Ctrl+X archive 2") })
+	p.Press("Up")
+	p.Press("S-Down")
+	p.Press("C-x")
+	p.WaitFor(func(string) bool { return !exists(p.artifactFile("merge")) && !exists(p.artifactFile("runbook")) })
+	p.WaitFor(contains("Archived: 2"))
+}

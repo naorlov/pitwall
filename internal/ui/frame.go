@@ -126,8 +126,10 @@ type frame struct {
 	// archived, whether one is shown, and the comments on it.
 	artifactFiles         []string
 	archivedArtifactFiles []string
-	artifactShown         bool
-	artifactRounds        rounds.Rounds
+	// The Plan tab's archived plans, listed under its Archived row.
+	archivedPlanFiles []string
+	artifactShown     bool
+	artifactRounds    rounds.Rounds
 
 	// The Widgets tab: the session's widgets and their last runs, the widget each step shows under it by
 	// the step's text, and where the grid drew each box, which it draws in place of a document.
@@ -1004,7 +1006,7 @@ func (m *Model) render() {
 		HasRounds:               tab == "Plan" && len(f.shownPlanRounds.Rounds) > 0 && m.thoughtsShownFor == "",
 		PlanChangesToReview:     tab == "Plan" && f.planChanges != nil && len(f.planChanges.Changes) > 0,
 		ArtifactChangesToReview: tab == "Artifacts" && m.artifactChangesToReview(&f),
-		ArtifactsShown:          tab == "Artifacts", HasArtifacts: f.hasArtifacts(), ArtifactPicked: tab == "Artifacts" && fileExists(m.currentPlanEntry()),
+		ArtifactsShown:          tab == "Artifacts", HasArtifacts: f.hasArtifacts(), ArchivablePicked: tab == "Artifacts" && fileExists(m.currentPlanEntry()) || tab == "Plan" && plans.CanArchive(m.path, m.currentPlanEntry()),
 		HasThoughts: f.hasThoughts, LaterShown: tab == "Later", IdeaAtCaret: f.caretIdeaFile != "", RepliesShown: tab == "Replies",
 		HasReplies: len(f.replies) > 0, NotDismissedReplyCount: waitingIn["Replies"],
 		PauseState: pauseState, NotifyLevel: m.notifyLevel, UsageView: m.usageView, UsagePlace: m.usagePlace, ProjectPlace: m.projectPlace, AgentName: agentName, Offer: f.offer != nil,
@@ -1284,14 +1286,28 @@ func (m *Model) footerKeys(f *frame) []string {
 		}
 	case m.planListFocused && m.tab == "Artifacts" && strings.HasPrefix(m.currentPlanEntry(), gdocEntryPrefix):
 		keys = []string{"↑↓ artifact", "→← tabs", "Enter first tab", "Ctrl+B hide list"}
+	case m.planListFocused && len(m.listSelection()) > 0:
+		action := "archive "
+		if !slices.ContainsFunc(m.listSelection(), func(entry string) bool { return fileExists(entry) && !plans.IsArchived(entry) }) {
+			action = "bring back "
+		}
+		keys = []string{"Shift+↑↓ select", "Ctrl+X " + action + strconv.Itoa(len(m.listSelection())), "Esc drop selection"}
 	case m.planListFocused && m.tab == "Artifacts" && m.currentPlanEntry() == archivedArtifactsEntry:
 		keys = []string{"↑↓ artifact", "→ archived ones", "← fold them", "Ctrl+B hide list"}
+	case m.planListFocused && m.tab == "Plan" && m.currentPlanEntry() == archivedPlansEntry:
+		keys = []string{"↑↓ plan", "→ archived ones", "← fold them", "Ctrl+B hide list"}
 	case m.planListFocused && m.tab == "Artifacts":
 		archive := "Ctrl+X archive"
 		if artifacts.IsArchived(m.currentPlanEntry()) {
 			archive = "Ctrl+X bring back"
 		}
 		keys = []string{"↑↓ artifact", "Enter open", archive, "Ctrl+B hide list"}
+	case m.planListFocused && plans.CanArchive(m.path, m.currentPlanEntry()):
+		archive := "Ctrl+X archive"
+		if plans.IsArchived(m.currentPlanEntry()) {
+			archive = "Ctrl+X bring back"
+		}
+		keys = []string{"↑↓ plan", "→ open plan", archive, "Ctrl+B hide list"}
 	case m.planListFocused:
 		keys = []string{"↑↓ plan", "→ open plan", "Ctrl+B hide list"}
 	case m.tab == "Artifacts" && f.artifactShown && m.artifactVersionsBack > 0:

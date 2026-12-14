@@ -76,7 +76,7 @@ func documentOf(p string) (document, member) {
 				k = artifact
 			}
 			switch {
-			case k == artifact && len(rest) == 2 && rest[0] == "archive" && strings.HasSuffix(rest[1], ".md") && rest[1] != ".md":
+			case len(rest) == 2 && rest[0] == "archive" && strings.HasSuffix(rest[1], ".md") && rest[1] != ".md":
 				return document{dir, strings.TrimSuffix(rest[1], ".md"), k}, member{p, "archive/", ".md"}
 			case len(rest) == 1:
 				for _, suffix := range documentSuffixes {
@@ -382,7 +382,7 @@ func (m *merger) stemTaken(d document, stem string) bool {
 			return true
 		}
 	}
-	if m.taken(project + "/artifacts/archive/" + stem + ".md") {
+	if m.taken(project+"/artifacts/archive/"+stem+".md") || m.taken(project+"/plans/archive/"+stem+".md") {
 		return true
 	}
 	for _, files := range []map[string]bool{treePaths(m.ours), treePaths(m.theirs), m.added} {
@@ -438,7 +438,11 @@ func (m *merger) renumberDecidedPlans() {
 			}
 			slices.SortFunc(clashing, compareDocuments)
 			// The other machine's keep their number; with none among them, the first does.
-			keeps := slices.IndexFunc(clashing, func(d document) bool { _, ok := m.theirs[d.dir+"/"+d.stem+".md"]; return ok })
+			keeps := slices.IndexFunc(clashing, func(d document) bool {
+				_, ok := m.theirs[d.dir+"/"+d.stem+".md"]
+				_, archived := m.theirs[d.dir+"/archive/"+d.stem+".md"]
+				return ok || archived
+			})
 			keeps = max(keeps, 0)
 			for i, d := range clashing {
 				if i != keeps {

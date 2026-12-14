@@ -123,6 +123,20 @@ func TestAnArtifactArchivedOnOneSideAndEditedOnTheOtherIsKeptBothWays(t *testing
 	})
 }
 
+func TestAPlanArchivedOnOneSideKeepsItsNumberAndWhatIsBesideIt(t *testing.T) {
+	blobs := fakeBlobs{}
+	merged := merge(t, blobs,
+		map[string]string{"p/plans/1-cache.approved.md": "v1", "p/plans/1-cache.approved.answered": "1\n"},
+		map[string]string{"p/plans/archive/1-cache.approved.md": "v1", "p/plans/1-cache.approved.answered": "1\n"},
+		map[string]string{"p/plans/1-cache.approved.md": "v1", "p/plans/1-cache.approved.answered": "1\n", "p/plans/2-ui.approved.md": "ui"})
+	expectFiles(t, blobs, merged, map[string]string{
+		"p/plans/archive/1-cache.approved.md": "v1", "p/plans/1-cache.approved.answered": "1\n", "p/plans/2-ui.approved.md": "ui",
+	})
+	if len(merged.Renumbered) != 0 {
+		t.Errorf("renumbered: %v", merged.Renumbered)
+	}
+}
+
 func TestANameBothMachinesGaveADocumentKeepsTheRemotesAndRenamesThisMachines(t *testing.T) {
 	blobs := fakeBlobs{}
 	merged := merge(t, blobs, map[string]string{},
@@ -245,6 +259,7 @@ func TestDocumentsAreGroupedByName(t *testing.T) {
 		"p/plans/x.rounds.json":           {"p/plans", "x", plan},
 		"p/plans/2-x.approved.owner":      {"p/plans", "2-x.approved", plan},
 		"p/artifacts/archive/y.md":        {"p/artifacts", "y", artifact},
+		"p/plans/archive/2-x.approved.md": {"p/plans", "2-x.approved", plan},
 		"p/artifacts/y.versions/a/b.md":   {"p/artifacts", "y", artifact},
 		"p/later/2026.md":                 {"p/later", "2026", idea},
 		"p/later/dropped/2026.plan/x.md":  {"p/later/dropped", "2026", idea},

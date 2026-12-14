@@ -58,7 +58,19 @@ func decidedPlans(statusFile string) []string {
 	if !state.InSessionFolder(statusFile) {
 		return sessionFiles(statusFile, ".plan.", func(file string) bool { return decisionOf(file) != "" })
 	}
-	named, _ := filepath.Glob(filepath.Join(PlansDir(statusFile), "*.md"))
+	return decidedPlansIn(statusFile, PlansDir(statusFile))
+}
+
+// ArchivedPlans are the project's archived decided plans, in the order SessionPlanFiles has them.
+func ArchivedPlans(statusFile string) []string {
+	if !state.InSessionFolder(statusFile) {
+		return nil
+	}
+	return decidedPlansIn(statusFile, ArchiveDir(statusFile))
+}
+
+func decidedPlansIn(statusFile, dir string) []string {
+	named, _ := filepath.Glob(filepath.Join(dir, "*.md"))
 	type decided struct {
 		file string
 		own  bool
@@ -95,11 +107,46 @@ func PlansDir(statusFile string) string {
 	return withSuffix(statusFile, ".plans")
 }
 
+// ArchiveDir is where archived decided plans are kept, the plans' archive/. What is kept beside an
+// archived plan stays in the plans' directory.
+func ArchiveDir(statusFile string) string { return filepath.Join(PlansDir(statusFile), "archive") }
+
+func IsArchived(plan string) bool { return filepath.Base(filepath.Dir(plan)) == "archive" }
+
+// ToggleArchived moves a plan or an artifact into its archive/, or back out of it, and gives where
+// it is now.
+func ToggleArchived(file string) (string, error) {
+	moved := filepath.Join(filepath.Dir(file), "archive", filepath.Base(file))
+	if IsArchived(file) {
+		moved = unarchivedPath(file)
+	}
+	if exists(moved) {
+		return file, os.ErrExist
+	}
+	if err := os.MkdirAll(filepath.Dir(moved), 0o755); err != nil {
+		return file, err
+	}
+	return moved, os.Rename(file, moved)
+}
+
+// CanArchive is whether plan can be archived, or brought back: a decided plan in a project's plans.
+func CanArchive(statusFile, plan string) bool {
+	return state.InSessionFolder(statusFile) && decisionOf(plan) != "" && strings.HasSuffix(plan, ".md")
+}
+
+// unarchivedPath is the plan's path outside archive/, where its sidecars are kept; the plan itself when not archived.
+func unarchivedPath(plan string) string {
+	if IsArchived(plan) {
+		return filepath.Join(filepath.Dir(filepath.Dir(plan)), filepath.Base(plan))
+	}
+	return plan
+}
+
 // OwnerFile names the session that wrote the plan, whose agent its comments go to: <name>.owner
 // beside it.
 func OwnerFile(plan string) string {
 	if suffix(plan) == ".md" {
-		return withSuffix(plan, ".owner")
+		return withSuffix(unarchivedPath(plan), ".owner")
 	}
 	return plan + ".owner"
 }
@@ -169,14 +216,15 @@ func NameFor(title string) string {
 	return name
 }
 
-// NameTakenInProject is whether a decided plan or an artifact of the session's project has name.
+// NameTakenInProject is whether a decided plan, archived or not, or an artifact of the session's project has name.
 func NameTakenInProject(statusFile, name string) bool {
 	project := state.ProjectDirOf(statusFile)
 	if project == "" {
 		return false
 	}
 	decided, _ := filepath.Glob(filepath.Join(PlansDir(statusFile), "*.md"))
-	for _, file := range decided {
+	archived, _ := filepath.Glob(filepath.Join(ArchiveDir(statusFile), "*.md"))
+	for _, file := range append(decided, archived...) {
 		if decision := decisionOf(file); decision != "" && Name(file) == name {
 			return true
 		}
@@ -204,7 +252,7 @@ func Name(plan string) string {
 // beside it, or <session id>.plan.answered; and where those marks are kept beside a decided plan.
 func AnsweredFile(plan string) string {
 	if s := suffix(plan); s == ".md" || s == ".approved" || s == ".rejected" {
-		return withSuffix(plan, ".answered")
+		return withSuffix(unarchivedPath(plan), ".answered")
 	}
 	return plan + ".answered"
 }
@@ -223,10 +271,12 @@ func DecidedPlanFile(statusFile, plan, decision string) string {
 	}
 }
 
-// LastDecidedNumber is the highest number a decided plan in plansDir has, 0 with none.
+// LastDecidedNumber is the highest number a decided plan in plansDir or its archive has, 0 with none.
 func LastDecidedNumber(plansDir string) int {
 	last := 0
 	named, _ := filepath.Glob(filepath.Join(plansDir, "*.md"))
+	archived, _ := filepath.Glob(filepath.Join(plansDir, "archive", "*.md"))
+	named = append(named, archived...)
 	for _, file := range named {
 		if decisionOf(file) != "" {
 			last = max(last, DecidedNumber(file))
@@ -273,7 +323,7 @@ func OpenQuestionCount(text string) int {
 // review, <session id>.plan.thoughts, or .plan.<n>.thoughts beside a decided plan.
 func ThoughtsFile(plan string) string {
 	if s := suffix(plan); s == ".approved" || s == ".rejected" || s == ".md" {
-		return withSuffix(plan, ".thoughts")
+		return withSuffix(unarchivedPath(plan), ".thoughts")
 	}
 	return plan + ".thoughts"
 }
@@ -282,7 +332,7 @@ func ThoughtsFile(plan string) string {
 // under review, <session id>.plan.rounds.json, or .plan.<n>.rounds.json beside a decided plan.
 func RoundsFile(plan string) string {
 	if s := suffix(plan); s == ".approved" || s == ".rejected" || s == ".md" {
-		return withSuffix(plan, ".rounds.json")
+		return withSuffix(unarchivedPath(plan), ".rounds.json")
 	}
 	return plan + ".rounds.json"
 }

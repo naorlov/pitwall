@@ -174,13 +174,22 @@ func (m *Model) press(key Key) {
 			f.selecting && len(items) > 0 && m.selected == 0 ||
 			f.selecting && len(items) == 0 && indexOf(f.render.Selectable, m.selectedKey) <= 0):
 		m.tabsFocused, m.selectionAnchor = true, nil
-	case m.planListFocused && m.answerBox == nil && key.Is("up", "down"):
+	case m.planListFocused && m.answerBox == nil && key.Is("up", "down", "shift+up", "shift+down"):
+		switch {
+		case key.Is("up", "down"):
+			m.listSelectionAnchor = ""
+		case m.listSelectionAnchor == "":
+			m.listSelectionAnchor = m.currentPlanEntry()
+		}
 		index := indexOf(f.planListEntries, m.currentPlanEntry()) + direction(key)
 		m.pickListEntry(f.planListEntries[min(max(index, 0), len(f.planListEntries)-1)])
 		m.selected, m.scroll, m.scrollToSelection = 0, 0, true
 	case tab == "Artifacts" && m.planListFocused && m.currentPlanEntry() == archivedArtifactsEntry && strings.TrimSpace(m.line.Draft) == "" &&
 		(key.Is("right", "left") || key.IsEnter()):
 		m.archivedArtifactsShown = !key.Is("left") && !(key.IsEnter() && m.archivedArtifactsShown)
+	case tab == "Plan" && m.planListFocused && m.currentPlanEntry() == archivedPlansEntry && strings.TrimSpace(m.line.Draft) == "" &&
+		(key.Is("right", "left") || key.IsEnter()):
+		m.archivedPlansShown = !key.Is("left") && !(key.IsEnter() && m.archivedPlansShown)
 	case tab == "Artifacts" && m.planListFocused && strings.HasPrefix(m.currentPlanEntry(), gdocEntryPrefix) && strings.TrimSpace(m.line.Draft) == "" &&
 		(key.Is("right", "left") || key.IsEnter()):
 		id, _ := gdocOfEntry(m.currentPlanEntry())
@@ -189,8 +198,8 @@ func (m *Model) press(key Key) {
 		} else {
 			m.setGdocUnfolded(id, key.Is("right"))
 		}
-	case tab == "Artifacts" && m.planListFocused && key.Is("ctrl+x"):
-		m.toggleArtifactArchived()
+	case (tab == "Artifacts" || tab == "Plan") && m.planListFocused && key.Is("ctrl+x"):
+		m.toggleListArchived()
 	case (m.planListFocused || f.newPlanShown) && strings.TrimSpace(m.line.Draft) == "" && (key.IsEnter() || key.Is("right") && tab != "Artifacts"):
 		m.planListFocused = false
 		// A draft opens in its editor, the caret at the end of the text.
@@ -610,6 +619,8 @@ func (m *Model) escape() {
 		m.line.Clear()
 	case m.selectionAnchor != nil && f.selecting:
 		m.selectionAnchor = nil
+	case m.listSelectionAnchor != "" && m.planListFocused:
+		m.listSelectionAnchor = ""
 	case m.tab == "Widgets" && m.openedWidget != "":
 		m.openedWidget, m.selected, m.scroll, m.scrollToSelection = "", 0, 0, true
 	case f.selecting && f.document == nil && !f.widgetGrid:
@@ -898,7 +909,7 @@ func (m *Model) run(command string) {
 	case "/dismiss":
 		m.toggleReplyDismissed()
 	case "/archive":
-		m.toggleArtifactArchived()
+		m.toggleListArchived()
 	case "/gdoc":
 		m.rereadOrOpenGdoc(note)
 	case "/gdoc-mode":

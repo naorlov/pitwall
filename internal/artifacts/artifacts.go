@@ -112,19 +112,7 @@ func VersionsDir(file string) string  { return besideFile(file, ".versions") }
 func OwnerFile(file string) string { return besideFile(file, ".owner") }
 
 // ToggleArchived moves an artifact into the archive, or back out of it, and gives where it is now.
-func ToggleArchived(file string) (string, error) {
-	moved := filepath.Join(filepath.Dir(file), "archive", filepath.Base(file))
-	if IsArchived(file) {
-		moved = filepath.Join(filepath.Dir(filepath.Dir(file)), filepath.Base(file))
-	}
-	if _, err := os.Stat(moved); err == nil {
-		return file, os.ErrExist
-	}
-	if err := os.MkdirAll(filepath.Dir(moved), 0o755); err != nil {
-		return file, err
-	}
-	return moved, os.Rename(file, moved)
-}
+func ToggleArchived(file string) (string, error) { return plans.ToggleArchived(file) }
 
 // Version is a text of an artifact and when the pane first saw it.
 type Version struct {

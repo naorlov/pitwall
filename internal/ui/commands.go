@@ -33,7 +33,7 @@ type CommandContext struct {
 	PlanDraftShown, HasThoughts, LaterShown, IdeaAtCaret, RepliesShown, HasReplies bool
 	HasRounds                                                                      bool
 	// The Artifacts tab is shown, the session has artifacts, and one is picked in the tab.
-	ArtifactsShown, HasArtifacts, ArtifactPicked bool
+	ArtifactsShown, HasArtifacts, ArchivablePicked bool
 	// The pane started its agent itself, and whether that agent's tab is shown.
 	HasStartedAgent, ClaudeShown bool
 	// The pane can end the agent it started and start another in its place.
@@ -122,8 +122,8 @@ func SlashCommands(c CommandContext) []Command {
 	if c.HasArtifacts && !c.ArtifactsShown {
 		found = append(found, Command{"/artifacts", "Switch to the artifacts"})
 	}
-	if c.ArtifactPicked {
-		found = append(found, Command{"/archive", "Archive the artifact picked, or bring an archived one back; Ctrl+X in the list"})
+	if c.ArchivablePicked {
+		found = append(found, Command{"/archive", "Archive the artifact or decided plan picked, or bring an archived one back; Ctrl+X in the list"})
 	}
 	if c.GdocShown {
 		found = append(found, Command{"/gdoc", "Read the Doc shown again now; or open another: /gdoc <its address>"},

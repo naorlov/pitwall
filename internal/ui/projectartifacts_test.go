@@ -72,3 +72,31 @@ func TestTheProjectsDecidedPlansFromEverySessionAreListedTheSessionsOwnFirst(t *
 		t.Fatalf("the session's own decided plan isn't first, or another's plan under review is listed:\n%s", text)
 	}
 }
+
+func TestCtrlXArchivesTheDecidedPlanPickedAndBringsItBack(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(2, "")
+	plansDir := filepath.Dir(p.SessionFile(".plans/x.md"))
+	p.Write(filepath.Join(plansDir, "1-cache.approved.md"), "# Cache\n")
+	p.Write(filepath.Join(plansDir, "ui.md"), "# UI\n")
+	p.Open()
+	p.Type("/plan")
+	p.Press("Enter")
+	p.Press("C-b")
+	p.WaitFor(contains("✓ Cache"))
+	p.Press("C-x")
+	if text := p.WaitFor(contains("only a decided plan can be archived")); !exists(filepath.Join(plansDir, "ui.md")) {
+		t.Fatalf("the plan under review was archived:\n%s", text)
+	}
+	for !strings.Contains(p.SelectedRow(), "Cache") {
+		p.Press("Down")
+	}
+	p.Press("C-x")
+	archived := filepath.Join(plansDir, "archive", "1-cache.approved.md")
+	p.WaitFor(func(string) bool { return exists(archived) })
+	if text := p.WaitFor(contains("Archived: 1")); !strings.Contains(text, "✓ Cache") {
+		t.Fatalf("the archived plan isn't listed under Archived, picked:\n%s", text)
+	}
+	p.Press("C-x")
+	p.WaitFor(func(string) bool { return exists(filepath.Join(plansDir, "1-cache.approved.md")) && !exists(archived) })
+}
