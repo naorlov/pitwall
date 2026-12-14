@@ -185,7 +185,7 @@ func (m *Model) press(key Key) {
 		}
 	case tab == "Artifacts" && m.planListFocused && key.Is("ctrl+x"):
 		m.toggleArtifactArchived()
-	case (m.planListFocused || f.newPlanShown) && strings.TrimSpace(m.line.Draft) == "" && (key.Is("right") || key.IsEnter()):
+	case (m.planListFocused || f.newPlanShown) && strings.TrimSpace(m.line.Draft) == "" && (key.IsEnter() || key.Is("right") && tab != "Artifacts"):
 		m.planListFocused = false
 		// A draft opens in its editor, the caret at the end of the text.
 		m.editor = nil

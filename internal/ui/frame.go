@@ -1243,7 +1243,7 @@ func (m *Model) footerKeys(f *frame) []string {
 		if artifacts.IsArchived(m.currentPlanEntry()) {
 			archive = "Ctrl+X bring back"
 		}
-		keys = []string{"↑↓ artifact", "→ open", archive, "Ctrl+B hide list"}
+		keys = []string{"↑↓ artifact", "Enter open", archive, "Ctrl+B hide list"}
 	case m.planListFocused:
 		keys = []string{"↑↓ plan", "→ open plan", "Ctrl+B hide list"}
 	case m.tab == "Artifacts" && f.artifactShown && m.artifactVersionsBack > 0:
