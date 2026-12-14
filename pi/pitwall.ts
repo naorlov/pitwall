@@ -2,8 +2,8 @@
 // wakes an idle pi with the requests the user queues in the pane.
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,6 +18,23 @@ function pitwallBinary(): string {
 function processRecordsDir(): string {
 	const runtime = process.env.XDG_RUNTIME_DIR;
 	return join(runtime ? join(runtime, "pitwall") : join(tmpdir(), `pitwall-${process.getuid?.() ?? 0}`), "pi");
+}
+
+// kimiCodeSetting is key's value in the table of Kimi Code's config.toml, "" without one.
+function kimiCodeSetting(table: string, key: string): string {
+	let text = "";
+	try {
+		text = readFileSync(join(process.env.KIMI_CODE_HOME || join(homedir(), ".kimi-code"), "config.toml"), "utf8");
+	} catch {
+		return "";
+	}
+	let current = "";
+	for (const line of text.split("\n").map((line) => line.trim())) {
+		if (line.startsWith("[")) current = line;
+		const found = current === table && line.match(/^(\w+)\s*=\s*"([^"]*)"/);
+		if (found && found[1] === key) return found[2];
+	}
+	return "";
 }
 
 function runPitwall(args: string[], input: object): any {
@@ -36,6 +53,12 @@ function resultText(content: any[]): string {
 }
 
 export default function (pi: ExtensionAPI) {
+	// pi signs in to Kimi Code at kimi.com unless told otherwise; Kimi Code's own config knows the
+	// account's region. pi reads the variable each time it signs in or refreshes.
+	if (!process.env.KIMI_CODE_OAUTH_HOST) {
+		const host = kimiCodeSetting('[providers."managed:kimi-code".oauth]', "oauth_host");
+		if (host) process.env.KIMI_CODE_OAUTH_HOST = host;
+	}
 	let record = { sessionId: "", sessionFile: "", cwd: "", name: "", provider: "", state: "idle" };
 	let waiter: ChildProcess | undefined;
 	let waiterWanted = false;

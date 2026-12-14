@@ -340,6 +340,9 @@ func view(sessionID, agent, resumeSessionID string) int {
 	model.FetchKimiRateLimits = func() (ratelimits.Reading, bool) {
 		return ratelimits.FetchKimi(&http.Client{Timeout: 8 * time.Second}, agents.KimiDir(), time.Now())
 	}
+	model.FetchPiKimiRateLimits = func() (ratelimits.Reading, bool) {
+		return ratelimits.FetchKimiForPi(&http.Client{Timeout: 8 * time.Second}, agents.PiAgentDir(), time.Now())
+	}
 	// PITWALL_PPROF=localhost:6060 serves Go's profiles, for `go tool pprof http://localhost:6060/debug/pprof/profile`.
 	if address := os.Getenv("PITWALL_PPROF"); address != "" {
 		go http.ListenAndServe(address, nil)

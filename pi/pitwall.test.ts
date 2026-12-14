@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
@@ -122,4 +122,32 @@ esac
 	assert.equal(sent[0].message.customType, "pitwall-requests");
 	assert.match(sent[0].message.content, /ship it$/);
 	assert.deepEqual(sent[0].options, { triggerTurn: true, deliverAs: "steer" });
+});
+
+test("pi signs in to Kimi Code in the region Kimi Code's own config names", () => {
+	const kimi = join(dir, "kimi-code");
+	mkdirSync(kimi);
+	writeFileSync(join(kimi, "config.toml"), `[providers."managed:kimi-code"]
+base_url = "https://api.kimi.ai/coding/v1"
+
+[providers."managed:kimi-code".oauth]
+storage = "file"
+oauth_host = "https://auth.kimi.ai"
+`);
+	process.env.KIMI_CODE_HOME = kimi;
+	delete process.env.KIMI_CODE_OAUTH_HOST;
+	try {
+		load();
+		assert.equal(process.env.KIMI_CODE_OAUTH_HOST, "https://auth.kimi.ai");
+		process.env.KIMI_CODE_OAUTH_HOST = "https://auth.example";
+		load();
+		assert.equal(process.env.KIMI_CODE_OAUTH_HOST, "https://auth.example");
+		delete process.env.KIMI_CODE_OAUTH_HOST;
+		process.env.KIMI_CODE_HOME = join(dir, "no-kimi-code");
+		load();
+		assert.equal(process.env.KIMI_CODE_OAUTH_HOST, undefined);
+	} finally {
+		delete process.env.KIMI_CODE_HOME;
+		delete process.env.KIMI_CODE_OAUTH_HOST;
+	}
 });

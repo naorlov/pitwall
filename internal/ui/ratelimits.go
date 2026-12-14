@@ -11,14 +11,22 @@ import (
 
 const kimiRateLimitsInterval = 5 * time.Minute
 
-// rateLimits is the reading to show for the session followed: a Kimi session's as last fetched,
-// starting a fetch when the last began kimiRateLimitsInterval ago; a Claude session's as
-// `pitwall statusline` kept it.
+// rateLimits is the reading to show for the session followed: a Kimi session's, or a pi's on Kimi
+// Code's kimi-coding provider, as last fetched, starting a fetch when the last began
+// kimiRateLimitsInterval ago; a Claude session's as `pitwall statusline` kept it; none for a pi on
+// another provider.
 func (m *Model) rateLimits() (ratelimits.Reading, bool) {
-	if _, isKimi := m.agent.(*agents.KimiProcess); isKimi {
-		if m.FetchKimiRateLimits != nil && m.now().Sub(m.kimiFetchStartedAt) >= kimiRateLimitsInterval {
+	_, isKimi := m.agent.(*agents.KimiProcess)
+	fetch := m.FetchKimiRateLimits
+	if pi, isPi := m.agent.(*agents.PiProcess); isPi {
+		if pi.Record.Provider != "kimi-coding" {
+			return ratelimits.Reading{}, false
+		}
+		isKimi, fetch = true, m.FetchPiKimiRateLimits
+	}
+	if isKimi {
+		if fetch != nil && m.now().Sub(m.kimiFetchStartedAt) >= kimiRateLimitsInterval {
 			m.kimiFetchStartedAt = m.now()
-			fetch := m.FetchKimiRateLimits
 			go func() {
 				if reading, ok := fetch(); ok {
 					m.kimiRateLimits.Store(&reading)

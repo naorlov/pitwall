@@ -100,3 +100,22 @@ func TestAKimiSessionsRateLimitsAreFetchedEveryFiveMinutes(t *testing.T) {
 	p.Advance(4 * time.Minute)
 	p.WaitFor(func(string) bool { return len(fetches) == 2 })
 }
+
+func TestAPiShowsKimisRateLimitsOnlyOnKimiCodesProvider(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(2, "")
+	p.Open()
+	pi := agents.PiProcessOf(p.session, 0)
+	pi.Record.Provider = "anthropic"
+	p.model.agent = pi
+	now := time.Now()
+	p.model.FetchKimiRateLimits = func() (ratelimits.Reading, bool) { t.Error("fetched with Kimi Code's sign-in"); return ratelimits.Reading{}, false }
+	p.model.FetchPiKimiRateLimits = func() (ratelimits.Reading, bool) {
+		return ratelimits.Reading{ReadAt: now, Windows: []ratelimits.Window{{Name: "5h", Length: 5 * time.Hour, UsedPercent: 42, ResetsAt: now.Add(2*time.Hour + 50*time.Minute)}}}, true
+	}
+	if _, shown := p.model.rateLimits(); shown {
+		t.Fatal("a pi on another provider shows Kimi's rate limits")
+	}
+	pi.Record.Provider = "kimi-coding"
+	p.WaitFor(contains("42%/2h10m@5h"))
+}

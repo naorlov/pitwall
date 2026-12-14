@@ -219,6 +219,8 @@ type Model struct {
 	claudeRateLimitsMtime time.Time
 	// FetchKimiRateLimits reads a Kimi session's rate limits from Kimi's API; nil leaves them unshown.
 	FetchKimiRateLimits func() (ratelimits.Reading, bool)
+	// FetchPiKimiRateLimits reads them for a pi signed in to Kimi Code, with pi's own sign-in.
+	FetchPiKimiRateLimits func() (ratelimits.Reading, bool)
 	// The last of those fetched, set from the goroutine that fetched them, and when the last fetch began.
 	kimiRateLimits     atomic.Pointer[ratelimits.Reading]
 	kimiFetchStartedAt time.Time

@@ -131,3 +131,27 @@ func TestKimiRejectedTokenGivesNoReading(t *testing.T) {
 		t.Error("a refused call read as quotas")
 	}
 }
+
+func TestKimiQuotasForPiUsePisSignInAndTheBaseURLItsModelsJSONGives(t *testing.T) {
+	var gotAuthorization string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/coding/v1/usages" {
+			http.NotFound(w, r)
+			return
+		}
+		gotAuthorization = r.Header.Get("Authorization")
+		w.Write([]byte(`{"usages":{"limit_5h":{"used_ratio":0.5,"reset_time":"2026-12-11T14:50:00Z"}}}`))
+	}))
+	defer server.Close()
+	piDir := t.TempDir()
+	os.WriteFile(filepath.Join(piDir, "models.json"), []byte(`{"providers":{"kimi-coding":{"baseUrl":"`+server.URL+`/coding/v1"}}}`), 0o600)
+	os.WriteFile(filepath.Join(piDir, "auth.json"), []byte(`{"kimi-coding":{"type":"oauth","access":"zz-test-pi-token","refresh":"r","expires":1}}`), 0o600)
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	if reading, ok := FetchKimiForPi(server.Client(), piDir, now); !ok || gotAuthorization != "Bearer zz-test-pi-token" || reading.Windows[0].UsedPercent != 50 {
+		t.Fatalf("ok %v, Authorization %q, %+v", ok, gotAuthorization, reading)
+	}
+	os.WriteFile(filepath.Join(piDir, "auth.json"), []byte(`{"kimi-coding":{"type":"api_key","key":"!pass show kimi"}}`), 0o600)
+	if _, ok := FetchKimiForPi(server.Client(), piDir, now); ok {
+		t.Error("a key given as a command was sent as the token")
+	}
+}

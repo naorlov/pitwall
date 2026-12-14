@@ -24,8 +24,42 @@ func FetchKimi(client *http.Client, kimiDir string, now time.Time) (Reading, boo
 	if override := os.Getenv("KIMI_CODE_BASE_URL"); override != "" {
 		baseURL = override
 	}
-	token := kimiAccessToken(kimiDir, oauthKey)
+	return fetchKimiUsages(client, baseURL, kimiAccessToken(kimiDir, oauthKey), now)
+}
+
+// FetchKimiForPi reads the same quotas for the Kimi Code account pi signed in to, with pi's own
+// token for its kimi-coding provider, from piAgentDir's auth.json, at the base URL its models.json
+// gives that provider, else Kimi Code's default.
+func FetchKimiForPi(client *http.Client, piAgentDir string, now time.Time) (Reading, bool) {
+	var models struct {
+		Providers map[string]struct {
+			BaseURL string `json:"baseUrl"`
+		} `json:"providers"`
+	}
+	if data, err := os.ReadFile(filepath.Join(piAgentDir, "models.json")); err == nil {
+		json.Unmarshal(data, &models)
+	}
+	baseURL := kimiDefaultBaseURL
+	if configured := models.Providers["kimi-coding"].BaseURL; configured != "" {
+		baseURL = configured
+	}
+	var auth map[string]struct {
+		Access string `json:"access"`
+		Key    string `json:"key"`
+	}
+	if data, err := os.ReadFile(filepath.Join(piAgentDir, "auth.json")); err == nil {
+		json.Unmarshal(data, &auth)
+	}
+	credential := auth["kimi-coding"]
+	token := credential.Access
 	if token == "" {
+		token = credential.Key
+	}
+	return fetchKimiUsages(client, baseURL, token, now)
+}
+
+func fetchKimiUsages(client *http.Client, baseURL, token string, now time.Time) (Reading, bool) {
+	if token == "" || strings.HasPrefix(token, "!") || strings.HasPrefix(token, "$") {
 		return Reading{}, false
 	}
 	request, err := http.NewRequest(http.MethodGet, strings.TrimRight(baseURL, "/")+"/usages", nil)
