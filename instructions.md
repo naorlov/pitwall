@@ -56,7 +56,7 @@ watches it live. Keep the status file consistent, not only up to date:
 
 When a step waits on background work that runs long, such as a copy or a build, write a widget that
 shows its progress: a shell script `widgets/<name>.sh` in the session's folder, which the pane runs and
-shows in its Widgets tab, and end the step's line with ` ⧉ <name>`, so its output shows under the step.
+shows in its Widgets tab, and end the step's line with ` ⧉ <name>`, so its progress shows under the step.
 Its settings are lines of their own anywhere in it, `#widget <key> <value>`: `title`, `every` (5s by
 default), `progress <regex>` for a percentage or `n/total`, `done-when <regex>` to stop it and tell the
 user, `notify-when <regex>`, and `tell-agent-when <regex>`, which sends you a request `@widget <name>:`

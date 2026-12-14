@@ -65,14 +65,23 @@ func TestArrowsMoveBetweenBoxesAndACommentNamesTheWidget(t *testing.T) {
 	}
 }
 
-func TestAStepMarkedWithAWidgetShowsItsOutputUnderIt(t *testing.T) {
+func TestAStepMarkedWithAWidgetShowsOneLineOfItAndEnterOpensTheWidget(t *testing.T) {
 	p := newParallelTestPane(t)
-	p.Write(p.StatusFile(), "# Goal\nTest\n\n# Steps\n- [>] Copy to s2 ⧉ copy\n- [ ] Check it\n")
+	p.Write(p.StatusFile(), "# Goal\nTest\n\n# Steps\n- [>] Copy to s2 ⧉ copy\n- [ ] Check it ⧉ check\n")
 	p.writeWidget("copy", "#widget progress (\\d+/\\d+)\necho 'copied 3/12 files'\n")
+	p.writeWidget("check", "echo 'all fine'\necho 'second line'\n")
 	p.Open()
-	text := p.WaitFor(contains("copied 3/12 files"))
-	if !strings.Contains(text, "⧉ █████░░░░░░░░░░░░░░░ 25%") {
-		t.Errorf("no progress under the step:\n%s", text)
+	text := p.WaitFor(contains("⧉ █████░░░░░░░░░░░░░░░ 25%", "⧉ all fine"))
+	if strings.Contains(text, "copied 3/12 files") || strings.Contains(text, "second line") {
+		t.Errorf("more than one line under a step:\n%s", text)
+	}
+	p.Press("C-r")
+	for !strings.Contains(p.SelectedRow(), "Check it") {
+		p.Press("Down")
+	}
+	p.Press("Enter")
+	if p.model.tab != "Widgets" || p.model.selectedWidget != "check" {
+		t.Errorf("Enter on the step: tab %q, widget %q", p.model.tab, p.model.selectedWidget)
 	}
 }
 

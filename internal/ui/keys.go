@@ -358,6 +358,9 @@ func (m *Model) press(key Key) {
 		fold := f.render.StepFoldBySelection[m.selectedKey]
 		m.stepFoldOverrides[fold] = true
 		m.selectedKey = status.StepOfFold(fold)
+	case tab == "Status" && f.selecting && strings.TrimSpace(m.line.Draft) == "" && key.IsEnter() && f.widgetByStep[m.selectedKey] != "":
+		m.selectedWidget, m.openedWidget = f.widgetByStep[m.selectedKey], ""
+		m.setTab("Widgets")
 	case f.selecting && len(f.render.Selectable) > 0 && strings.TrimSpace(m.line.Draft) == "" && key.IsEnter() && slices.Contains(f.numberedItems, m.selectedKey):
 		// Enter on an option picks it; on a question it opens the answer box.
 		reference := "@" + strconv.Itoa(indexOf(f.numberedItems, m.selectedKey)+1)

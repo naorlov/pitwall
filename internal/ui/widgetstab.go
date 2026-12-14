@@ -21,8 +21,6 @@ const NoWidgetsText = "No widgets yet. A script in the session's widgets/ folder
 const (
 	widgetBoxMinWidth      = 36
 	widgetBoxDefaultHeight = 6
-	// widgetStepLines is how many of its output's lines a widget shows under its step.
-	widgetStepLines = 3
 )
 
 // widgetMarkPattern is the end of a step that shows a widget under it: ` ⧉ <name>`.
@@ -131,20 +129,17 @@ func widgetsByStep(s *status.Status, found []widgets.Widget) map[string]string {
 	return byStep
 }
 
-// widgetStepRequestLine is what a widget shows under its step, dimmed: its progress, then the start of its output.
-func widgetStepRequestLine(w widgets.Widget, st widgets.State) RequestLine {
-	var lines []string
-	if st.HasProgress {
-		lines = append(lines, progressBar(st.Progress, 20)+fmt.Sprintf(" %.0f%%", st.Progress))
+// widgetStepRequestLine is the one line a widget shows under its step, dimmed: its progress, else the first
+// line of its output. Enter on the step opens the Widgets tab, which shows the full output.
+func widgetStepRequestLine(st widgets.State) RequestLine {
+	line := "running…"
+	switch {
+	case st.HasProgress:
+		line = progressBar(st.Progress, 20) + fmt.Sprintf(" %.0f%%", st.Progress)
+	case st.Last != nil:
+		line, _, _ = strings.Cut(strings.TrimLeft(ansi.Strip(st.Last.Output), "\n"), "\n")
 	}
-	if st.Last != nil {
-		output := strings.Split(strings.TrimRight(ansi.Strip(st.Last.Output), "\n"), "\n")
-		lines = append(lines, output[:min(len(output), widgetStepLines)]...)
-	}
-	if len(lines) == 0 {
-		lines = []string{"running…"}
-	}
-	return RequestLine{Text: "⧉ " + strings.Join(lines, "\n"), Attr: Dim}
+	return RequestLine{Text: "⧉ " + line, Attr: Dim}
 }
 
 func progressBar(percent float64, width int) string {

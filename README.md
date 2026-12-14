@@ -583,8 +583,9 @@ settings are lines anywhere in it, `#widget <key> <value>`, the last of a key co
   `@widget <name>:` with the output's last lines instead, so it can act.
 - `size wide` takes the grid's whole width, `height <lines>` the box's height, 6 by default.
 - `step <text>` names the step the widget belongs to, as a step's line ending ` ⧉ <name>` does: the
-  Status tab then shows the widget's progress and the start of its output, dimmed, under that step,
-  and runs it at its interval while the Status tab is shown.
+  Status tab then shows one dimmed line under that step, the widget's progress, or the first line of
+  its output when it has none, and runs it at its interval while the Status tab is shown. Enter on the
+  step opens the Widgets tab on that widget.
 
 ## Requests during a turn, and a pause
 

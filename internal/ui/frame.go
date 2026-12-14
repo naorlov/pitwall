@@ -709,10 +709,8 @@ func (m *Model) render() {
 		f.numberedItems = f.plan.NumberedItems
 	} else if m.status != nil {
 		for step, name := range f.widgetByStep {
-			for _, w := range f.widgets {
-				if w.Name == name {
-					requestLinesByItem[step] = append(requestLinesByItem[step], widgetStepRequestLine(w, f.widgetStates[name]))
-				}
+			if slices.ContainsFunc(f.widgets, func(w widgets.Widget) bool { return w.Name == name }) {
+				requestLinesByItem[step] = append(requestLinesByItem[step], widgetStepRequestLine(f.widgetStates[name]))
 			}
 		}
 		options := StatusRenderOptions{
