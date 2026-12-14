@@ -1,0 +1,14 @@
+{
+  "name": "pitwall",
+  "private": true,
+  "type": "module",
+  "description": "pitwall's extension for pi: the live plan pane's hooks, and requests that wake an idle pi",
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": ["./pi/pitwall.ts"],
+    "changelogPath": ""
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  }
+}
