@@ -345,23 +345,28 @@ func widgetBoxLines(w widgets.Widget, st widgets.State, selected bool, width int
 		content = append(content, widgetLine{text: problem, colours: []ColourSpan{{0, len([]rune(problem)), Pair(ContradictedColor)}}})
 	}
 	hidden := 0
+	placed := map[string]bool{}
 	if st.Last != nil {
 		output := strings.Split(strings.TrimRight(strings.ReplaceAll(st.Last.Output, "\r\n", "\n"), "\n"), "\n")
 		for _, text := range output {
-			content = append(content, colouredLine(text))
+			content = append(content, placeCharts(colouredLine(text), w.Charts, st.Charts, inner, placed))
 		}
 	} else {
 		content = append(content, widgetLine{text: "running…", colours: []ColourSpan{{0, 8, Dim}}})
 	}
-	room := height
-	if w.Chart != nil {
-		room--
+	var unplaced []string
+	for name := range w.Charts {
+		if !placed[name] {
+			unplaced = append(unplaced, name)
+		}
 	}
+	slices.Sort(unplaced)
+	room := max(height-len(unplaced), 0)
 	if len(content) > room {
 		hidden, content = len(content)-room, content[:room]
 	}
-	if w.Chart != nil {
-		spark := sparkline(st.Chart, inner)
+	for _, name := range unplaced {
+		spark := sparkline(st.Charts[name], inner)
 		content = append(content, widgetLine{text: spark, colours: []ColourSpan{{0, len([]rune(spark)), Pair(QueuedColor)}}})
 	}
 	for len(content) < height {
@@ -399,6 +404,54 @@ func widgetBoxLines(w widgets.Widget, st widgets.State, selected bool, width int
 	bottom := "└" + strings.Repeat("─", max(width-2-DisplayWidth(note)-1, 0)) + note + "─┘"
 	lines = append(lines, widgetLine{text: bottom, colours: []ColourSpan{{0, len([]rune(bottom)), border}}})
 	return lines
+}
+
+// chartPlacePattern is where a line of a widget's output puts a chart: `{chart}`, `{chart:<name>}`, or
+// `{chart:<name>:<width>}`.
+var chartPlacePattern = regexp.MustCompile(`\{chart(?::([A-Za-z0-9._-]*))?(?::(\d+))?\}`)
+
+// placeCharts puts the sparkline of each chart a line names in its place, as wide as asked or as the rest
+// of the line leaves, and notes the series placed.
+func placeCharts(line widgetLine, patterns map[string]*regexp.Regexp, series map[string][]float64, width int, placed map[string]bool) widgetLine {
+	for {
+		loc := chartPlacePattern.FindStringSubmatchIndex(line.text)
+		if loc == nil {
+			return line
+		}
+		name := ""
+		if loc[2] >= 0 {
+			name = line.text[loc[2]:loc[3]]
+		}
+		before, after := line.text[:loc[0]], line.text[loc[1]:]
+		spark, sparkRunes := "", 0
+		if _, ok := patterns[name]; ok {
+			placed[name] = true
+			sparkWidth := width - DisplayWidth(before) - DisplayWidth(chartPlacePattern.ReplaceAllString(after, ""))
+			if loc[4] >= 0 {
+				sparkWidth, _ = strconv.Atoi(line.text[loc[4]:loc[5]])
+			}
+			sparkWidth = max(sparkWidth, 1)
+			spark = sparkline(series[name], sparkWidth)
+			sparkRunes = len([]rune(spark))
+			spark += strings.Repeat(" ", sparkWidth-sparkRunes)
+		}
+		start, end := len([]rune(before)), len([]rune(line.text[:loc[1]]))
+		shift := len([]rune(spark)) - (end - start)
+		var colours []ColourSpan
+		for _, c := range line.colours {
+			switch {
+			case c.End <= start:
+				colours = append(colours, c)
+			case c.Start >= end:
+				colours = append(colours, ColourSpan{c.Start + shift, c.End + shift, c.Attr})
+			}
+		}
+		if sparkRunes > 0 {
+			colours = append(colours, ColourSpan{start, start + sparkRunes, Pair(QueuedColor)})
+			slices.SortFunc(colours, func(a, b ColourSpan) int { return a.Start - b.Start })
+		}
+		line = widgetLine{text: before + spark + after, colours: colours}
+	}
 }
 
 // fitWidgetLine cuts or pads a line to width columns, keeping the colours of what is kept.

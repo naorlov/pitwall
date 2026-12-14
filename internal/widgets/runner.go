@@ -15,7 +15,7 @@ type State struct {
 	Done                 bool
 	Progress             float64
 	HasProgress          bool
-	Chart                []float64
+	Charts               map[string][]float64
 	started              time.Time
 	wasShown             bool
 	notifyWhenMatched    bool
@@ -87,10 +87,13 @@ func (r *Runner) run(w Widget, state *State, dir string, now time.Time) {
 	if w.Progress != nil {
 		state.Progress, state.HasProgress = Number(w.Progress, run.Output)
 	}
-	if w.Chart != nil {
-		if n, ok := Number(w.Chart, run.Output); ok {
-			state.Chart = append(state.Chart, n)
-			state.Chart = state.Chart[max(len(state.Chart)-ChartPoints, 0):]
+	for name, pattern := range w.Charts {
+		if n, ok := Number(pattern, run.Output); ok {
+			if state.Charts == nil {
+				state.Charts = map[string][]float64{}
+			}
+			series := append(state.Charts[name], n)
+			state.Charts[name] = series[max(len(series)-ChartPoints, 0):]
 		}
 	}
 	if w.DoneWhen != nil && w.DoneWhen.MatchString(run.Output) {
@@ -127,7 +130,10 @@ func (r *Runner) States() map[string]State {
 	states := map[string]State{}
 	for name, state := range r.states {
 		copied := *state
-		copied.Chart = slices.Clone(state.Chart)
+		copied.Charts = map[string][]float64{}
+		for name, series := range state.Charts {
+			copied.Charts[name] = slices.Clone(series)
+		}
 		states[name] = copied
 	}
 	return states

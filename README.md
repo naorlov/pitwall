@@ -584,7 +584,10 @@ settings are lines anywhere in it, `#widget <key> <value>`, the last of a key co
   A run past it is stopped, and the box says so. Output past 64 kB is cut. A non-zero exit shows in
   red in the box's title. Its colours are kept.
 - `progress <regex>`, a percentage or `n/total` from the last match, its first group if it has one,
-  drawn along the box's title; `chart <regex>`, a number from each run, drawn as a sparkline.
+  drawn along the box's title; `chart <regex>`, a number from each run, drawn as a sparkline of the
+  last 120. `chart:<name> <regex>` adds a series of that name. A `{chart}` or `{chart:<name>}` in a
+  line of the output puts that sparkline there, filling what the line leaves of the box's width, or
+  `{chart:<name>:<width>}` columns; a series no line places gets a line of its own at the bottom.
 - `done-when <regex>` marks the widget done, stops it and notifies you; `notify-when <regex>`
   notifies you each time the output starts matching; `tell-agent-when <regex>` sends the agent
   `@widget <name>:` with the output's last lines instead, so it can act.

@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"pitwall/internal/state"
 )
@@ -144,5 +145,41 @@ func TestShiftArrowsResizeTheBoxPickedAndTheSizeIsKept(t *testing.T) {
 	p.Press("Enter")
 	if h := p.model.frame.widgetBoxes[0].height; h != 5+2 {
 		t.Errorf("reset leaves %d rows, not the script's 5 lines and the borders", h)
+	}
+}
+
+func TestAChartGoesWhereTheOutputPutsItAndNamedSeriesEachHaveTheirOwn(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(1, "")
+	p.writeWidget("copy", "#widget chart rate (\\d+)\n#widget chart:files files (\\d+)\n#widget chart:left left (\\d+)\n"+
+		"echo 'rate 5 files 7 left 3'\nprintf 'rate\\t{chart} MB/s\\n'\necho 'files {chart:files:4}|'\n")
+	p.Open()
+	p.Resize(60, 30)
+	p.Press("M-w")
+	text := p.WaitFor(contains("MB/s"))
+	var rate, files string
+	for _, line := range strings.Split(text, "\n") {
+		if strings.Contains(line, "MB/s") {
+			rate = line
+		}
+		if strings.Contains(line, "files ") && strings.Contains(line, "|") {
+			files = line
+		}
+	}
+	if !strings.Contains(rate, "rate    █") || !strings.HasSuffix(strings.TrimRight(rate, " "), " MB/s │") {
+		t.Errorf("the chart doesn't fill the line up to its label: %q", rate)
+	}
+	// The widget may have run more than once by now, so a chart may have one point or a few.
+	if _, chart, _ := strings.Cut(files, "files "); utf8.RuneCountInString(strings.Split(chart, "|")[0]) != 4 {
+		t.Errorf("the named chart isn't 4 wide: %q", files)
+	}
+	unplaced := 0
+	for _, line := range strings.Split(text, "\n") {
+		if inner := strings.Trim(line, " │"); inner != "" && strings.Trim(inner, "▁▂▃▄▅▆▇█") == "" {
+			unplaced++
+		}
+	}
+	if unplaced != 1 || strings.Contains(text, "{chart") {
+		t.Errorf("the unplaced series isn't alone at the bottom:\n%s", text)
 	}
 }

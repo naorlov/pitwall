@@ -37,10 +37,12 @@ type Settings struct {
 	// Timeout is the longest run allowed; 0 for Every, at most 10 seconds.
 	Timeout                             time.Duration
 	DoneWhen, NotifyWhen, TellAgentWhen *regexp.Regexp
-	Progress, Chart                     *regexp.Regexp
-	Wide                                bool
-	Height                              int
-	Step                                string
+	Progress                            *regexp.Regexp
+	// Charts are the numbers to chart, by series: "" for `chart`, the name for `chart:<name>`.
+	Charts map[string]*regexp.Regexp
+	Wide   bool
+	Height int
+	Step   string
 	// Problems are the #widget lines that couldn't be read, to show in the widget's box.
 	Problems []string
 }
@@ -91,6 +93,14 @@ func ParseSettings(script, name string) Settings {
 			continue
 		}
 		key, value := match[1], match[2]
+		if key == "chart" || strings.HasPrefix(key, "chart:") {
+			name := strings.TrimPrefix(strings.TrimPrefix(key, "chart"), ":")
+			if s.Charts == nil {
+				s.Charts = map[string]*regexp.Regexp{}
+			}
+			s.Charts[name] = pattern(key, value)
+			continue
+		}
 		switch key {
 		case "title":
 			s.Title = value
@@ -110,8 +120,6 @@ func ParseSettings(script, name string) Settings {
 			s.TellAgentWhen = pattern(key, value)
 		case "progress":
 			s.Progress = pattern(key, value)
-		case "chart":
-			s.Chart = pattern(key, value)
 		case "size":
 			s.Wide = value == "wide"
 		case "height":

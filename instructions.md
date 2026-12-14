@@ -60,7 +60,8 @@ shows in its Widgets tab, and end the step's line with ` ⧉ <name>`, so its pro
 Its settings are lines of their own anywhere in it, `#widget <key> <value>`: `title`, `every` (5s by
 default), `progress <regex>` for a percentage or `n/total`, `done-when <regex>` to stop it and tell the
 user, `notify-when <regex>`, and `tell-agent-when <regex>`, which sends you a request `@widget <name>:`
-with its output, so you can act on it; also `chart <regex>`, `size wide`, `height <lines>`,
+with its output, so you can act on it; also `chart <regex>` (or `chart:<name>` for more series; an output line places it with
+`{chart}` or `{chart:<name>}`, else it sits at the bottom), `size wide`, `height <lines>`,
 `hidden-every`, `timeout` and `step <text>`. A comment on a widget reaches you as `@widget <name>:`.
 Delete the script once the work no longer needs watching.
 
