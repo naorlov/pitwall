@@ -194,6 +194,7 @@ func TestAnArchivedPlanKeepsItsNumberAndWhatIsKeptBesideIt(t *testing.T) {
 	decided := filepath.Join(plansDir, "3-cache.approved.md")
 	write(t, decided, plan, 0)
 	write(t, filepath.Join(plansDir, "3-cache.approved.answered"), "1\n", 0)
+	write(t, filepath.Join(plansDir, "3-cache.approved.thoughts"), "a cache\n", 0)
 	if !CanArchive(statusFile, decided) || CanArchive(statusFile, filepath.Join(plansDir, "cache.md")) {
 		t.Fatal("only a decided plan can be archived")
 	}
@@ -203,6 +204,9 @@ func TestAnArchivedPlanKeepsItsNumberAndWhatIsKeptBesideIt(t *testing.T) {
 	}
 	if got := SessionPlanFiles(statusFile); len(got) != 0 {
 		t.Errorf("an archived plan is still listed: %q", got)
+	}
+	if got := PlansBeingWritten(statusFile); len(got) != 0 {
+		t.Errorf("an archived plan's thoughts make it a plan being written: %q", got)
 	}
 	if got := ArchivedPlans(statusFile); !reflect.DeepEqual(got, []string{archived}) {
 		t.Errorf("archived plans: %q", got)

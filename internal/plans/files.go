@@ -179,7 +179,8 @@ func PlansBeingWritten(statusFile string) []string {
 	thoughts, _ := filepath.Glob(filepath.Join(PlansDir(statusFile), "*.thoughts"))
 	slices.Sort(thoughts)
 	for _, file := range thoughts {
-		if plan := withSuffix(file, ".md"); !exists(plan) {
+		// A decided plan's thoughts stay here when the plan is archived.
+		if plan := withSuffix(file, ".md"); !exists(plan) && !exists(filepath.Join(filepath.Dir(plan), "archive", filepath.Base(plan))) {
 			files = append(files, plan)
 		}
 	}
