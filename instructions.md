@@ -66,8 +66,9 @@ with its output, so you can act on it; also `chart <regex>` (or `chart:<name>` f
 `hidden-every`, `timeout` and `step <text>`. A comment on a widget reaches you as `@widget <name>:`.
 Delete the script once the work no longer needs watching.
 
-Put every question for the user under `# Waiting on you` in full, with its context, and its
-options indented under it as `- ` items, one per option. The user picks one or types an answer
+Put every question for the user under `# Waiting on you` as a `- ` item, in full, with its context,
+and its options indented under it as `- ` items, one per option; the pane doesn't show text that
+isn't in an item. The user picks one or types an answer
 of their own, which reaches you as `@N ("question")` followed by the answer.
 A handoff or summary written for a later session ends with the status file copied word for
 word, so the agreed steps survive a restart.

@@ -37,3 +37,18 @@ func TestSubstepsNestByComparingEachIndentWithTheOnesAbove(t *testing.T) {
 		})
 	}
 }
+
+func TestWaitingOnYouFlagsAQuestionNotWrittenAsAnItem(t *testing.T) {
+	for _, c := range []struct{ name, waiting, want string }{
+		{"a question as a - item", "- Commit it?\n  - Yes\n  - No", ""},
+		{"a question as a plain line", "Commit it?\n- Yes\n- No", "text before the first `- ` item, which the pane drops: `Commit it?`"},
+		{"options with no question", "  - Yes\n  - No", "options with no `- ` question above them"},
+		{"a plain line saying nothing waits", "Nothing at the moment.", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := strings.Join(Parse("# Waiting on you\n"+c.waiting+"\n\n# Steps\n").WaitingOnYouFormatErrors(), "; "); got != c.want {
+				t.Fatalf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}

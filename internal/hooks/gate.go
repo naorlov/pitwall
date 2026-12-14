@@ -54,18 +54,18 @@ func Gate(agent agents.Agent, stdin io.Reader, stdout, stderr io.Writer) int {
 			denyBuiltinTaskTrackingTools(agent, input, path, stdout)
 		}
 	case input.HookEventName == "PostToolUse":
-		contradictions := contradictionsMessage(toolCallFromHookInput(input).FilePath, path)
+		problems := statusWriteProblemsMessage(toolCallFromHookInput(input).FilePath, path)
 		if _, isKimi := agent.(agents.Kimi); !isKimi {
-			if contradictions != "" {
+			if problems != "" {
 				agents.WriteJSON(stdout, map[string]any{"hookSpecificOutput": map[string]string{
-					"hookEventName": "PostToolUse", "additionalContext": contradictions,
+					"hookEventName": "PostToolUse", "additionalContext": problems,
 				}})
 			}
 			return 0
 		}
 		claimWrittenPlansAndArtifacts(input.SessionID, path, []string{editedFile(input)})
 		handover.Comments(path, time.Now())
-		deliverInboxWithStatusWrite(input, path, contradictions, stdout)
+		deliverInboxWithStatusWrite(input, path, problems, stdout)
 	case input.StopHookActive || state.Exists(state.SessionFile(path, "pause")):
 		// Queued for the plugin or the waiter to deliver once the turn is over.
 		handover.Comments(path, time.Now())
@@ -137,6 +137,9 @@ func blockReasons(agent agents.Agent, input agents.HookInput, path string, calls
 		reasons = append(reasons, fmt.Sprintf("The steps in the live status file %s contradict themselves:\n- %s\n"+
 			"Read the file and rewrite it whole with Write, so each step agrees with its "+
 			"substeps and at most one top-level step is [>] or [~].", path, strings.Join(contradictions, "\n- ")))
+	}
+	if formatErrors := s.WaitingOnYouFormatErrors(); len(formatErrors) > 0 {
+		reasons = append(reasons, waitingOnYouFormatMessage(path, formatErrors))
 	}
 	if current := s.CurrentSteps(); len(current) > 0 && len(s.WaitingOnYou) == 0 && !slices.ContainsFunc(current, pausedWithPausedSubstep) {
 		reasons = append(reasons, fmt.Sprintf("The live status file %s has a current step, `%s`, and no question "+
@@ -249,15 +252,15 @@ func denyBuiltinTaskTrackingTools(agent agents.Agent, input agents.HookInput, pa
 }
 
 // deliverInboxWithStatusWrite appends the queued requests to the result of a write to the status file.
-func deliverInboxWithStatusWrite(input agents.HookInput, path, contradictions string, stdout io.Writer) {
+func deliverInboxWithStatusWrite(input agents.HookInput, path, problems string, stdout io.Writer) {
 	edited := editedFile(input)
 	var output string
 	// The hook is given only the first 2000 characters of a result, so a longer one would come back cut.
 	if edited != path || json.Unmarshal(input.ToolOutput, &output) != nil || utf8.RuneCountInString(output) >= 2000 {
 		return
 	}
-	if contradictions != "" {
-		output += "\n\n" + contradictions
+	if problems != "" {
+		output += "\n\n" + problems
 	}
 	queued := ""
 	if !state.PanePastesRequests() {
@@ -266,15 +269,15 @@ func deliverInboxWithStatusWrite(input agents.HookInput, path, contradictions st
 	if queued != "" {
 		output += "\n\n" + InboxHeader + "\n" + queued
 	}
-	if contradictions != "" || queued != "" {
+	if problems != "" || queued != "" {
 		agents.WriteJSON(stdout, map[string]any{"hookSpecificOutput": map[string]string{"updatedToolOutput": output}})
 	}
 }
 
-// contradictionsMessage says how the file just written contradicts itself, when it is the session's
+// statusWriteProblemsMessage says how the file just written contradicts itself, or holds a question the pane can't show, when it is the session's
 // status file or a subagent's file beside it, so the agent fixes it in its next write rather than
 // leaving a ! in the pane until its turn ends.
-func contradictionsMessage(written, path string) string {
+func statusWriteProblemsMessage(written, path string) string {
 	if written == "" || written != path && filepath.Dir(written) != state.SessionFile(path, "agents") {
 		return ""
 	}
@@ -282,12 +285,21 @@ func contradictionsMessage(written, path string) string {
 	if err != nil {
 		return ""
 	}
-	contradictions := status.Parse(string(text)).Contradictions()
-	if len(contradictions) == 0 {
-		return ""
+	s := status.Parse(string(text))
+	var messages []string
+	if contradictions := s.Contradictions(); len(contradictions) > 0 {
+		messages = append(messages, fmt.Sprintf("The steps in %s, just written, contradict themselves:\n- %s\nFix it in your next write.",
+			written, strings.Join(contradictions, "\n- ")))
 	}
-	return fmt.Sprintf("The steps in %s, just written, contradict themselves:\n- %s\nFix it in your next write.",
-		written, strings.Join(contradictions, "\n- "))
+	if formatErrors := s.WaitingOnYouFormatErrors(); len(formatErrors) > 0 {
+		messages = append(messages, waitingOnYouFormatMessage(written, formatErrors))
+	}
+	return strings.Join(messages, "\n")
+}
+
+func waitingOnYouFormatMessage(path string, formatErrors []string) string {
+	return fmt.Sprintf("Waiting on you in %s has %s. Write each question as a `- ` item, in full, "+
+		"with its options indented under it as `- ` items.", path, strings.Join(formatErrors, ", and "))
 }
 
 // editedFile is the file a Kimi Code tool call wrote, made absolute against the session's directory.

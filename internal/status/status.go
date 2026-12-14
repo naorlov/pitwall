@@ -36,6 +36,8 @@ type Status struct {
 	Steps        []Step
 	// Items under Waiting on you that only said nothing waits, left out of it.
 	NothingWaitsLines []string
+	// Lines under Waiting on you before its first `- ` item, which no question holds, so the pane can't show them.
+	WaitingOnYouLinesBeforeFirstItem []string
 }
 
 var (
@@ -92,6 +94,8 @@ func Parse(text string) Status {
 		case section == "waiting on you" && strings.TrimSpace(line) != "" && len(status.WaitingOnYou) > 0:
 			// A line that is not an item, such as a wrapped question, continues the item above.
 			status.WaitingOnYou[len(status.WaitingOnYou)-1] += " " + strings.TrimSpace(line)
+		case section == "waiting on you" && strings.TrimSpace(line) != "" && !nothingWaitsPattern.MatchString(strings.TrimSpace(line)):
+			status.WaitingOnYouLinesBeforeFirstItem = append(status.WaitingOnYouLinesBeforeFirstItem, strings.TrimSpace(line))
 		case section == "goal" && strings.TrimSpace(line) != "":
 			status.Goal = append(status.Goal, strings.TrimSpace(line))
 		}
@@ -213,6 +217,18 @@ func (s Status) Contradictions() []string {
 		}
 	}
 	check(s.Steps)
+	return found
+}
+
+// WaitingOnYouFormatErrors are what keeps a question under Waiting on you from showing in the pane, one line each.
+func (s Status) WaitingOnYouFormatErrors() []string {
+	var found []string
+	if len(s.WaitingOnYouLinesBeforeFirstItem) > 0 {
+		found = append(found, fmt.Sprintf("text before the first `- ` item, which the pane drops: `%s`", strings.Join(s.WaitingOnYouLinesBeforeFirstItem, " ")))
+	}
+	if len(s.WaitingOnYou) > 0 && isOption(s.WaitingOnYou[0]) {
+		found = append(found, "options with no `- ` question above them")
+	}
 	return found
 }
 
