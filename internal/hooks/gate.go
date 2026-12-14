@@ -44,6 +44,9 @@ func Gate(agent agents.Agent, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "pitwall gate: the hook's input isn't JSON:", err)
 		return 1
 	}
+	if file := os.Getenv(SubagentFileVariable); file != "" {
+		return subagentGate(agent, input, filepath.Clean(file), stdout, stderr)
+	}
 	path := state.StatusFile(input.SessionID)
 	if input.SessionID == "" || !state.Exists(path) {
 		return 0
@@ -86,6 +89,55 @@ func Gate(agent agents.Agent, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 	return 0
+}
+
+// SubagentFileVariable names, in the environment of an agent started as a subagent, the steps file
+// under a session's agents/ that it keeps; such an agent has no session of its own.
+const SubagentFileVariable = "PITWALL_SUBAGENT_FILE"
+
+// subagentGate holds a subagent to its steps file alone, as Claude Code's subagents are held to
+// theirs: after a write to it, it hears how the file contradicts itself, and it may not end while the
+// file is missing, behind its last call that did more than read, contradicts itself or has a step
+// left [>].
+func subagentGate(agent agents.Agent, input agents.HookInput, file string, stdout, stderr io.Writer) int {
+	switch {
+	case input.HookEventName == "PreToolUse":
+	case input.HookEventName == "PostToolUse":
+		if problems := statusWriteProblemsMessage(toolCallFromHookInput(input).FilePath, file); problems != "" {
+			agents.WriteJSON(stdout, map[string]any{"hookSpecificOutput": map[string]string{
+				"hookEventName": "PostToolUse", "additionalContext": problems,
+			}})
+		}
+	case !input.StopHookActive:
+		calls, ok := agent.TurnToolCalls(input)
+		if !ok {
+			return 0
+		}
+		if reasons := subagentStopReasons(agent, file, calls); len(reasons) > 0 {
+			return agent.Block(reasons, stdout, stderr)
+		}
+	}
+	return 0
+}
+
+func subagentStopReasons(agent agents.Agent, file string, calls []agents.ToolCall) []string {
+	text, err := os.ReadFile(file)
+	if err != nil {
+		return []string{fmt.Sprintf("%s doesn't exist: write your steps there, in the status file's format.", file)}
+	}
+	lastWork, lastFileWrite := -1, -1
+	for _, call := range calls {
+		if call.FilePath == file {
+			lastFileWrite = call.Index
+		} else if !agent.ReadingTools()[call.Name] {
+			lastWork = call.Index
+		}
+	}
+	var reasons []string
+	if lastWork > lastFileWrite {
+		reasons = append(reasons, fmt.Sprintf("%s is behind your work: rewrite it with Write or Edit so its steps match where things stand.", file))
+	}
+	return append(reasons, status.Parse(string(text)).SubagentStopReasons()...)
 }
 
 // claimWrittenPlansAndArtifacts makes the session the owner of each plan and artifact of its project

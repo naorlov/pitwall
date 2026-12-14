@@ -109,3 +109,64 @@ func TestTheGateHoldsAPiTurnWhoseWorkCameAfterTheLastStatusWrite(t *testing.T) {
 		t.Errorf("the gate answered %+v", output)
 	}
 }
+
+func TestASubagentIsHeldToItsStepsFileAlone(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	stepsFile := filepath.Join(t.TempDir(), "agents", "poc.md")
+	os.MkdirAll(filepath.Dir(stepsFile), 0o755)
+	t.Setenv(SubagentFileVariable, stepsFile)
+	transcript := filepath.Join(t.TempDir(), "session.jsonl")
+	writeTurn := func(calls ...string) {
+		lines := []string{
+			`{"type":"session","version":3,"id":"zz-test-pi-subagent","cwd":"/work/app"}`,
+			`{"type":"message","id":"a1","parentId":null,"message":{"role":"user","content":"go"}}`,
+		}
+		for i, call := range calls {
+			lines = append(lines, `{"type":"message","id":"b`+string(rune('0'+i))+`","message":{"role":"assistant","content":[{"type":"toolCall","id":"c","name":`+call+`}]}}`)
+		}
+		os.WriteFile(transcript, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+	}
+	runGate := func(event string) (string, string) {
+		var stdout bytes.Buffer
+		input := `{"session_id": "zz-test-pi-subagent", "hook_event_name": "` + event + `", "transcript_path": "` + transcript +
+			`", "cwd": "/work/app", "tool_name": "write", "tool_input": {"path": "` + stepsFile + `"}}`
+		if code := Gate(agents.Pi{}, strings.NewReader(input), &stdout, io.Discard); code != 0 {
+			t.Fatalf("exit code %d", code)
+		}
+		var output struct {
+			Decision           string            `json:"decision"`
+			Reason             string            `json:"reason"`
+			HookSpecificOutput map[string]string `json:"hookSpecificOutput"`
+		}
+		json.Unmarshal(stdout.Bytes(), &output)
+		if event == "PostToolUse" {
+			return "", output.HookSpecificOutput["additionalContext"]
+		}
+		return output.Decision, output.Reason
+	}
+	stepsWriteCall := `"write","arguments":{"path":"` + stepsFile + `","content":"x"}`
+	workCall := `"bash","arguments":{"command":"make"}`
+
+	writeTurn(workCall)
+	if decision, reason := runGate("Stop"); decision != "block" || !strings.Contains(reason, "doesn't exist") {
+		t.Errorf("with no steps file the gate answered %q %q", decision, reason)
+	}
+	os.WriteFile(stepsFile, []byte("# Steps\n- [x] Build it\n- [>] Test it\n"), 0o644)
+	writeTurn(stepsWriteCall, workCall)
+	if decision, reason := runGate("Stop"); decision != "block" || !strings.Contains(reason, "behind your work") || !strings.Contains(reason, "`Test it` is still [>]") {
+		t.Errorf("with work after the last write and a step left [>] the gate answered %q %q", decision, reason)
+	}
+	os.WriteFile(stepsFile, []byte("# Steps\n- [>] Build it\n  - [x] a\n- [>] Test it\n"), 0o644)
+	if _, context := runGate("PostToolUse"); !strings.Contains(context, "contradict themselves") {
+		t.Errorf("after a write that contradicts itself the gate added %q", context)
+	}
+	os.WriteFile(stepsFile, []byte("# Steps\n- [x] Build it\n- [x] Test it\n"), 0o644)
+	writeTurn(workCall, stepsWriteCall)
+	if decision, reason := runGate("Stop"); decision != "" {
+		t.Errorf("with the file kept the gate answered %q %q", decision, reason)
+	}
+	if entries, _ := os.ReadDir(filepath.Join(os.Getenv("XDG_STATE_HOME"), "pitwall")); len(entries) != 0 {
+		t.Errorf("the subagent got state of its own: %v", entries)
+	}
+}
