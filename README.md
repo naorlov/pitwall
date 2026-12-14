@@ -259,7 +259,7 @@ rows, so a long reply is cut short there. Typing and other keys work as usual wh
 `/dismiss` dismisses it, and Enter on an empty line opens the Replies tab.
 
 The Replies tab, which shows once the session has a reply, keeps them all, newest first, drawn as
-a plan is. A dismissed reply is folded to its question; Ctrl+Y on any of a reply's lines
+a plan is. A dismissed reply is folded to its question, which loses the underline the others keep; Ctrl+Y on any of a reply's lines
 dismisses it or brings it back. `/replies` switches to the tab, and the tab bar counts the replies
 not yet dismissed. The pane keeps the dismissed questions in `replies.dismissed` in the session's folder.
 

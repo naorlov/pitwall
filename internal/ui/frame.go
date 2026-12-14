@@ -584,13 +584,16 @@ func (m *Model) render() {
 				}
 			}
 		}
+		var withoutUnderline map[string]bool
 		if tab == "Replies" {
-			// A dismissed reply is folded to its question.
+			// A dismissed reply is folded to its question, and its question loses the underline the others keep.
 			folded = maps.Clone(m.foldedSections)
+			withoutUnderline = map[string]bool{}
 			for _, reply := range f.replies {
 				if f.dismissedQuestions[reply.Question] && !m.unfoldedDismissedReplies[reply.Heading()] {
 					folded[reply.Heading()] = true
 				}
+				withoutUnderline[reply.Heading()] = f.dismissedQuestions[reply.Question]
 			}
 		}
 		var changeMarks *ChangeMarks
@@ -620,7 +623,7 @@ func (m *Model) render() {
 			return RenderPlan(*f.document, slices.Clone(f.render.NumberedItems), PlanRenderOptions{
 				Numbered: f.numbered, RequestLinesByItem: requestLinesByItem, Selected: selected, Mentioned: mentioned, FoldedSections: folded,
 				PlainSubheadings: tab == "Changes" && m.openedChange == nil, IsDiff: tab == "Changes", Width: width - f.left - LabelGutterWidth,
-				ChangeMarks: changeMarks, FoldedChanges: m.foldedChanges,
+				ChangeMarks: changeMarks, FoldedChanges: m.foldedChanges, HeadingsWithoutUnderline: withoutUnderline,
 			})
 		}
 		f.plan = renderPlan()

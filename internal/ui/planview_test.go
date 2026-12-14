@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -98,5 +99,20 @@ func TestRenderPlanDrawsAsThePythonViewerDid(t *testing.T) {
 		if !slices.Equal(got.NumberedItems, c.NumberedItems) || !slices.Equal(got.SelectableLines, c.Items) || !slices.Equal(got.HeadingOf, c.HeadingOf) || got.Selected != c.Selected || !slices.Equal(got.SelectableLineRows, c.ItemRows) {
 			t.Errorf("case %d: items %q headings %v selected %d rows %v, want %q %v %d %v", n, got.SelectableLines, got.HeadingOf, got.Selected, got.SelectableLineRows, c.Items, c.HeadingOf, c.Selected, c.ItemRows)
 		}
+	}
+}
+
+func TestHeadingsWithoutUnderlineAreDrawnWithoutUnderline(t *testing.T) {
+	got := RenderPlan("## Not yet dismissed\n\nAnswer.\n\n## Dismissed\n\nAnswer.\n", nil, PlanRenderOptions{
+		Selected: -1, HeadingsWithoutUnderline: map[string]bool{"## Dismissed": true},
+	})
+	underlined := map[string]bool{}
+	for _, row := range got.Rows {
+		if strings.Contains(row.Text, "dismissed") || strings.Contains(row.Text, "Dismissed") {
+			underlined[strings.TrimSpace(row.Text)] = row.Attr&Underline != 0
+		}
+	}
+	if !underlined["Not yet dismissed"] || underlined["Dismissed"] || len(underlined) != 2 {
+		t.Errorf("underlined headings: %v", underlined)
 	}
 }

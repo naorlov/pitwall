@@ -33,6 +33,8 @@ type PlanRenderOptions struct {
 	// The changes folded, by changeFoldKey: a changed line drawn without its changed words, a run of
 	// removed lines as one line.
 	FoldedChanges map[string]bool
+	// Headings drawn without their underline: in the Replies tab, the questions of dismissed replies.
+	HeadingsWithoutUnderline map[string]bool
 }
 
 // ChangeMarks are the lines of a plan changed since the version the user reviewed: each has a bar in
@@ -356,6 +358,9 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 			}
 		}
 		folded := line.isHeading && options.FoldedSections[item]
+		if line.isHeading && options.HeadingsWithoutUnderline[item] {
+			attr &^= Underline
+		}
 		row := Row{Text: shown, Attr: attr, PrewrappedRows: tableLines, PrewrappedLinks: tableLinks, ChangeBar: changeBar, Colours: code.colours}
 		if grid != nil {
 			row.CentredWidth = DisplayWidth(shown)
