@@ -556,6 +556,34 @@ comes back to `127.0.0.1:47615`, where `pitwall gdoc login` waits. Over SSH, for
 `ssh -L 47615:127.0.0.1:47615 <host>`, or paste the address of the page that won't load into
 `pitwall gdoc login`.
 
+## Widgets
+
+A widget is a shell script the agent writes to `widgets/<name>.sh` in the session's folder, to show
+how background work is going, such as a copy's progress read from its log. The pane runs each widget
+and shows its latest output in the Widgets tab, Alt+W, which appears once the session has one: a box
+each, in a grid as wide as the pane allows. ←→↑↓ move between boxes by where they sit, Enter opens one
+full size, with its lines selectable, and Esc goes back. Typing on a box, or on a line of an opened
+one, sends the agent `@widget <name>:` with what you typed.
+
+A script runs with `/bin/sh`, or what its `#!` line names, in the directory the session works in. Its
+settings are lines anywhere in it, `#widget <key> <value>`, the last of a key counting:
+
+- `title <text>`; `every <duration>`, how often it runs while you can see it, 5s by default and 1s at
+  the shortest. Hidden, it runs at the longer of a minute and that, or at `hidden-every`, and at once
+  when it comes into view.
+- `timeout <duration>`, up to a minute; by default a run may take its interval, 10 seconds at most.
+  A run past it is stopped, and the box says so. Output past 64 kB is cut. A non-zero exit shows in
+  red in the box's title. Its colours are kept.
+- `progress <regex>`, a percentage or `n/total` from the last match, its first group if it has one,
+  drawn along the box's title; `chart <regex>`, a number from each run, drawn as a sparkline.
+- `done-when <regex>` marks the widget done, stops it and notifies you; `notify-when <regex>`
+  notifies you each time the output starts matching; `tell-agent-when <regex>` sends the agent
+  `@widget <name>:` with the output's last lines instead, so it can act.
+- `size wide` takes the grid's whole width, `height <lines>` the box's height, 6 by default.
+- `step <text>` names the step the widget belongs to, as a step's line ending ` ⧉ <name>` does: the
+  Status tab then shows the widget's progress and the start of its output, dimmed, under that step,
+  and runs it at its interval while the Status tab is shown.
+
 ## Requests during a turn, and a pause
 
 With the `pitwall-inbox` plugin, a request typed while the agent works reaches it with the result

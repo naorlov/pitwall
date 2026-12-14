@@ -20,16 +20,18 @@ import (
 	"pitwall/internal/state"
 	"pitwall/internal/statesync"
 	"pitwall/internal/status"
+	"pitwall/internal/widgets"
 )
 
-var Tabs = []string{"Status", "Replies", "Plan", "Artifacts", "Changes", "Later", "Claude"}
+var Tabs = []string{"Status", "Replies", "Plan", "Artifacts", "Widgets", "Changes", "Later", "Claude"}
 
 // shownTabs are the tabs in the tab bar: Replies only once the agent has replied to a question, or
-// while it is open; Artifacts likewise once the session has one; Claude only for the Claude the pane started.
+// while it is open; Artifacts and Widgets likewise once the session has one; Claude only for the Claude the pane started.
 func shownTabs(current string, f *frame, hasClaude bool) []string {
 	return slices.DeleteFunc(slices.Clone(Tabs), func(tab string) bool {
 		return tab == "Replies" && len(f.replies) == 0 && current != "Replies" ||
-			tab == "Artifacts" && !f.hasArtifacts() && current != "Artifacts" || tab == "Claude" && !hasClaude
+			tab == "Artifacts" && !f.hasArtifacts() && current != "Artifacts" || tab == "Widgets" && len(f.widgets) == 0 && current != "Widgets" ||
+			tab == "Claude" && !hasClaude
 	})
 }
 
@@ -175,6 +177,12 @@ type Model struct {
 	chosenArtifact string
 	// Whether the Artifacts tab's list shows the archived artifacts under its Archived row.
 	archivedArtifactsShown bool
+	// The session's widgets' runs, and what they asked the pane to send; the box selected in the Widgets
+	// tab, and the widget opened full size there, "" for the grid.
+	widgetRunner   *widgets.Runner
+	widgetEvents   *widgetEvents
+	selectedWidget string
+	openedWidget   string
 	// unfoldedGdocs are the Google Docs, by id, whose tabs the Artifacts list shows under the Doc's entry.
 	unfoldedGdocs map[string]bool
 	// The artifact the Artifacts tab showed at the last frame, "" outside it: leaving it marks it seen.
@@ -306,7 +314,7 @@ func newModel(path string, agent agents.Process) *Model {
 		reviewedAt:               map[changes.FileKey]time.Time{},
 		foldedInFileList:         map[changes.FileKey]bool{},
 		openedDiffs:              map[changes.OpenedChange]openedDiff{},
-		selectingIn:              map[string]bool{"Status": os.Getenv("PITWALL_SELECTION") == "on", "Replies": true, "Plan": true, "Artifacts": true, "Changes": true, "Later": true},
+		selectingIn:              map[string]bool{"Status": os.Getenv("PITWALL_SELECTION") == "on", "Replies": true, "Plan": true, "Artifacts": true, "Widgets": true, "Changes": true, "Later": true},
 		centredScrolling:         os.Getenv("PITWALL_SCROLL") == "centre",
 		reviewInStatus:           os.Getenv("PITWALL_REVIEW_IN_STATUS") == "on",
 		notifyLevel:              notifyLevel,
@@ -342,6 +350,7 @@ func (m *Model) openSession(path string) {
 	}
 	m.claudeRateLimits, m.claudeRateLimitsMtime = ratelimits.Reading{}, time.Time{}
 	m.changes = changes.NewSession(m.sessionID(), isKimi, changes.DefaultDirs())
+	m.widgetRunner, m.openedWidget = nil, ""
 	m.changes.Now = func() time.Time { return m.now() }
 }
 

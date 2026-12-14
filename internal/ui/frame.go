@@ -25,6 +25,7 @@ import (
 	"pitwall/internal/state"
 	"pitwall/internal/statesync"
 	"pitwall/internal/status"
+	"pitwall/internal/widgets"
 )
 
 var (
@@ -125,6 +126,14 @@ type frame struct {
 	archivedArtifactFiles []string
 	artifactShown         bool
 	artifactRounds        rounds.Rounds
+
+	// The Widgets tab: the session's widgets and their last runs, the widget each step shows under it by
+	// the step's text, and where the grid drew each box, which it draws in place of a document.
+	widgets      []widgets.Widget
+	widgetStates map[string]widgets.State
+	widgetByStep map[string]string
+	widgetBoxes  []widgetBox
+	widgetGrid   bool
 
 	editorShown   bool
 	typingInDraft bool
@@ -389,6 +398,7 @@ func (m *Model) render() {
 	}
 
 	sessionChanges := m.changes.Snapshot()
+	m.tickWidgets(&f, sessionChanges.FirstCwd)
 	if sessionChanges.LatestCwd != "" {
 		f.ideasDir = later.IdeasDir(state.Dir(), sessionChanges.LatestCwd)
 	}
@@ -459,6 +469,15 @@ func (m *Model) render() {
 		}
 		f.document = &text
 	}
+	if m.tab == "Widgets" && m.openedWidget != "" {
+		for _, w := range f.widgets {
+			if w.Name == m.openedWidget {
+				text := widgetDocument(w, f.widgetStates[w.Name])
+				f.document = &text
+			}
+		}
+	}
+	f.widgetGrid = m.tab == "Widgets" && f.document == nil
 	if m.tab == "Later" {
 		text := IdeasDirUnknownText
 		if m.editor != nil {
@@ -546,7 +565,7 @@ func (m *Model) render() {
 		f.left = changes.ChangesListWidth(width, m.splitViewIn(tab))
 	}
 	indent, textWidth := 0, width-f.left-LabelGutterWidth-1
-	if tab != "Changes" {
+	if tab != "Changes" && !f.widgetGrid {
 		indent, textWidth = readingColumn(width - f.left)
 	}
 	f.textLeft = f.left + indent + LabelGutterWidth
@@ -562,7 +581,12 @@ func (m *Model) render() {
 		}
 	}
 	var lines []Row
-	if f.document != nil {
+	if f.widgetGrid {
+		lines, f.widgetBoxes = widgetGridRows(f.widgets, f.widgetStates, m.selectedWidget, textWidth, m.now())
+		if len(f.widgets) == 0 {
+			lines = []Row{{Text: NoWidgetsText, Attr: Dim}}
+		}
+	} else if f.document != nil {
 		var goalAndQuestions status.Status
 		if m.status != nil {
 			goalAndQuestions.Goal, goalAndQuestions.WaitingOnYou = m.status.Goal, m.status.WaitingOnYou
@@ -669,6 +693,13 @@ func (m *Model) render() {
 		lines = f.plan.Rows
 		f.numberedItems = f.plan.NumberedItems
 	} else if m.status != nil {
+		for step, name := range f.widgetByStep {
+			for _, w := range f.widgets {
+				if w.Name == name {
+					requestLinesByItem[step] = append(requestLinesByItem[step], widgetStepRequestLine(w, f.widgetStates[name]))
+				}
+			}
+		}
 		options := StatusRenderOptions{
 			Width: textWidth + 1, Numbered: f.numbered, RequestLinesByItem: requestLinesByItem, OpenedFolds: m.openedFolds, StepFoldOverrides: m.stepFoldOverrides,
 			Durations: m.stepTimes.Durations(*m.status, m.now()), PickedOptions: pickedOptions, Now: m.now(),
@@ -916,6 +947,10 @@ func (m *Model) render() {
 		if m.centredScrolling {
 			m.scroll = max(ScrollToCentre(body, draftAt-1, m.scroll, f.bodyHeight), ScrollToShow(body, draftAt-1, draftAt-1+len(commentRows), 0, f.bodyHeight))
 		}
+	}
+	if at := slices.IndexFunc(f.widgetBoxes, func(b widgetBox) bool { return b.name == m.selectedWidget }); f.widgetGrid && at >= 0 && m.scrollToSelection {
+		box := f.widgetBoxes[at]
+		m.scroll = ScrollToShow(body, box.top, box.top+box.height-1, m.scroll, f.bodyHeight)
 	}
 	if m.selectionToTop && draftAt >= 0 {
 		m.scroll, m.selectionToTop = max(0, min(draftAt-1, ScrollLimit(body, f.bodyHeight))), false
@@ -1259,6 +1294,10 @@ func (m *Model) footerKeys(f *frame) []string {
 		case m.artifactChangesToReview(f):
 			keys[2] = "Alt+Y reviewed"
 		}
+	case f.widgetGrid && len(f.widgetBoxes) > 0:
+		keys = []string{"←→↑↓ widget", "Enter opens", "type to comment"}
+	case m.tab == "Widgets" && m.openedWidget != "":
+		keys = []string{"↑↓ pick", "type to comment", "Esc back"}
 	case m.tab == "Changes" && m.openedChange != nil:
 		keys = []string{"↑↓ pick", "type to comment", "Ctrl+Y reviewed", "Esc back"}
 	case m.tab == "Changes" && m.changesScope == changes.ScopeCommits:

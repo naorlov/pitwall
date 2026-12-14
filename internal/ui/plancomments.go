@@ -26,6 +26,9 @@ func (m *Model) queuePlanComment(sent string) bool {
 	if m.tab == "Artifacts" {
 		return m.queueArtifactComment(sent)
 	}
+	if m.queueWidgetComment(sent) {
+		return true
+	}
 	f := &m.frame
 	var shown string
 	switch {

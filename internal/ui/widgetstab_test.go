@@ -1,0 +1,77 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+
+	"pitwall/internal/state"
+)
+
+func (p *testPane) writeWidget(name, script string) {
+	p.t.Helper()
+	p.Write(state.SessionFile(p.StatusFile(), "widgets")+"/"+name+".sh", script)
+}
+
+func TestTheWidgetsTabShowsEachWidgetInABoxOfItsOwn(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(1, "")
+	p.Open()
+	if strings.Contains(p.Text(), "Widgets") {
+		t.Fatalf("the tab shows with no widget:\n%s", p.Text())
+	}
+	p.writeWidget("copy", "#widget title rclone copy\n#widget progress (\\d+)%\necho 'copying 42%'\n")
+	p.writeWidget("disk", "#!/bin/sh\n#widget title disk\nprintf '\\033[31mfull\\033[0m\\n'\nexit 2\n")
+	p.Press("M-w")
+	text := p.WaitFor(contains("copying 42%", "full", "exit 2"))
+	if !strings.Contains(text, "┌─ rclone copy ━") || !strings.Contains(text, "42% ┐") {
+		t.Errorf("no progress along the title:\n%s", text)
+	}
+}
+
+func TestArrowsMoveBetweenBoxesAndACommentNamesTheWidget(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(1, "")
+	p.writeWidget("first", "echo one\n")
+	p.writeWidget("second", "echo two\n")
+	p.writeWidget("third", "echo three\n")
+	p.Open()
+	p.Press("M-w")
+	p.WaitFor(contains("one", "two"))
+	box := p.model.frame.widgetBoxes
+	if len(box) != 3 || box[1].top != box[0].top+box[0].height {
+		t.Fatalf("at 60 columns the boxes stack: %+v", box)
+	}
+	p.Press("Down", "Down")
+	if p.model.selectedWidget != "third" {
+		t.Fatalf("selected %q", p.model.selectedWidget)
+	}
+	p.WaitFor(contains("three"))
+	p.Type("restart it")
+	p.Press("Enter")
+	p.inboxIs("@widget third: restart it\n")
+	state.TakeInbox(p.StatusFile())
+
+	p.Press("Enter")
+	p.WaitFor(contains("Esc back", "three"))
+	for !strings.Contains(p.SelectedRow(), "three") {
+		p.Press("Down")
+	}
+	p.Type("why?")
+	p.Press("Enter")
+	p.inboxIs(`@widget third: @3 ("three") why?` + "\n")
+	p.Press("Escape")
+	if p.model.openedWidget != "" {
+		t.Errorf("Esc left %q open", p.model.openedWidget)
+	}
+}
+
+func TestAStepMarkedWithAWidgetShowsItsOutputUnderIt(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.Write(p.StatusFile(), "# Goal\nTest\n\n# Steps\n- [>] Copy to s2 ⧉ copy\n- [ ] Check it\n")
+	p.writeWidget("copy", "#widget progress (\\d+/\\d+)\necho 'copied 3/12 files'\n")
+	p.Open()
+	text := p.WaitFor(contains("copied 3/12 files"))
+	if !strings.Contains(text, "⧉ █████░░░░░░░░░░░░░░░ 25%") {
+		t.Errorf("no progress under the step:\n%s", text)
+	}
+}

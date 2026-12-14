@@ -6,7 +6,7 @@ import (
 )
 
 // tabJumpLetters are the letters that, with Alt or Ctrl+Shift, go straight to each tab.
-var tabJumpLetters = map[string]string{"Status": "s", "Replies": "r", "Plan": "p", "Artifacts": "a", "Changes": "c", "Later": "l", "Claude": "k"}
+var tabJumpLetters = map[string]string{"Status": "s", "Replies": "r", "Plan": "p", "Artifacts": "a", "Widgets": "w", "Changes": "c", "Later": "l", "Claude": "k"}
 
 // After this many jumps the pane stops suggesting them.
 const tabJumpsBeforeHintStops = 5

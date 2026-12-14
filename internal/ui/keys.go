@@ -162,6 +162,12 @@ func (m *Model) press(key Key) {
 	case m.tabsFocused && key.Is("left", "right"):
 		tabs := shownTabs(tab, f, m.claude != nil)
 		m.setTab(tabs[min(max(indexOf(tabs, tab)+direction(key), 0), len(tabs)-1)])
+	case f.widgetGrid && len(f.widgetBoxes) > 0 && f.selecting && m.line.Draft == "" && m.answerBox == nil && key.Is("up", "down", "left", "right"):
+		m.moveWidgetSelection(key)
+	case f.widgetGrid && len(f.widgetBoxes) > 0 && strings.TrimSpace(m.line.Draft) == "" && key.IsEnter():
+		m.openedWidget, m.selected, m.scroll, m.scrollToSelection = m.selectedWidget, 0, 0, true
+	case f.widgetGrid && len(f.widgetBoxes) > 0 && key.IsEnter() && !strings.HasPrefix(m.line.Draft, "/"):
+		m.sendWidgetComment()
 	case key.Is("up") && m.line.Draft == "" && m.answerBox == nil && (f.selecting || m.fileListFocused || m.planListFocused) &&
 		(m.fileListFocused && m.currentListKey() == fileListRowKeys(f.filesInScope, m.foldedInFileList)[0] ||
 			m.planListFocused && m.currentPlanEntry() == f.planListEntries[0] ||
@@ -595,7 +601,9 @@ func (m *Model) escape() {
 		m.line.Clear()
 	case m.selectionAnchor != nil && f.selecting:
 		m.selectionAnchor = nil
-	case f.selecting && f.document == nil:
+	case m.tab == "Widgets" && m.openedWidget != "":
+		m.openedWidget, m.selected, m.scroll, m.scrollToSelection = "", 0, 0, true
+	case f.selecting && f.document == nil && !f.widgetGrid:
 		m.selectingIn[m.tab] = false
 	case m.planListFocused:
 		m.planListFocused = false

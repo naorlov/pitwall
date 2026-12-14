@@ -54,6 +54,16 @@ watches it live. Keep the status file consistent, not only up to date:
 - Don't number steps.
 - When a step finishes, read the whole file and rewrite it, rather than patching one line.
 
+When a step waits on background work that runs long, such as a copy or a build, write a widget that
+shows its progress: a shell script `widgets/<name>.sh` in the session's folder, which the pane runs and
+shows in its Widgets tab, and end the step's line with ` ⧉ <name>`, so its output shows under the step.
+Its settings are lines of their own anywhere in it, `#widget <key> <value>`: `title`, `every` (5s by
+default), `progress <regex>` for a percentage or `n/total`, `done-when <regex>` to stop it and tell the
+user, `notify-when <regex>`, and `tell-agent-when <regex>`, which sends you a request `@widget <name>:`
+with its output, so you can act on it; also `chart <regex>`, `size wide`, `height <lines>`,
+`hidden-every`, `timeout` and `step <text>`. A comment on a widget reaches you as `@widget <name>:`.
+Delete the script once the work no longer needs watching.
+
 Put every question for the user under `# Waiting on you` in full, with its context, and its
 options indented under it as `- ` items, one per option. The user picks one or types an answer
 of their own, which reaches you as `@N ("question")` followed by the answer.
