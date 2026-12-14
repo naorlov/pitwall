@@ -118,10 +118,13 @@ export default function (pi: ExtensionAPI) {
 		}
 		waiterWanted = true;
 		startWaiter(sessionId);
+		// A pi that ends without session_shutdown mustn't leave its waiter taking the next requests.
+		process.once("exit", stopWaiter);
 	});
 
 	pi.on("session_shutdown", async () => {
 		stopWaiter();
+		process.off("exit", stopWaiter);
 		rmSync(recordFile(), { force: true });
 	});
 
