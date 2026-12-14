@@ -531,6 +531,9 @@ func (m *Model) typeKey(key Key) {
 		reference := m.changesReference(f)
 		m.line.Draft, m.line.Cursor = reference+draft, m.line.Cursor+utf8.RuneCountInString(reference)
 	}
+	if reference := m.wholeDocumentReference(); reference != "" && typedRequest {
+		m.line.Draft, m.line.Cursor = reference+" "+draft, m.line.Cursor+utf8.RuneCountInString(reference)+1
+	}
 	firstLine, hasChangeLines := changes.ChangeLine{}, false
 	if m.tab == "Changes" && len(items) > 0 {
 		firstLine, hasChangeLines = f.selectedChangeLine(0)

@@ -296,7 +296,7 @@ uncommitted work together. It shows the first file you haven't reviewed.
   hunk, on into the next or previous file past the last one.
 - Ctrl+B shows the file list with the focus in it, and hides it again. The list is a directory tree, a chain of directories
   with nothing else in them on one row, and Ctrl+N goes through it in order. ↑↓ pick a file, Enter shows its diff, typing comments on
-  the file. In the list, ← folds the directory picked,
+  the file, the directory or, on a repo's heading, the repo. In the list, ← folds the directory picked,
   or a repo's heading when there are several, to the count of files under it, and → opens it again; ←
   on a file picks its directory. In the diff, ← and → fold and open its sections. Ctrl+N, Alt+↓ and the next file to review skip what is folded. From 120 columns the list stays on the left beside the diff, and Esc moves the focus
   between them; below that, Ctrl+B shows the list in place of the diff. `PITWALL_DIFF=wide`, `narrow` or a width overrides where that starts, and `/split`, Ctrl+B or a
@@ -372,7 +372,8 @@ heading's level in its style: `##` underlined, `###` bold only and deeper ones d
 questions that wait on you stay in the Status tab. ↑/↓ select a line, Shift+↑/↓ or Shift+click extend
 the selection from it to another line, and ↑/↓, a click or Esc go back to one; Alt+↑/↓ go to the previous or next section, Shift+←/→ fold and unfold the section the line is in, and Ctrl+O folds or opens
 them all, as `/fold-all` and `/open-all` do; the footer shows Ctrl+O in place of ↑/↓. The session's plans are listed beside the plan from 120 columns, as the files are beside a
-diff: Esc moves between the list and the plan, ↑/↓ in the list show another plan, and → or Enter go back to it; ←
+diff: Esc moves between the list and the plan, ↑/↓ in the list show another plan, and → or Enter go back to it; typing there comments on the whole plan, or
+artifact in the Artifacts tab, as typing on an empty one does; ←
 and → in the plan fold and open its sections. Ctrl+B hides the list, or shows it with the focus in it, on a
 narrower pane in place of the plan. Start typing and you write a comment on the selected line, just
 under it; on several lines selected, it names them `@N-M`, lines N to M, followed by the quoted text of line N only. An `@N` of plan lines in the comment selects them all instead. Enter queues the comment with

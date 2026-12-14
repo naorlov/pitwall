@@ -359,3 +359,40 @@ func (m *Model) pickListEntry(entry string) {
 		m.chosenPlan = entry
 	}
 }
+
+// listEntryReference names, in a request, the entry picked in the list beside the text: a plan or draft, an
+// artifact, or a Google Doc of several tabs by the prefix its tab artifacts share, the name before `--`.
+// None for an entry that is no file, such as New plan or Archived.
+func (m *Model) listEntryReference() string {
+	entry := m.currentPlanEntry()
+	kind := "@plan "
+	if m.tab == "Artifacts" {
+		kind = "@artifact "
+	}
+	if id, ok := gdocOfEntry(entry); ok {
+		tabs := gdoc.DocArtifacts(artifacts.Dir(m.path), id)
+		if len(tabs) == 0 {
+			return ""
+		}
+		doc, _, _ := strings.Cut(strings.TrimSuffix(filepath.Base(tabs[0]), ".md"), "--")
+		return kind + doc
+	}
+	if entry == "" || strings.HasPrefix(entry, "/dev/null/") {
+		return ""
+	}
+	name := strings.TrimSuffix(filepath.Base(entry), ".md")
+	if filepath.Base(filepath.Dir(entry)) == "archive" {
+		name = "archive/" + name
+	}
+	return kind + name
+}
+
+// wholeDocumentReference is what a request typed now is about when it is about a whole plan or artifact: the
+// entry picked with the list focused, or the document shown when it has no line to select. Else none.
+func (m *Model) wholeDocumentReference() string {
+	f := &m.frame
+	if m.tab != "Plan" && m.tab != "Artifacts" || !m.planListFocused && (len(f.plan.SelectableLines) > 0 || f.editorShown) {
+		return ""
+	}
+	return m.listEntryReference()
+}

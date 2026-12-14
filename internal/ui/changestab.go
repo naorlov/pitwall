@@ -366,6 +366,9 @@ func (m *Model) markSelectionReviewed() {
 func (m *Model) changesReference(f *frame) string {
 	commented := filepath.Join(f.shownFile.Root, f.shownFile.Path)
 	slash := ""
+	if m.currentDirectory != nil && m.currentDirectory.Path == "" {
+		return "@repo " + changes.TildePath(m.currentDirectory.Root) + " "
+	}
 	if m.currentDirectory != nil {
 		commented, slash = filepath.Join(m.currentDirectory.Root, m.currentDirectory.Path), "/"
 	}

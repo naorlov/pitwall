@@ -149,6 +149,10 @@ since the file may have changed since; `(old)` marks a line number in the versio
 `(<base>..<source>)` after the line number names the two revisions its diff compares, `working-copy`
 standing for the files on disk: the line is in the source, or in the base when `(old)`; the diff starts
 where the source forked from the base, or from the base itself when `exact` follows.
+A request that starts `@plan <name>` or `@artifact <name>` is a comment on that whole plan or artifact,
+typed on it in the pane's list or on it while it was empty; answer it by editing it, or with a question,
+and add nothing to its `.answered`. A Google Doc of several tabs is kept as one artifact per tab, `gdoc-<title>--<tab>`; an `@artifact`
+request on the whole Doc names it `gdoc-<title>`.
 
 When the user puts something off for later, write it as a new file in the Later list of the project
 you work in, which the pane's Later tab shows: the `later/` that `pitwall paths` prints, run in the

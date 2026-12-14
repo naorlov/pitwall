@@ -140,8 +140,12 @@ func (m *Model) inputBox(f *frame, inline bool) InputBox {
 		box.Title, box.Glyph, box.Hints = "Answer: "+answer.Question, "?", "⏎ send · Esc hides"
 	case referencePattern.MatchString(draft) && strings.HasPrefix(draft, "@"):
 		box.Title = "Comment on " + referencePattern.FindString(draft)
+	case m.fileListFocused && f.shownFile != nil && draft != "":
+		box.Title = "Comment on " + strings.TrimSpace(strings.SplitN(m.changesReference(f), " ", 2)[1])
+	case m.wholeDocumentReference() != "" && draft != "":
+		box.Title = "Comment on " + strings.SplitN(m.wholeDocumentReference(), " ", 2)[1]
 	}
-	box.Focused = draft != "" && !m.tabsFocused && !m.fileListFocused && !m.planListFocused && !f.typingInDraft && !m.keysGoToClaude()
+	box.Focused = draft != "" && !m.tabsFocused && !f.typingInDraft && !m.keysGoToClaude()
 	return box
 }
 
