@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -181,5 +182,19 @@ func TestAChartGoesWhereTheOutputPutsItAndNamedSeriesEachHaveTheirOwn(t *testing
 	}
 	if unplaced != 1 || strings.Contains(text, "{chart") {
 		t.Errorf("the unplaced series isn't alone at the bottom:\n%s", text)
+	}
+}
+
+func TestAnOpenedWidgetDrawsItsPlacedAndUnplacedCharts(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(1, "")
+	p.writeWidget("copy", "#widget chart:rate rate (\\d+)\n#widget chart:temp temp (\\d+)\necho 'rate 5 temp 80'\necho 'rate {chart:rate}'\n")
+	p.Open()
+	p.Press("M-w")
+	p.WaitFor(contains("rate █"))
+	p.Press("Enter")
+	text := p.WaitFor(contains("rate 5 temp 80", "rate █"))
+	if strings.Contains(text, "{chart") || !regexp.MustCompile(`(?m)^ +█+ *$`).MatchString(text) {
+		t.Errorf("the opened widget doesn't draw its placed and unplaced charts:\n%s", text)
 	}
 }

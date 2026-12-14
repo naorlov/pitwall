@@ -476,7 +476,8 @@ func (m *Model) render() {
 	if m.tab == "Widgets" && m.openedWidget != "" {
 		for _, w := range f.widgets {
 			if w.Name == m.openedWidget {
-				text := widgetDocument(w, f.widgetStates[w.Name])
+				_, textWidth := readingColumn(width)
+				text := widgetDocument(w, f.widgetStates[w.Name], textWidth)
 				f.document = &text
 			}
 		}

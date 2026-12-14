@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -539,10 +540,20 @@ func sgrAttr(attr Attr, codes string) Attr {
 }
 
 // widgetDocument is what an opened widget shows: its title and its whole last output.
-func widgetDocument(w widgets.Widget, st widgets.State) string {
+func widgetDocument(w widgets.Widget, st widgets.State, width int) string {
 	output := "running…"
 	if st.Last != nil {
-		output = strings.TrimRight(ansi.Strip(st.Last.Output), "\n")
+		placed := map[string]bool{}
+		var lines []string
+		for _, text := range strings.Split(strings.TrimRight(ansi.Strip(st.Last.Output), "\n"), "\n") {
+			lines = append(lines, placeCharts(widgetLine{text: text}, w.Charts, st.Charts, width, placed).text)
+		}
+		for _, name := range slices.Sorted(maps.Keys(w.Charts)) {
+			if !placed[name] {
+				lines = append(lines, sparkline(st.Charts[name], width))
+			}
+		}
+		output = strings.Join(lines, "\n")
 	}
 	fence := "```"
 	for strings.Contains(output, fence) {

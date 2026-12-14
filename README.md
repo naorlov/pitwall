@@ -588,6 +588,8 @@ settings are lines anywhere in it, `#widget <key> <value>`, the last of a key co
   last 120. `chart:<name> <regex>` adds a series of that name. A `{chart}` or `{chart:<name>}` in a
   line of the output puts that sparkline there, filling what the line leaves of the box's width, or
   `{chart:<name>:<width>}` columns; a series no line places gets a line of its own at the bottom.
+  A widget opened full size with Enter draws its charts the same way, filling the width the pane
+  gives its output.
 - `done-when <regex>` marks the widget done, stops it and notifies you; `notify-when <regex>`
   notifies you each time the output starts matching; `tell-agent-when <regex>` sends the agent
   `@widget <name>:` with the output's last lines instead, so it can act.
