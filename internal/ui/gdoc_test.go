@@ -46,3 +46,29 @@ func TestTheDocCommandsAreOfferedOnADocsArtifactAndGdocAnywhere(t *testing.T) {
 		t.Errorf("modes %v", arguments)
 	}
 }
+
+func TestADocOfSeveralTabsIsOneEntryInTheListItsTabsUnderItWhenUnfolded(t *testing.T) {
+	dir := t.TempDir()
+	var files []string
+	for i, name := range []string{"gdoc-notes--intro", "gdoc-notes--plans", "plain"} {
+		file := filepath.Join(dir, name+".md")
+		os.WriteFile(file, []byte("Text\n"), 0o644)
+		if i < 2 {
+			gdoc.WriteState(file, gdoc.DocState{ID: "doc1", TabID: name, TabIndex: i})
+		}
+		files = append(files, file)
+	}
+	m := &Model{}
+	if got, want := m.artifactListEntries(files), []string{gdocEntryPrefix + "doc1", files[2]}; !slices.Equal(got, want) {
+		t.Errorf("folded: %q, want %q", got, want)
+	}
+	m.setGdocUnfolded("doc1", true)
+	if got, want := m.artifactListEntries(files), []string{gdocEntryPrefix + "doc1", files[0], files[1], files[2]}; !slices.Equal(got, want) {
+		t.Errorf("unfolded: %q, want %q", got, want)
+	}
+	m.setGdocUnfolded("doc1", false)
+	m.chosenArtifact = files[1]
+	if got := m.artifactListEntries(files); !slices.Contains(got, files[1]) {
+		t.Errorf("the tab picked is hidden: %q", got)
+	}
+}

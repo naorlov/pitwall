@@ -3,10 +3,13 @@ package ui
 import (
 	"cmp"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"pitwall/internal/artifacts"
+	"pitwall/internal/gdoc"
 	"pitwall/internal/handover"
 	"pitwall/internal/rounds"
 	"pitwall/internal/state"
@@ -29,7 +32,7 @@ func (m *Model) readArtifactFiles(f *frame) {
 	handover.RecordAnswered(nil, f.artifactFiles, m.now())
 	lookingAt := ""
 	if m.tab == "Artifacts" {
-		f.planListEntries = slices.Clone(f.artifactFiles)
+		f.planListEntries = m.artifactListEntries(f.artifactFiles)
 		if len(f.archivedArtifactFiles) > 0 {
 			f.planListEntries = append(f.planListEntries, archivedArtifactsEntry)
 			if m.archivedArtifactsShown {
@@ -64,9 +67,103 @@ func (m *Model) readArtifactFiles(f *frame) {
 	}
 }
 
+// gdocEntryPrefix starts the Artifacts list's entry for a Google Doc of several tabs, before the Doc's id.
+const gdocEntryPrefix = "/dev/null/gdoc/"
+
+func gdocOfEntry(entry string) (string, bool) { return strings.CutPrefix(entry, gdocEntryPrefix) }
+
+// artifactListEntries are the artifacts as the list shows them: a Google Doc of several tabs as one entry,
+// where its first tab would be, its tabs after it when unfolded. A Doc whose tab is picked is unfolded.
+func (m *Model) artifactListEntries(files []string) []string {
+	var entries []string
+	listed := map[string]bool{}
+	for _, file := range files {
+		docState, err := gdoc.ReadState(file)
+		if err != nil {
+			entries = append(entries, file)
+			continue
+		}
+		tabs := gdoc.DocArtifacts(filepath.Dir(file), docState.ID)
+		if len(tabs) < 2 {
+			entries = append(entries, file)
+			continue
+		}
+		if listed[docState.ID] {
+			continue
+		}
+		listed[docState.ID] = true
+		if slices.Contains(tabs, m.chosenArtifact) {
+			if m.unfoldedGdocs == nil {
+				m.unfoldedGdocs = map[string]bool{}
+			}
+			m.unfoldedGdocs[docState.ID] = true
+		}
+		entries = append(entries, gdocEntryPrefix+docState.ID)
+		if m.unfoldedGdocs[docState.ID] {
+			entries = append(entries, tabs...)
+		}
+	}
+	return entries
+}
+
+// setGdocUnfolded shows or hides, in the list, the tabs of the Google Doc id.
+func (m *Model) setGdocUnfolded(id string, unfolded bool) {
+	if m.unfoldedGdocs == nil {
+		m.unfoldedGdocs = map[string]bool{}
+	}
+	m.unfoldedGdocs[id] = unfolded
+}
+
+func (m *Model) openGdocFirstTab(id string) {
+	if tabs := gdoc.DocArtifacts(artifacts.Dir(m.path), id); len(tabs) > 0 {
+		m.chosenArtifact, m.planListFocused = tabs[0], false
+		m.selected, m.scroll, m.scrollToSelection = 0, 0, true
+	}
+}
+
+// gdocEntryMarkAndName are what the list shows for a Google Doc of several tabs: G, and the Doc's title
+// with how many tabs it has, and whether any has lines changed since reviewed or failed to sync.
+func (m *Model) gdocEntryMarkAndName(id string) (string, string) {
+	tabs := gdoc.DocArtifacts(artifacts.Dir(m.path), id)
+	if len(tabs) == 0 {
+		return "G", "Google Doc"
+	}
+	docState, _ := gdoc.ReadState(tabs[0])
+	fold := "▸ "
+	if m.unfoldedGdocs[id] {
+		fold = "▾ "
+	}
+	name := fold + docState.Title + " · " + strconv.Itoa(len(tabs)) + " tabs"
+	changed, failed := false, false
+	for _, tab := range tabs {
+		text, _ := os.ReadFile(tab)
+		if reviewed, ok := artifacts.Reviewed(tab); ok && reviewed != string(text) {
+			changed = true
+		}
+		if tabState, err := gdoc.ReadState(tab); err == nil && tabState.Error != "" {
+			failed = true
+		}
+	}
+	if changed {
+		name += " · changed"
+	}
+	if failed {
+		name += " · not synced"
+	}
+	return "G", name
+}
+
 // artifactText is the text the Artifacts tab shows: the artifact, as it is or at the version stepped
 // back to, else what the Archived row holds.
 func (m *Model) artifactText(f *frame) string {
+	if id, ok := gdocOfEntry(f.shownPlanFile); ok {
+		tabs := gdoc.DocArtifacts(artifacts.Dir(m.path), id)
+		if len(tabs) == 0 {
+			return ""
+		}
+		docState, _ := gdoc.ReadState(tabs[0])
+		return "The Google Doc “" + docState.Title + "”, in " + strconv.Itoa(len(tabs)) + " tabs. → in the list shows them; Enter opens the first."
+	}
 	if !f.artifactShown {
 		return countPhrase(len(f.archivedArtifactFiles), "artifact") + " archived. → in the list shows them; Ctrl+X on one brings it back."
 	}

@@ -504,13 +504,17 @@ Ctrl+X on it brings it back.
 ### Google Docs
 
 `/gdoc <the Doc's address>` opens a Google Doc as an artifact, `artifacts/gdoc-<title>.md`, marked `G`
-in the list. You comment on its lines as on any artifact, and the agent answers by editing the
-Markdown, which the pane writes back to the Doc:
+in the list. A Doc of several tabs opens as an artifact a tab, `gdoc-<title>--<tab>.md`, a tab inside
+another `gdoc-<title>--<tab>--<inner tab>.md`, and the list shows the Doc as one entry: its title, how
+many tabs, and whether any has lines changed or failed to sync. → and ← on it show and hide its tabs
+under it, and Enter opens the first; the Doc opens unfolded on the tab the address names. You comment on
+an artifact's lines as on any artifact, and the agent answers by editing the Markdown, which the pane
+writes back to the Doc, into the artifact's tab:
 
 - In **edit** mode, the default for a Doc you own, each paragraph the agent changed is replaced in the
   Doc, keeping its heading or list style. Formatting inside a rewritten paragraph comes from the
-  Markdown: bold, italics and links are kept, and underline too, which the artifact marks as
-  `<u>…</u>` since Drive's export drops it; anything else Markdown can't hold is lost. Paragraphs the
+  Markdown: bold, italics, links and underline, which the artifact marks as `<u>…</u>`, are kept;
+  anything else Markdown can't hold is lost. Paragraphs the
   agent didn't touch, and other people's comments and suggestions, are left alone.
 - In **propose** mode, the default for someone else's Doc, the Doc's text is left alone: each change is
   posted as a comment on the old text, "Proposed: …", for the Doc's owner to make. Google's API can't
@@ -522,11 +526,17 @@ the Doc's revision every 5 seconds while it shows the Doc and every minute other
 it at once. When someone else changed a paragraph the agent changed too, the pane writes nothing for it
 and hands the agent both versions to resolve. The line above the Doc says its mode, who edited it last,
 the proposals pending and what went wrong at the last look; `/gdoc-comments` shows the comments left on
-the Doc, which aren't handed to the agent. Tables, drawings and smart chips show as plain text, and a
-line of a table can't be written back.
+the Doc, which aren't handed to the agent.
 
-Beside the artifact, `<name>.gdoc` keeps the Doc's id, revision, mode and comments, and `<name>.gdoc-base`
-the Markdown as last read. The sign-in is kept in `~/.config/pitwall/google.json`, mode 0600, outside the
+The pane builds each tab's Markdown from the Docs API itself: headings, the title as `#` and the subtitle
+as `##`, bulleted, numbered and checklist items, bold, italics, underline and links. Tables, images and
+drawings are left out of the artifact, and stay in the Doc, since only the paragraphs changed are written
+back. When the Doc changes, the pane reads all its tabs at once and writes only the artifacts whose text
+changed. A tab added to the Doc gets an artifact, a renamed one keeps its own, and a deleted one's
+artifact is archived. The mode and the comments are the Doc's, for all its tabs.
+
+Beside the artifact, `<name>.gdoc` keeps the Doc's and the tab's id, the revision, mode and comments,
+and `<name>.gdoc-base` the tab's Markdown as last read. The sign-in is kept in `~/.config/pitwall/google.json`, mode 0600, outside the
 state dir that `pitwall sync` shares.
 
 Pitwall signs in through an OAuth client of your own Google Cloud project. To make one, once:

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"pitwall/internal/state"
 )
 
 func TestAMarkdownLineBecomesTheDocsTextWithItsStylesInUTF16Units(t *testing.T) {
@@ -40,7 +42,11 @@ func openTestDoc(t *testing.T, g *fakeGoogle) (*Client, string) {
 
 func syncOrFail(t *testing.T, c *Client, file string, tell func(string)) {
 	t.Helper()
-	if err := Sync(c, file, testNow, tell); err != nil {
+	if err := Sync(c, file, testNow, func(_, request string) {
+		if tell != nil {
+			tell(request)
+		}
+	}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -104,7 +110,7 @@ func TestAddedAndRemovedLinesAddAndRemoveParagraphs(t *testing.T) {
 func TestAnAddedListItemBecomesABullet(t *testing.T) {
 	g := newFakeGoogle("Shopping", "* milk")
 	c, file := openTestDoc(t, g)
-	editArtifact(t, file, func(text string) string { return strings.Replace(text, "* milk", "* milk\n* bread", 1) })
+	editArtifact(t, file, func(text string) string { return strings.Replace(text, "- milk", "- milk\n- bread", 1) })
 	syncOrFail(t, c, file, nil)
 	if !slices.Equal(g.paragraphs(), []string{"Shopping", "milk", "bread"}) || !slices.Equal(g.bullets, []bool{false, true, true}) {
 		t.Errorf("Doc is %q %v", g.paragraphs(), g.bullets)
@@ -305,12 +311,6 @@ func TestUnderlineRoundTripsAsUTagsInTheArtifact(t *testing.T) {
 	if line.Text != "a b c" || !slices.Equal(line.Styles, []Span{{Start: 2, End: 3, Underline: true}}) {
 		t.Errorf("parsed %+v", line)
 	}
-	if got := wrapUnderlined(`*\+italics*`, "+italics"); got != `*<u>\+italics</u>*` {
-		t.Errorf("escaped run %q", got)
-	}
-	if got := wrapUnderlined("a word and a word", "word"); got != "a word and a word" {
-		t.Errorf("a run found twice is left unmarked: %q", got)
-	}
 	requests := fmt.Sprint(paragraphRequests(1, line, 0, false))
 	if !strings.Contains(requests, "fields:bold,italic,underline,link") || !strings.Contains(requests, "underline:true") {
 		t.Errorf("requests %s", requests)
@@ -319,5 +319,127 @@ func TestUnderlineRoundTripsAsUTagsInTheArtifact(t *testing.T) {
 	syncOrFail(t, c, file, nil)
 	if g.paragraphs()[0] != "Keep the +plus and the word there" {
 		t.Errorf("doc %q", g.paragraphs())
+	}
+}
+
+func TestATabsMarkdownIsBuiltFromItsRunsAndKeepsItsTextThroughParseLine(t *testing.T) {
+	tab := Tab{Paragraphs: []Paragraph{
+		{Text: "Title", Heading: 1, Runs: []Run{{Text: "Title"}}},
+		{Text: "a bold, slanted word", Runs: []Run{{Text: "a "}, {Text: "bold, ", Bold: true}, {Text: "slanted", Italic: true}, {Text: " "}, {Text: "word", Underline: true}}},
+		{Text: "see the site", Runs: []Run{{Text: "see "}, {Text: "the site", Link: "https://example.com"}}},
+		{Text: "1. not a list, *nor* [this]", Runs: []Run{{Text: "1. not a list, *nor* [this]"}}},
+		{Text: "", Runs: []Run{{Text: ""}}},
+		{Text: "first", Bullet: true, List: Numbered, ListID: "n", Runs: []Run{{Text: "first"}}},
+		{Text: "second", Bullet: true, List: Numbered, ListID: "n", Runs: []Run{{Text: "second"}}},
+		{Text: "to do", Bullet: true, List: Checkbox, Nesting: 1, Runs: []Run{{Text: "to do"}}},
+	}}
+	want := "# Title\n\na **bold,** *slanted* <u>word</u>\n\nsee [the site](https://example.com)\n\n" +
+		"1\\. not a list, \\*nor\\* \\[this]\n\n1. first\n2. second\n  - [ ] to do\n"
+	got := TabMarkdown(tab)
+	if got != want {
+		t.Fatalf("markdown\n%q, want\n%q", got, want)
+	}
+	for i, line := range NonBlankLines(got) {
+		paragraphs := slices.DeleteFunc(slices.Clone(tab.Paragraphs), func(p Paragraph) bool { return p.Text == "" })
+		if parsed := ParseLine(line); parsed.Text != paragraphs[i].Text {
+			t.Errorf("line %q reads back as %q", line, parsed.Text)
+		}
+	}
+}
+
+func openTabbedDoc(t *testing.T) (*fakeGoogle, *Client, string, []string) {
+	t.Helper()
+	g := newFakeGoogle("Intro")
+	g.more = []*fakeTab{ptr(newFakeTab("t.1", "Plans", 0, "Ship it")), ptr(newFakeTab("t.2", "Draft", 1, "Rough"))}
+	c := fakeClient(t, g)
+	dir := t.TempDir()
+	shown, err := Open(c, dir, "https://docs.google.com/document/d/doc1/edit?tab=t.1", testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g, c, shown, DocArtifacts(dir, "doc1")
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func TestEachTabOfADocIsAnArtifactAndTheLinkedTabIsShown(t *testing.T) {
+	_, _, shown, files := openTabbedDoc(t)
+	var names []string
+	for _, file := range files {
+		names = append(names, filepath.Base(file))
+	}
+	if want := []string{"gdoc-team-notes--tab-1.md", "gdoc-team-notes--plans.md", "gdoc-team-notes--plans--draft.md"}; !slices.Equal(names, want) {
+		t.Fatalf("artifacts %q, want %q", names, want)
+	}
+	if shown != files[1] {
+		t.Errorf("shown %s", shown)
+	}
+	text, _ := os.ReadFile(files[2])
+	docState, _ := ReadState(files[2])
+	if string(text) != "Rough\n" || docState.TabID != "t.2" || docState.TabTitle != "Draft" || docState.TabDepth != 1 || docState.TabIndex != 2 {
+		t.Errorf("draft tab %q, state %+v", text, docState)
+	}
+}
+
+func TestAnEditGoesToItsTabAndSomeoneElsesEditChangesOnlyItsTabsArtifact(t *testing.T) {
+	g, c, _, files := openTabbedDoc(t)
+	editArtifact(t, files[1], func(string) string { return "Ship it today\n" })
+	syncOrFail(t, c, files[1], nil)
+	if g.paragraphs()[0] != "Intro" || g.more[0].paragraphs()[0] != "Ship it today" {
+		t.Fatalf("tabs %q %q", g.paragraphs(), g.more[0].paragraphs())
+	}
+	old := testNow.Add(-time.Hour)
+	for _, file := range files {
+		os.Chtimes(file, old, old)
+	}
+	g.edit(func(g *fakeGoogle) { g.more[1].text = "Rough, by Bo\n" })
+	syncOrFail(t, c, files[0], nil)
+	if text, _ := os.ReadFile(files[2]); string(text) != "Rough, by Bo\n" {
+		t.Errorf("draft %q", text)
+	}
+	for _, file := range files[:2] {
+		if info, _ := os.Stat(file); !info.ModTime().Equal(old) {
+			t.Errorf("%s was written", filepath.Base(file))
+		}
+	}
+}
+
+func TestATabAddedGetsAnArtifactARenamedOneKeepsItsAndADeletedOneIsArchived(t *testing.T) {
+	g, c, _, files := openTabbedDoc(t)
+	state.SetOwner(ownerFile(files[0]), "session-1")
+	g.edit(func(g *fakeGoogle) {
+		g.more[0].title = "Roadmap"
+		g.more = []*fakeTab{g.more[0], ptr(newFakeTab("t.3", "Later", 0, "Some day"))}
+	})
+	syncOrFail(t, c, files[0], nil)
+	now := DocArtifacts(filepath.Dir(files[0]), "doc1")
+	if len(now) != 3 || now[1] != files[1] || filepath.Base(now[2]) != "gdoc-team-notes--later.md" {
+		t.Fatalf("artifacts %q", now)
+	}
+	if docState, _ := ReadState(files[1]); docState.TabTitle != "Roadmap" {
+		t.Errorf("renamed tab %+v", docState)
+	}
+	if fileExists(files[2]) || !fileExists(filepath.Join(filepath.Dir(files[2]), "archive", filepath.Base(files[2]))) {
+		t.Error("the deleted tab's artifact isn't archived")
+	}
+	if owner := state.Owner(ownerFile(now[2])); owner != "session-1" {
+		t.Errorf("the new tab's owner is %q", owner)
+	}
+}
+
+func TestAnArtifactFromBeforeTabsIsArchivedOnceTheDocHasSeveral(t *testing.T) {
+	g := newFakeGoogle("Intro")
+	c, file := openTestDoc(t, g)
+	docState, _ := ReadState(file)
+	docState.TabID, docState.TabTitle = "", ""
+	WriteState(file, docState)
+	g.edit(func(g *fakeGoogle) { g.more = []*fakeTab{ptr(newFakeTab("t.1", "Plans", 0, "Ship it"))} })
+	syncOrFail(t, c, file, nil)
+	var names []string
+	for _, file := range DocArtifacts(filepath.Dir(file), "doc1") {
+		names = append(names, filepath.Base(file))
+	}
+	if want := []string{"gdoc-team-notes--tab-1.md", "gdoc-team-notes--plans.md"}; !slices.Equal(names, want) || fileExists(file) {
+		t.Errorf("artifacts %q, the old one still there: %v", names, fileExists(file))
 	}
 }

@@ -175,6 +175,8 @@ type Model struct {
 	chosenArtifact string
 	// Whether the Artifacts tab's list shows the archived artifacts under its Archived row.
 	archivedArtifactsShown bool
+	// unfoldedGdocs are the Google Docs, by id, whose tabs the Artifacts list shows under the Doc's entry.
+	unfoldedGdocs map[string]bool
 	// The artifact the Artifacts tab showed at the last frame, "" outside it: leaving it marks it seen.
 	artifactLookedAt string
 	// How many versions back from now the Artifacts tab shows the artifact, 0 as it is now; and which.

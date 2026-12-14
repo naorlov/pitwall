@@ -47,8 +47,12 @@ func (m *Model) openGdoc(address string) tea.Cmd {
 			return gdocOpenedMsg{err: err}
 		}
 		file, err := gdoc.Open(client, dir, address, now)
-		if err == nil && state.Owner(artifacts.OwnerFile(file)) == "" {
-			state.SetOwner(artifacts.OwnerFile(file), session)
+		if docState, readErr := gdoc.ReadState(file); err == nil && readErr == nil {
+			for _, tab := range gdoc.DocArtifacts(dir, docState.ID) {
+				if state.Owner(artifacts.OwnerFile(tab)) == "" {
+					state.SetOwner(artifacts.OwnerFile(tab), session)
+				}
+			}
 		}
 		return gdocOpenedMsg{file, err}
 	}

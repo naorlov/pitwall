@@ -1,10 +1,8 @@
 package gdoc
 
 import (
-	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 
 	"pitwall/internal/difflib"
 )
@@ -47,54 +45,6 @@ func alignment(from, to []string) []int {
 	return mapped
 }
 
-// withUnderlines puts <u>…</u> around the runs doc has underlined, in the Markdown export of it, which
-// drops underline. A run is wrapped only where its line holds it once.
-func withUnderlines(markdown string, doc Document) string {
-	lines := strings.Split(markdown, "\n")
-	var lineAt []int
-	var texts []string
-	for i, line := range lines {
-		if strings.TrimSpace(line) != "" {
-			lineAt, texts = append(lineAt, i), append(texts, PlainText(ParseLine(line).Text))
-		}
-	}
-	var withText []Paragraph
-	var paragraphTexts []string
-	for _, paragraph := range doc.Paragraphs {
-		if text := PlainText(paragraph.Text); text != "" {
-			withText, paragraphTexts = append(withText, paragraph), append(paragraphTexts, text)
-		}
-	}
-	for k, p := range alignment(texts, paragraphTexts) {
-		if p < 0 {
-			continue
-		}
-		for _, run := range withText[p].UnderlinedRuns {
-			lines[lineAt[k]] = wrapUnderlined(lines[lineAt[k]], strings.TrimSpace(run))
-		}
-	}
-	return strings.Join(lines, "\n")
-}
-
-// wrapUnderlined finds run in a Markdown line, where the export may have escaped its punctuation.
-func wrapUnderlined(line, run string) string {
-	if run == "" {
-		return line
-	}
-	var pattern strings.Builder
-	for _, r := range run {
-		if unicode.IsPunct(r) || unicode.IsSymbol(r) {
-			pattern.WriteString(`\\?`)
-		}
-		pattern.WriteString(regexp.QuoteMeta(string(r)))
-	}
-	found := regexp.MustCompile(pattern.String()).FindAllStringIndex(line, 2)
-	if len(found) != 1 {
-		return line
-	}
-	return line[:found[0][0]] + "<u>" + line[found[0][0]:found[0][1]] + "</u>" + line[found[0][1]:]
-}
-
 func plainTexts(lines []string) []string {
 	texts := make([]string, len(lines))
 	for i, line := range lines {
@@ -103,13 +53,13 @@ func plainTexts(lines []string) []string {
 	return texts
 }
 
-// batchUpdateRequests are the Docs API requests that make the agent's changes from base to ours in doc,
-// leaving out, as conflicts, those to lines doc no longer has as they were in base.
-func batchUpdateRequests(base, ours string, doc Document, theirs string) ([]map[string]any, []Conflict) {
+// batchUpdateRequests are the Docs API requests that make the agent's changes from base to ours in a
+// tab, leaving out, as conflicts, those to lines the tab no longer has as they were in base.
+func batchUpdateRequests(base, ours string, tab Tab, theirs string) ([]map[string]any, []Conflict) {
 	baseLines, ourLines := NonBlankLines(base), NonBlankLines(ours)
 	var withText []Paragraph
 	var paragraphTexts []string
-	for _, paragraph := range doc.Paragraphs {
+	for _, paragraph := range tab.Paragraphs {
 		if text := PlainText(paragraph.Text); text != "" {
 			withText = append(withText, paragraph)
 			paragraphTexts = append(paragraphTexts, text)
@@ -146,12 +96,23 @@ func batchUpdateRequests(base, ours string, doc Document, theirs string) ([]map[
 		case anchor >= 0:
 			after = &withText[anchor]
 		}
-		lastInBody := len(doc.Paragraphs) > 0 && len(paragraphs) > 0 && paragraphs[len(paragraphs)-1].End == doc.Paragraphs[len(doc.Paragraphs)-1].End
+		lastInBody := len(tab.Paragraphs) > 0 && len(paragraphs) > 0 && paragraphs[len(paragraphs)-1].End == tab.Paragraphs[len(tab.Paragraphs)-1].End
 		var firstInBody *Paragraph
-		if len(doc.Paragraphs) > 0 {
-			firstInBody = &doc.Paragraphs[0]
+		if len(tab.Paragraphs) > 0 {
+			firstInBody = &tab.Paragraphs[0]
 		}
 		requests = append(requests, hunkRequests(paragraphs, ourLines[h.J1:h.J2], after, firstInBody, lastInBody)...)
+	}
+	if tab.ID != "" {
+		for _, request := range requests {
+			for _, body := range request {
+				for _, key := range []string{"range", "location"} {
+					if at, ok := body.(map[string]any)[key].(map[string]any); ok {
+						at["tabId"] = tab.ID
+					}
+				}
+			}
+		}
 	}
 	return requests, conflicts
 }
@@ -281,12 +242,12 @@ func bulletPreset(kind ListKind) string {
 	return "BULLET_DISC_CIRCLE_SQUARE"
 }
 
-func textRange(start, end int) map[string]int {
-	return map[string]int{"startIndex": start, "endIndex": end}
+func textRange(start, end int) map[string]any {
+	return map[string]any{"startIndex": start, "endIndex": end}
 }
 
 func insertText(at int, text string) map[string]any {
-	return map[string]any{"insertText": map[string]any{"location": map[string]int{"index": at}, "text": text}}
+	return map[string]any{"insertText": map[string]any{"location": map[string]any{"index": at}, "text": text}}
 }
 
 func deleteRange(start, end int) map[string]any {

@@ -1,7 +1,8 @@
-// Package gdoc keeps a Google Doc as an artifact: the Doc's Markdown in artifacts/gdoc-<title>.md,
-// which the agent edits like any artifact. Beside it are <name>.gdoc, the Doc's id, the revision last
-// read, its mode and what the pane last learned of it, and <name>.gdoc-base, the Markdown as last read,
-// which the agent's edits are compared with to write them back.
+// Package gdoc keeps a Google Doc as artifacts, one a tab: a tab's Markdown in artifacts/gdoc-<title>.md,
+// or gdoc-<title>--<tab>.md for a Doc of several tabs, which the agent edits like any artifact. Beside each
+// are <name>.gdoc, the Doc's and the tab's id, the revision last read, the mode and what the pane last
+// learned of the Doc, and <name>.gdoc-base, the tab's Markdown as last read, which the agent's edits are
+// compared with to write them back.
 package gdoc
 
 import (
@@ -13,8 +14,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	"pitwall/internal/state"
 )
 
 const (
@@ -24,8 +28,14 @@ const (
 
 // DocState is what the pane keeps of a Doc beside its artifact.
 type DocState struct {
-	ID         string    `json:"id"`
-	Title      string    `json:"title"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// TabID is the tab the artifact holds; none in an artifact pitwall created before it read tabs, which holds the first.
+	TabID    string `json:"tab_id,omitempty"`
+	TabTitle string `json:"tab_title,omitempty"`
+	// TabIndex and TabDepth are where the tab is among the Doc's, depth-first, and how deep it is nested.
+	TabIndex   int       `json:"tab_index,omitempty"`
+	TabDepth   int       `json:"tab_depth,omitempty"`
 	Revision   string    `json:"revision"`
 	Mode       string    `json:"mode"`
 	LastEditor string    `json:"last_editor,omitempty"`
@@ -101,161 +111,353 @@ func DocID(address string) (string, bool) {
 	return "", false
 }
 
-var slugPattern = regexp.MustCompile(`[^a-z0-9]+`)
+var (
+	slugPattern = regexp.MustCompile(`[^a-z0-9]+`)
+	tabPattern  = regexp.MustCompile(`[?&]tab=([A-Za-z0-9._-]+)`)
+)
 
-// Open downloads the Doc at address into an artifact in dir and gives its file. A Doc opened already gives
-// its artifact, checked again at once.
+func slugOf(title, fallback string) string {
+	slug := strings.Trim(slugPattern.ReplaceAllString(strings.ToLower(title), "-"), "-")
+	if len(slug) > 40 {
+		slug = strings.TrimRight(slug[:40], "-")
+	}
+	return cmp.Or(slug, fallback)
+}
+
+// DocArtifacts are the artifacts in dir of the Doc with id, in the order of its tabs.
+func DocArtifacts(dir, id string) []string {
+	stateFiles, _ := filepath.Glob(filepath.Join(dir, "gdoc-*.gdoc"))
+	var files []string
+	var states []DocState
+	for _, stateFile := range stateFiles {
+		file := strings.TrimSuffix(stateFile, ".gdoc") + ".md"
+		if docState, err := ReadState(file); err == nil && docState.ID == id && fileExists(file) {
+			files, states = append(files, file), append(states, docState)
+		}
+	}
+	order := make([]int, len(files))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(states[a].TabIndex, states[b].TabIndex) })
+	sorted := make([]string, len(files))
+	for i, at := range order {
+		sorted[i] = files[at]
+	}
+	return sorted
+}
+
+// Open downloads the Doc at address into artifacts in dir, one a tab, and gives the file of the tab the
+// address names, else of the first. A Doc opened already gives its artifact, checked again at once.
 func Open(c *Client, dir, address string, now time.Time) (string, error) {
 	id, ok := DocID(address)
 	if !ok {
 		return "", fmt.Errorf("%q is no Google Doc's address", address)
 	}
-	matches, _ := filepath.Glob(filepath.Join(dir, "gdoc-*.gdoc"))
-	for _, linkFile := range matches {
-		file := strings.TrimSuffix(linkFile, ".gdoc") + ".md"
-		if existing, err := ReadState(file); err == nil && existing.ID == id {
-			existing.CheckNow = true
-			return file, WriteState(file, existing)
+	tabID := ""
+	if m := tabPattern.FindStringSubmatch(address); m != nil {
+		tabID = m[1]
+	}
+	if existing := DocArtifacts(dir, id); len(existing) > 0 {
+		shown := existing[0]
+		for _, file := range existing {
+			docState, err := ReadState(file)
+			if err != nil {
+				continue
+			}
+			if docState.TabID == tabID && tabID != "" {
+				shown = file
+			}
+			docState.CheckNow = true
+			if err := WriteState(file, docState); err != nil {
+				return "", err
+			}
 		}
+		return shown, nil
 	}
 	info, err := c.FileInfo(id)
 	if err != nil {
 		return "", err
 	}
-	text, err := exportWithUnderlines(c, id)
+	doc, err := c.Document(id)
 	if err != nil {
 		return "", err
-	}
-	revision, err := c.RevisionID(id)
-	if err != nil {
-		return "", err
-	}
-	slug := strings.Trim(slugPattern.ReplaceAllString(strings.ToLower(info.Name), "-"), "-")
-	if len(slug) > 40 {
-		slug = strings.TrimRight(slug[:40], "-")
-	}
-	name := "gdoc-" + cmp.Or(slug, "doc")
-	for n := 2; fileExists(filepath.Join(dir, name+".md")); n++ {
-		name = fmt.Sprintf("gdoc-%s-%d", cmp.Or(slug, "doc"), n)
-	}
-	file := filepath.Join(dir, name+".md")
-	mode := ModePropose
-	if info.OwnedByMe {
-		mode = ModeEdit
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	if err := writeAtomically(BaseFile(file), []byte(text)); err != nil {
-		return "", err
+	mode := ModePropose
+	if info.OwnedByMe {
+		mode = ModeEdit
 	}
-	if err := WriteState(file, DocState{ID: id, Title: info.Name, Revision: revision, Mode: mode, LastEditor: info.LastModifyingUser.DisplayName, CheckedAt: now}); err != nil {
-		return "", err
+	docState := DocState{ID: id, Title: info.Name, Revision: doc.RevisionID, Mode: mode, LastEditor: info.LastModifyingUser.DisplayName, CheckedAt: now}
+	files, err := addTabArtifacts(dir, docState, doc, nil, "")
+	if err != nil || len(files) == 0 {
+		return "", cmp.Or(err, errors.New("the Doc has no tab"))
 	}
-	return file, writeAtomically(file, []byte(text))
+	for i, tab := range doc.Tabs {
+		if tab.ID == tabID {
+			return files[i], nil
+		}
+	}
+	return files[0], nil
 }
+
+// addTabArtifacts keeps, as artifacts in dir, the tabs of doc that have none among existing, each from
+// docState, and gives the files of all of doc's tabs. A Doc of one tab is named after the Doc alone, the
+// tabs of one of several after the Doc and each tab. owner is the session the new artifacts are given to.
+func addTabArtifacts(dir string, docState DocState, doc Document, existing []string, owner string) ([]string, error) {
+	byTab := map[string]string{}
+	for _, file := range existing {
+		if s, err := ReadState(file); err == nil {
+			byTab[s.TabID] = file
+		}
+	}
+	base := ""
+	for _, file := range existing {
+		name := strings.TrimSuffix(filepath.Base(file), ".md")
+		if before, _, found := strings.Cut(name, "--"); found || base == "" {
+			base = before
+		}
+	}
+	if base == "" {
+		slug := slugOf(docState.Title, "doc")
+		base = "gdoc-" + slug
+		for n := 2; fileExists(filepath.Join(dir, base+".md")) || len(globOrNil(filepath.Join(dir, base+"--*.md"))) > 0; n++ {
+			base = fmt.Sprintf("gdoc-%s-%d", slug, n)
+		}
+	}
+	var files []string
+	var path []string
+	for i, tab := range doc.Tabs {
+		path = append(path[:min(tab.Depth, len(path))], slugOf(tab.Title, "tab"))
+		if file, ok := byTab[tab.ID]; ok {
+			files = append(files, file)
+			continue
+		}
+		name := base
+		if len(doc.Tabs) > 1 {
+			name = base + "--" + strings.Join(path, "--")
+			for n := 2; fileExists(filepath.Join(dir, name+".md")); n++ {
+				name = fmt.Sprintf("%s--%s-%d", base, strings.Join(path, "--"), n)
+			}
+		}
+		file := filepath.Join(dir, name+".md")
+		text := TabMarkdown(tab)
+		tabState := docState
+		tabState.TabID, tabState.TabTitle, tabState.TabIndex, tabState.TabDepth = tab.ID, tab.Title, i, tab.Depth
+		tabState.Proposals, tabState.DeclinedProposals, tabState.ConflictsSent, tabState.SyncedText = nil, nil, nil, text
+		if err := writeAtomically(BaseFile(file), []byte(text)); err != nil {
+			return files, err
+		}
+		if err := WriteState(file, tabState); err != nil {
+			return files, err
+		}
+		if err := writeAtomically(file, []byte(text)); err != nil {
+			return files, err
+		}
+		if owner != "" {
+			state.SetOwner(ownerFile(file), owner)
+		}
+		files = append(files, file)
+	}
+	return files, nil
+}
+
+func globOrNil(pattern string) []string {
+	matches, _ := filepath.Glob(pattern)
+	return matches
+}
+
+// ownerFile is where the artifacts package keeps the session that owns an artifact.
+func ownerFile(file string) string { return strings.TrimSuffix(file, ".md") + ".owner" }
 
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
 }
 
-// Sync brings the artifact and the Doc together: the agent's changes since the Doc was last read go to
-// the Doc, written in edit mode or posted as proposals in propose mode, and the Doc's own changes come
-// into the artifact. tell hands the agent a conflict to resolve.
-func Sync(c *Client, file string, now time.Time, tell func(request string)) error {
+// Sync brings the artifacts of the Doc that file holds a tab of and the Doc together: the agent's changes
+// since the Doc was last read go to its tab, written in edit mode or posted as proposals in propose mode,
+// and the Doc's own changes come into the artifacts. A tab added to the Doc gets an artifact; that of a
+// tab deleted is archived. tell hands the agent a conflict in an artifact to resolve.
+func Sync(c *Client, file string, now time.Time, tell func(file, request string)) error {
 	docState, err := ReadState(file)
 	if err != nil {
 		return err
 	}
-	ours, err := os.ReadFile(file)
-	if err != nil {
-		return err
+	files := DocArtifacts(filepath.Dir(file), docState.ID)
+	if !slices.Contains(files, file) {
+		files = []string{file}
 	}
-	base, _ := os.ReadFile(BaseFile(file))
-	docState.CheckNow = false
-	err = syncLoaded(c, file, &docState, string(ours), string(base), now, tell)
-	docState.Error = ""
-	if err != nil {
-		docState.Error = err.Error()
+	tabs := make([]*tabArtifact, 0, len(files))
+	for _, file := range files {
+		tab := &tabArtifact{file: file}
+		if tab.state, err = ReadState(file); err != nil {
+			continue
+		}
+		ours, err := os.ReadFile(file)
+		if err != nil {
+			continue
+		}
+		base, _ := os.ReadFile(BaseFile(file))
+		tab.ours, tab.base = string(ours), string(base)
+		tab.state.CheckNow = false
+		tabs = append(tabs, tab)
 	}
-	docState.CheckedAt = now
-	if writeErr := WriteState(file, docState); err == nil {
-		err = writeErr
+	err = syncTabs(c, tabs, now, tell)
+	for _, tab := range tabs {
+		if tab.archived {
+			continue
+		}
+		tab.state.Error = ""
+		if err != nil {
+			tab.state.Error = err.Error()
+		}
+		tab.state.CheckedAt = now
+		if writeErr := WriteState(tab.file, tab.state); err == nil {
+			err = writeErr
+		}
 	}
 	return err
 }
 
-func exportWithUnderlines(c *Client, id string) (string, error) {
-	doc, err := c.Document(id)
-	if err != nil {
-		return "", err
-	}
-	text, err := c.Export(id)
-	return withUnderlines(text, doc), err
+// tabArtifact is an artifact of a Doc being synced: its state, its text as the sync began and as last read.
+type tabArtifact struct {
+	file       string
+	state      DocState
+	ours, base string
+	archived   bool
 }
 
-func syncLoaded(c *Client, file string, docState *DocState, ours, base string, now time.Time, tell func(string)) error {
-	if ours == base || docState.Mode == ModePropose && ours == docState.SyncedText {
-		revision, err := c.RevisionID(docState.ID)
+func (tab *tabArtifact) edited() bool {
+	return tab.ours != tab.base && !(tab.state.Mode == ModePropose && tab.ours == tab.state.SyncedText)
+}
+
+func syncTabs(c *Client, tabs []*tabArtifact, now time.Time, tell func(string, string)) error {
+	if len(tabs) == 0 {
+		return nil
+	}
+	id := tabs[0].state.ID
+	if !slices.ContainsFunc(tabs, (*tabArtifact).edited) {
+		revision, err := c.RevisionID(id)
 		if err != nil {
 			return err
 		}
-		if revision == docState.Revision {
-			return refreshComments(c, docState, now, false)
+		if !slices.ContainsFunc(tabs, func(tab *tabArtifact) bool { return tab.state.Revision != revision }) {
+			return refreshComments(c, tabs, now, false)
 		}
 	}
-	doc, err := c.Document(docState.ID)
+	doc, err := c.Document(id)
 	if err != nil {
 		return err
 	}
-	theirs, err := c.Export(docState.ID)
-	if err != nil {
-		return err
-	}
-	theirs = withUnderlines(theirs, doc)
-	if doc.RevisionID != docState.Revision {
-		if info, err := c.FileInfo(docState.ID); err == nil {
-			docState.LastEditor, docState.Title = info.LastModifyingUser.DisplayName, info.Name
+	if slices.ContainsFunc(tabs, func(tab *tabArtifact) bool { return tab.state.Revision != doc.RevisionID }) {
+		if info, err := c.FileInfo(id); err == nil {
+			for _, tab := range tabs {
+				tab.state.LastEditor, tab.state.Title = info.LastModifyingUser.DisplayName, info.Name
+			}
 		}
 	}
-	if docState.Mode == ModePropose {
-		if err := propose(c, file, docState, ours, base, theirs, tell); err != nil {
+	// An artifact pitwall created before it read tabs holds the first; once the Doc has more, each gets its own.
+	hasUntabbedArtifact := len(doc.Tabs) > 1 && slices.ContainsFunc(tabs, func(tab *tabArtifact) bool { return tab.state.TabID == "" })
+	for _, tab := range tabs {
+		docTab, ok := doc.Tab(tab.state.TabID)
+		if !ok {
+			continue
+		}
+		if doc, err = syncTab(c, tab, doc, docTab, tell); err != nil {
 			return err
 		}
+		tab.state.Revision = doc.RevisionID
+	}
+	var kept []string
+	for _, tab := range tabs {
+		docTab, ok := doc.Tab(tab.state.TabID)
+		if ok && !(hasUntabbedArtifact && tab.state.TabID == "") {
+			tab.state.TabTitle, tab.state.TabDepth = docTab.Title, docTab.Depth
+			tab.state.TabIndex = slices.IndexFunc(doc.Tabs, func(t Tab) bool { return t.ID == docTab.ID })
+			tab.state.TabID = docTab.ID
+			kept = append(kept, tab.file)
+			continue
+		}
+		if err := archive(tab.file); err != nil {
+			return err
+		}
+		tab.archived = true
+	}
+	if len(kept) < len(doc.Tabs) {
+		first := tabs[0].state
+		first.Revision, first.CheckNow, first.Error, first.Comments, first.CommentsAt = doc.RevisionID, false, "", nil, time.Time{}
+		if _, err := addTabArtifacts(filepath.Dir(tabs[0].file), first, doc, kept, state.Owner(ownerFile(tabs[0].file))); err != nil {
+			return err
+		}
+	}
+	return refreshComments(c, tabs, now, true)
+}
+
+// archive moves an artifact whose tab the Doc no longer has into the archive, where it is synced no more.
+func archive(file string) error {
+	moved := filepath.Join(filepath.Dir(file), "archive", filepath.Base(file))
+	if err := os.MkdirAll(filepath.Dir(moved), 0o755); err != nil {
+		return err
+	}
+	if fileExists(moved) {
+		moved = filepath.Join(filepath.Dir(moved), strings.TrimSuffix(filepath.Base(file), ".md")+"-"+time.Now().Format("20060102-150405")+".md")
+	}
+	if err := os.Rename(file, moved); err != nil {
+		return err
+	}
+	os.Remove(BaseFile(file))
+	return os.Remove(StateFile(file))
+}
+
+// syncTab syncs one artifact with its tab of doc, and gives the Doc as it is after, read again if written.
+func syncTab(c *Client, tab *tabArtifact, doc Document, docTab Tab, tell func(string, string)) (Document, error) {
+	file, docState, ours, base := tab.file, &tab.state, tab.ours, tab.base
+	tellFile := func(request string) {
+		if tell != nil {
+			tell(file, request)
+		}
+	}
+	theirs := TabMarkdown(docTab)
+	if docState.Mode == ModePropose {
+		if err := propose(c, file, docState, ours, base, theirs, tellFile); err != nil {
+			return doc, err
+		}
 	} else if ours != base {
-		requests, conflicts := batchUpdateRequests(base, ours, doc, theirs)
+		requests, conflicts := batchUpdateRequests(base, ours, docTab, theirs)
 		if len(requests) > 0 {
 			if err := c.BatchUpdate(docState.ID, doc.RevisionID, requests); err != nil {
-				return err
+				return doc, err
 			}
-			if doc, err = c.Document(docState.ID); err != nil {
-				return err
+			written, err := c.Document(docState.ID)
+			if err != nil {
+				return doc, err
 			}
-			if theirs, err = c.Export(docState.ID); err != nil {
-				return err
+			doc = written
+			if docTab, ok := doc.Tab(docState.TabID); ok {
+				theirs = TabMarkdown(docTab)
 			}
-			theirs = withUnderlines(theirs, doc)
 		}
-		tellConflicts(docState, file, conflicts, tell)
+		tellConflicts(docState, file, conflicts, tellFile)
 		for _, proposal := range docState.Proposals {
 			c.ResolveComment(docState.ID, proposal.CommentID, "Applied by pitwall.")
 		}
 		docState.Proposals = nil
 	}
-	if docState.Mode != ModePropose {
+	if docState.Mode != ModePropose && (ours != base || theirs != base) {
 		if err := writeArtifact(file, ours, theirs); err != nil {
-			return err
+			return doc, err
 		}
 	}
 	if err := writeAtomically(BaseFile(file), []byte(theirs)); err != nil {
-		return err
+		return doc, err
 	}
-	docState.Revision = doc.RevisionID
 	if synced, err := os.ReadFile(file); err == nil {
 		docState.SyncedText = string(synced)
 	}
-	return refreshComments(c, docState, now, true)
+	return doc, nil
 }
 
 // propose posts each change of the agent's not posted yet as a comment on the Doc's old text, drops the
@@ -355,7 +557,11 @@ func tellConflicts(docState *DocState, file string, conflicts []Conflict, tell f
 		}
 		docState.ConflictsSent = append(docState.ConflictsSent, key)
 		if tell != nil {
-			tell(ConflictRequest(strings.TrimSuffix(filepath.Base(file), ".md"), conflict))
+			name := strings.TrimSuffix(filepath.Base(file), ".md")
+			if docState.TabTitle != "" && strings.Contains(name, "--") {
+				name += " (the Doc's tab " + strconv.Quote(docState.TabTitle) + ")"
+			}
+			tell(ConflictRequest(name, conflict))
 		}
 	}
 }
@@ -373,11 +579,13 @@ func ConflictRequest(name string, conflict Conflict) string {
 		"\nYour version:\n" + quote(conflict.Ours)
 }
 
-func refreshComments(c *Client, docState *DocState, now time.Time, force bool) error {
-	if !force && now.Sub(docState.CommentsAt) < time.Minute {
+// refreshComments reads the Doc's comments, at most once a minute unless forced, into each of its tabs'
+// states: the comments to show, and the proposals still open.
+func refreshComments(c *Client, tabs []*tabArtifact, now time.Time, force bool) error {
+	if !force && !slices.ContainsFunc(tabs, func(tab *tabArtifact) bool { return now.Sub(tab.state.CommentsAt) >= time.Minute }) {
 		return nil
 	}
-	comments, err := c.Comments(docState.ID)
+	comments, err := c.Comments(tabs[0].state.ID)
 	if err != nil {
 		return err
 	}
@@ -385,23 +593,30 @@ func refreshComments(c *Client, docState *DocState, now time.Time, force bool) e
 	for _, comment := range comments {
 		open[comment.ID] = !comment.Resolved && !comment.Deleted
 	}
-	docState.Proposals = slices.DeleteFunc(docState.Proposals, func(p Proposal) bool {
-		if !open[p.CommentID] {
-			docState.DeclinedProposals = append(docState.DeclinedProposals, p)
-		}
-		return !open[p.CommentID]
-	})
-	docState.Comments = nil
+	var proposals []Proposal
+	for _, tab := range tabs {
+		docState := &tab.state
+		docState.Proposals = slices.DeleteFunc(docState.Proposals, func(p Proposal) bool {
+			if !open[p.CommentID] {
+				docState.DeclinedProposals = append(docState.DeclinedProposals, p)
+			}
+			return !open[p.CommentID]
+		})
+		proposals = append(proposals, docState.Proposals...)
+	}
+	var shown []DocComment
 	for _, comment := range comments {
-		if !comment.Resolved && !comment.Deleted && !slices.ContainsFunc(docState.Proposals, func(p Proposal) bool { return p.CommentID == comment.ID }) {
-			docState.Comments = append(docState.Comments, DocComment{comment.Author.DisplayName, comment.Quoted.Value, comment.Content})
+		if !comment.Resolved && !comment.Deleted && !slices.ContainsFunc(proposals, func(p Proposal) bool { return p.CommentID == comment.ID }) {
+			shown = append(shown, DocComment{comment.Author.DisplayName, comment.Quoted.Value, comment.Content})
 		}
 	}
-	docState.CommentsAt = now
+	for _, tab := range tabs {
+		tab.state.Comments, tab.state.CommentsAt = shown, now
+	}
 	return nil
 }
 
-// SetMode switches the Doc between writing the agent's changes and proposing them.
+// SetMode switches the Doc, all its tabs, between writing the agent's changes and proposing them.
 func SetMode(file, mode string) error {
 	if mode != ModeEdit && mode != ModePropose {
 		return errors.New("the mode is edit or propose")
@@ -410,8 +625,19 @@ func SetMode(file, mode string) error {
 	if err != nil {
 		return err
 	}
-	docState.Mode, docState.CheckNow = mode, true
-	return WriteState(file, docState)
+	files := DocArtifacts(filepath.Dir(file), docState.ID)
+	if len(files) == 0 {
+		files = []string{file}
+	}
+	for _, file := range files {
+		if docState, err := ReadState(file); err == nil {
+			docState.Mode, docState.CheckNow = mode, true
+			if err := WriteState(file, docState); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // CheckNow has the watcher read the Doc again at its next look.

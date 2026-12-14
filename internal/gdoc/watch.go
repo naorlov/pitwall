@@ -96,10 +96,15 @@ func (w *Watcher) due(file string, shown bool) bool {
 	return docState.CheckNow || edited && docState.Error == "" || w.now().Sub(docState.CheckedAt) >= interval
 }
 
-// sync syncs file under a lock, so that of several panes on the project one writes the Doc at a time.
+// sync syncs the Doc file holds a tab of under a lock, so that of several panes on the project one writes
+// the Doc at a time.
 func (w *Watcher) sync(file string) {
+	docState, err := ReadState(file)
+	if err != nil {
+		return
+	}
 	// In the temporary dir, not beside the artifact, where pitwall sync would carry it to other machines.
-	sum := sha256.Sum256([]byte(file))
+	sum := sha256.Sum256([]byte(docState.ID))
 	lock, err := os.OpenFile(filepath.Join(os.TempDir(), "pitwall-gdoc-"+hex.EncodeToString(sum[:8])+".lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return
@@ -124,7 +129,7 @@ func (w *Watcher) sync(file string) {
 		w.client = client
 	}
 	w.mu.Unlock()
-	Sync(client, file, w.now(), func(request string) {
+	Sync(client, file, w.now(), func(file, request string) {
 		if w.Tell != nil {
 			w.Tell(file, request)
 		}

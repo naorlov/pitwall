@@ -2,6 +2,7 @@ package gdoc
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf16"
 )
@@ -164,4 +165,116 @@ func NonBlankLines(markdown string) []string {
 		}
 	}
 	return lines
+}
+
+// TabMarkdown is a Doc tab's text as Markdown: its paragraphs with text, list items one to a line and the
+// rest a blank line apart, so that each line holding text is one paragraph.
+func TabMarkdown(tab Tab) string {
+	var out strings.Builder
+	numbers := map[string]int{}
+	wasListItem := false
+	for _, paragraph := range tab.Paragraphs {
+		if PlainText(paragraph.Text) == "" {
+			continue
+		}
+		if out.Len() > 0 {
+			out.WriteString("\n")
+			if !(wasListItem && paragraph.Bullet) {
+				out.WriteString("\n")
+			}
+		}
+		wasListItem = paragraph.Bullet
+		prefixed := paragraph.Heading > 0 || paragraph.Bullet
+		if paragraph.Heading > 0 {
+			out.WriteString(strings.Repeat("#", paragraph.Heading) + " ")
+		}
+		if paragraph.Bullet {
+			out.WriteString(strings.Repeat("  ", paragraph.Nesting))
+			switch paragraph.List {
+			case Numbered:
+				key := paragraph.ListID + "/" + strconv.Itoa(paragraph.Nesting)
+				numbers[key]++
+				out.WriteString(strconv.Itoa(numbers[key]) + ". ")
+			case Checkbox:
+				out.WriteString("- [ ] ")
+			default:
+				out.WriteString("- ")
+			}
+		}
+		out.WriteString(runsMarkdown(paragraph.Runs, !prefixed))
+	}
+	if out.Len() == 0 {
+		return ""
+	}
+	return out.String() + "\n"
+}
+
+// runsMarkdown is a paragraph's runs as inline Markdown, those of a style the same as the run before
+// joined to it, the spaces at a run's ends kept outside its marks.
+func runsMarkdown(runs []Run, lineStart bool) string {
+	var joined []Run
+	for _, run := range runs {
+		if n := len(joined); n > 0 && sameStyle(joined[n-1], run) {
+			joined[n-1].Text += run.Text
+		} else {
+			joined = append(joined, run)
+		}
+	}
+	var out strings.Builder
+	for i, run := range joined {
+		if i == len(joined)-1 {
+			run.Text = strings.TrimRight(run.Text, " ")
+		}
+		core := strings.TrimLeft(run.Text, " ")
+		lead := run.Text[:len(run.Text)-len(core)]
+		trimmed := strings.TrimRight(core, " ")
+		trail := core[len(trimmed):]
+		if i == 0 {
+			lead = ""
+		}
+		text := escapeMarkdown(trimmed, lineStart && i == 0)
+		if trimmed != "" {
+			if run.Italic {
+				text = "*" + text + "*"
+			}
+			if run.Bold {
+				text = "**" + text + "**"
+			}
+			if run.Underline {
+				text = "<u>" + text + "</u>"
+			}
+			if run.Link != "" {
+				text = "[" + text + "](" + run.Link + ")"
+			}
+		}
+		out.WriteString(lead + text + trail)
+	}
+	return out.String()
+}
+
+func sameStyle(a, b Run) bool {
+	return a.Bold == b.Bold && a.Italic == b.Italic && a.Underline == b.Underline && a.Link == b.Link
+}
+
+var lineStartPattern = regexp.MustCompile(`^(#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s)`)
+
+// escapeMarkdown keeps text as it is through ParseLine: a \ before what it would read as Markdown.
+func escapeMarkdown(text string, lineStart bool) string {
+	runes := []rune(text)
+	var out strings.Builder
+	for i, r := range runes {
+		escape := strings.ContainsRune("\\*`[", r) || r == '_' && wordBoundary(runes, i) ||
+			r == '<' && (hasPrefixAt(runes, i, "<u>") || hasPrefixAt(runes, i, "</u>"))
+		if escape {
+			out.WriteRune('\\')
+		}
+		out.WriteRune(r)
+	}
+	escaped := out.String()
+	if m := lineStartPattern.FindString(escaped); lineStart && m != "" {
+		// The mark that would start a heading, a list item or a quote: its last character before the space.
+		at := len(m) - 2
+		escaped = escaped[:at] + "\\" + escaped[at:]
+	}
+	return escaped
 }

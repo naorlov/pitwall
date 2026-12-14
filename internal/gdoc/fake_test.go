@@ -5,19 +5,20 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 )
 
-// fakeGoogle is the part of Google the client uses, over one Doc kept as its text, one paragraph a
-// line, and each paragraph's style. Its text is ASCII, so a rune is a UTF-16 unit.
+// fakeGoogle is the part of Google the client uses, over one Doc whose tabs are each kept as its text,
+// one paragraph a line, and each paragraph's style. Its text is ASCII, so a rune is a UTF-16 unit. The
+// first tab's fields are the Doc's own; more are the tabs after it.
 type fakeGoogle struct {
-	mu       sync.Mutex
-	text     string
-	headings []int
-	bullets  []bool
+	mu sync.Mutex
+	fakeTab
+	more     []*fakeTab
 	revision int
 	owned    bool
 	editor   string
@@ -30,8 +31,22 @@ type fakeGoogle struct {
 	writes      int
 }
 
+type fakeTab struct {
+	id, title string
+	depth     int
+	text      string
+	headings  []int
+	bullets   []bool
+}
+
 func newFakeGoogle(paragraphs ...string) *fakeGoogle {
-	g := &fakeGoogle{owned: true, editor: "Ann"}
+	g := &fakeGoogle{owned: true, editor: "Ann", fakeTab: newFakeTab("t.0", "Tab 1", 0, paragraphs...)}
+	return g
+}
+
+// newFakeTab is a tab of paragraphs, # before one for each heading level and * for a bullet.
+func newFakeTab(id, title string, depth int, paragraphs ...string) fakeTab {
+	g := fakeTab{id: id, title: title, depth: depth}
 	for _, paragraph := range paragraphs {
 		heading := 0
 		for strings.HasPrefix(paragraph, "#") {
@@ -44,11 +59,14 @@ func newFakeGoogle(paragraphs ...string) *fakeGoogle {
 	return g
 }
 
-func (g *fakeGoogle) paragraphs() []string {
+func (g *fakeGoogle) tabs() []*fakeTab { return append([]*fakeTab{&g.fakeTab}, g.more...) }
+
+func (g *fakeTab) paragraphs() []string {
 	return strings.Split(strings.TrimSuffix(g.text, "\n"), "\n")
 }
 
-func (g *fakeGoogle) markdown() string {
+// markdown is the tab as TabMarkdown should give it.
+func (g *fakeTab) markdown() string {
 	var out strings.Builder
 	for i, paragraph := range g.paragraphs() {
 		if i > 0 {
@@ -69,9 +87,9 @@ func (g *fakeGoogle) markdown() string {
 }
 
 // paragraphAt is the paragraph holding the character at index, counted from 1 as the Docs API does.
-func (g *fakeGoogle) paragraphAt(index int) int { return strings.Count(g.text[:index-1], "\n") }
+func (g *fakeTab) paragraphAt(index int) int { return strings.Count(g.text[:index-1], "\n") }
 
-func (g *fakeGoogle) apply(request map[string]any) error {
+func (g *fakeTab) apply(request map[string]any) error {
 	number := func(v any) int { return int(v.(float64)) }
 	rangeOf := func(r any) (int, int) {
 		m := r.(map[string]any)
@@ -121,20 +139,36 @@ func (g *fakeGoogle) apply(request map[string]any) error {
 }
 
 func (g *fakeGoogle) document() map[string]any {
-	var content []map[string]any
-	at := 1
-	for i, paragraph := range g.paragraphs() {
-		element := map[string]any{"startIndex": at, "endIndex": at + len(paragraph) + 1, "paragraph": map[string]any{
-			"elements":       g.runs(paragraph + "\n"),
-			"paragraphStyle": map[string]any{"namedStyleType": namedStyle(g.headings[i])},
-		}}
-		if g.bullets[i] {
-			element["paragraph"].(map[string]any)["bullet"] = map[string]any{"listId": "l"}
+	var tabs []map[string]any
+	var parents []map[string]any
+	for _, tab := range g.tabs() {
+		var content []map[string]any
+		at := 1
+		for i, paragraph := range tab.paragraphs() {
+			element := map[string]any{"startIndex": at, "endIndex": at + len(paragraph) + 1, "paragraph": map[string]any{
+				"elements":       g.runs(paragraph + "\n"),
+				"paragraphStyle": map[string]any{"namedStyleType": namedStyle(tab.headings[i])},
+			}}
+			if tab.bullets[i] {
+				element["paragraph"].(map[string]any)["bullet"] = map[string]any{"listId": "l"}
+			}
+			content = append(content, element)
+			at += len(paragraph) + 1
 		}
-		content = append(content, element)
-		at += len(paragraph) + 1
+		docTab := map[string]any{
+			"tabProperties": map[string]any{"tabId": tab.id, "title": tab.title},
+			"documentTab":   map[string]any{"body": map[string]any{"content": content}, "lists": map[string]any{"l": map[string]any{"listProperties": map[string]any{"nestingLevels": []map[string]any{{"glyphSymbol": "●"}}}}}},
+		}
+		parents = append(parents[:tab.depth], docTab)
+		if tab.depth == 0 {
+			tabs = append(tabs, docTab)
+		} else {
+			parent := parents[tab.depth-1]
+			children, _ := parent["childTabs"].([]map[string]any)
+			parent["childTabs"] = append(children, docTab)
+		}
 	}
-	return map[string]any{"title": "Notes", "revisionId": g.revisionID(), "body": map[string]any{"content": content}}
+	return map[string]any{"title": "Notes", "revisionId": g.revisionID(), "tabs": tabs}
 }
 
 func (g *fakeGoogle) runs(text string) []map[string]any {
@@ -155,6 +189,24 @@ func (g *fakeGoogle) runs(text string) []map[string]any {
 		text = text[at+len(word):]
 	}
 	return runs
+}
+
+// tabOf is the tab a request names, as the Docs API does: the first when it names none.
+func (g *fakeGoogle) tabOf(request map[string]any) (*fakeTab, error) {
+	id := ""
+	for _, body := range request {
+		for _, key := range []string{"range", "location"} {
+			if at, ok := body.(map[string]any)[key].(map[string]any); ok && at["tabId"] != nil {
+				id = at["tabId"].(string)
+			}
+		}
+	}
+	for _, tab := range g.tabs() {
+		if tab.id == id || id == "" {
+			return tab, nil
+		}
+	}
+	return nil, fmt.Errorf("no tab %q", id)
 }
 
 func (g *fakeGoogle) revisionID() string { return fmt.Sprintf("rev%d", g.revision) }
@@ -185,8 +237,6 @@ func (g *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	path := r.URL.Path
 	switch {
-	case path == "/drive/v3/files/doc1/export":
-		w.Write([]byte(g.markdown()))
 	case path == "/drive/v3/files/doc1" && r.Method == "GET":
 		reply(map[string]any{"name": "Team Notes", "ownedByMe": g.owned, "lastModifyingUser": map[string]any{"displayName": g.editor}})
 	case path == "/v1/documents/doc1":
@@ -205,10 +255,19 @@ func (g *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(400, "FAILED_PRECONDITION", "The required revision ID does not match the document's latest revision.")
 			return
 		}
-		saved, headings, bullets := g.text, append([]int(nil), g.headings...), append([]bool(nil), g.bullets...)
+		var saved []fakeTab
+		for _, tab := range g.tabs() {
+			saved = append(saved, fakeTab{tab.id, tab.title, tab.depth, tab.text, slices.Clone(tab.headings), slices.Clone(tab.bullets)})
+		}
 		for _, request := range body.Requests {
-			if err := g.apply(request); err != nil {
-				g.text, g.headings, g.bullets = saved, headings, bullets
+			tab, err := g.tabOf(request)
+			if err == nil {
+				err = tab.apply(request)
+			}
+			if err != nil {
+				for i, tab := range g.tabs() {
+					*tab = saved[i]
+				}
 				fail(400, "INVALID_ARGUMENT", err.Error())
 				return
 			}

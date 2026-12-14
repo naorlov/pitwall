@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -24,7 +25,7 @@ var Google = Endpoints{
 	Drive: "https://www.googleapis.com",
 }
 
-// Scopes: editing a Doc, and Drive's export and comments, which need the full drive scope to post.
+// Scopes: editing a Doc, and Drive's file details and comments, which need the full drive scope to post.
 var Scopes = []string{"https://www.googleapis.com/auth/documents", "https://www.googleapis.com/auth/drive"}
 
 var (
@@ -157,12 +158,6 @@ func (c *Client) call(method, address string, body, into any) error {
 	return nil
 }
 
-func (c *Client) Export(id string) (string, error) {
-	var text string
-	err := c.call("GET", c.Endpoints.Drive+"/drive/v3/files/"+url.PathEscape(id)+"/export?mimeType=text%2Fmarkdown", nil, &text)
-	return text, err
-}
-
 type FileInfo struct {
 	Name              string `json:"name"`
 	OwnedByMe         bool   `json:"ownedByMe"`
@@ -177,82 +172,168 @@ func (c *Client) FileInfo(id string) (FileInfo, error) {
 	return info, err
 }
 
-// Paragraph is a paragraph of a Doc's body: where it is, from Start to End in UTF-16 code units with
-// End after its closing newline, its text without that newline, and its style.
+// Paragraph is a paragraph of a Doc tab's body: where it is, from Start to End in UTF-16 code units with
+// End after its closing newline, its text without that newline, its style and its runs of text.
 type Paragraph struct {
 	Start, End int
 	Text       string
 	Heading    int
 	Bullet     bool
-	// UnderlinedRuns are the paragraph's underlined runs of text that aren't links, in order, adjacent runs joined.
-	UnderlinedRuns []string
+	List       ListKind
+	Nesting    int
+	ListID     string
+	Runs       []Run
+}
+
+// Run is a stretch of a paragraph's text in one style.
+type Run struct {
+	Text                    string
+	Bold, Italic, Underline bool
+	Link                    string
+}
+
+// Tab is one of a Doc's tabs, those inside tabs following their parent, Depth deep.
+type Tab struct {
+	ID, Title  string
+	Depth      int
+	Paragraphs []Paragraph
 }
 
 type Document struct {
 	Title      string
 	RevisionID string
-	Paragraphs []Paragraph
+	Tabs       []Tab
+}
+
+// Tab is the Doc's tab with id, the first for the id of none.
+func (d Document) Tab(id string) (Tab, bool) {
+	for _, tab := range d.Tabs {
+		if tab.ID == id || id == "" {
+			return tab, true
+		}
+	}
+	return Tab{}, false
+}
+
+type bodyJSON struct {
+	Content []struct {
+		StartIndex int `json:"startIndex"`
+		EndIndex   int `json:"endIndex"`
+		Paragraph  *struct {
+			Elements []struct {
+				TextRun *struct {
+					Content   string `json:"content"`
+					TextStyle struct {
+						Bold      bool `json:"bold"`
+						Italic    bool `json:"italic"`
+						Underline bool `json:"underline"`
+						Link      *struct {
+							URL string `json:"url"`
+						} `json:"link"`
+					} `json:"textStyle"`
+				} `json:"textRun"`
+			} `json:"elements"`
+			ParagraphStyle struct {
+				NamedStyleType string `json:"namedStyleType"`
+			} `json:"paragraphStyle"`
+			Bullet *struct {
+				ListID       string `json:"listId"`
+				NestingLevel int    `json:"nestingLevel"`
+			} `json:"bullet"`
+		} `json:"paragraph"`
+	} `json:"content"`
+}
+
+type listsJSON map[string]struct {
+	ListProperties struct {
+		NestingLevels []struct {
+			GlyphType   string `json:"glyphType"`
+			GlyphSymbol string `json:"glyphSymbol"`
+		} `json:"nestingLevels"`
+	} `json:"listProperties"`
+}
+
+type tabJSON struct {
+	TabProperties struct {
+		TabID string `json:"tabId"`
+		Title string `json:"title"`
+	} `json:"tabProperties"`
+	DocumentTab struct {
+		Body  bodyJSON  `json:"body"`
+		Lists listsJSON `json:"lists"`
+	} `json:"documentTab"`
+	ChildTabs []tabJSON `json:"childTabs"`
 }
 
 type documentJSON struct {
-	Title      string `json:"title"`
-	RevisionID string `json:"revisionId"`
-	Body       struct {
-		Content []struct {
-			StartIndex int `json:"startIndex"`
-			EndIndex   int `json:"endIndex"`
-			Paragraph  *struct {
-				Elements []struct {
-					TextRun *struct {
-						Content   string `json:"content"`
-						TextStyle struct {
-							Underline bool      `json:"underline"`
-							Link      *struct{} `json:"link"`
-						} `json:"textStyle"`
-					} `json:"textRun"`
-				} `json:"elements"`
-				ParagraphStyle struct {
-					NamedStyleType string `json:"namedStyleType"`
-				} `json:"paragraphStyle"`
-				Bullet *struct{} `json:"bullet"`
-			} `json:"paragraph"`
-		} `json:"content"`
-	} `json:"body"`
+	Title      string    `json:"title"`
+	RevisionID string    `json:"revisionId"`
+	Body       bodyJSON  `json:"body"`
+	Lists      listsJSON `json:"lists"`
+	Tabs       []tabJSON `json:"tabs"`
 }
 
 func (c *Client) Document(id string) (Document, error) {
 	var raw documentJSON
-	if err := c.call("GET", c.Endpoints.Docs+"/v1/documents/"+url.PathEscape(id), nil, &raw); err != nil {
+	if err := c.call("GET", c.Endpoints.Docs+"/v1/documents/"+url.PathEscape(id)+"?includeTabsContent=true", nil, &raw); err != nil {
 		return Document{}, err
 	}
 	doc := Document{Title: raw.Title, RevisionID: raw.RevisionID}
-	for _, element := range raw.Body.Content {
+	if len(raw.Tabs) == 0 {
+		doc.Tabs = []Tab{{Paragraphs: paragraphsOf(raw.Body, raw.Lists)}}
+	}
+	var add func(tabs []tabJSON, depth int)
+	add = func(tabs []tabJSON, depth int) {
+		for _, tab := range tabs {
+			doc.Tabs = append(doc.Tabs, Tab{tab.TabProperties.TabID, tab.TabProperties.Title, depth, paragraphsOf(tab.DocumentTab.Body, tab.DocumentTab.Lists)})
+			add(tab.ChildTabs, depth+1)
+		}
+	}
+	add(raw.Tabs, 0)
+	return doc, nil
+}
+
+var numberedGlyphs = []string{"DECIMAL", "ZERO_DECIMAL", "UPPER_ALPHA", "ALPHA", "UPPER_ROMAN", "ROMAN"}
+
+func paragraphsOf(body bodyJSON, lists listsJSON) []Paragraph {
+	var paragraphs []Paragraph
+	for _, element := range body.Content {
 		if element.Paragraph == nil {
 			continue
 		}
+		paragraph := Paragraph{Start: element.StartIndex, End: element.EndIndex, Heading: headingLevel(element.Paragraph.ParagraphStyle.NamedStyleType)}
 		var text strings.Builder
-		var underlined []string
-		wasUnderlined := false
-		for _, run := range element.Paragraph.Elements {
-			if run.TextRun == nil {
+		for _, element := range element.Paragraph.Elements {
+			if element.TextRun == nil {
 				continue
 			}
-			text.WriteString(run.TextRun.Content)
-			underline := run.TextRun.TextStyle.Underline && run.TextRun.TextStyle.Link == nil
-			if underline && wasUnderlined {
-				underlined[len(underlined)-1] += run.TextRun.Content
-			} else if underline {
-				underlined = append(underlined, run.TextRun.Content)
+			style := element.TextRun.TextStyle
+			run := Run{Text: strings.ReplaceAll(strings.TrimSuffix(element.TextRun.Content, "\n"), "\v", " "), Bold: style.Bold, Italic: style.Italic}
+			if style.Link != nil {
+				run.Link = style.Link.URL
+			} else {
+				run.Underline = style.Underline
 			}
-			wasUnderlined = underline
+			text.WriteString(run.Text)
+			paragraph.Runs = append(paragraph.Runs, run)
 		}
-		doc.Paragraphs = append(doc.Paragraphs, Paragraph{
-			Start: element.StartIndex, End: element.EndIndex, Text: strings.TrimSuffix(text.String(), "\n"),
-			Heading: headingLevel(element.Paragraph.ParagraphStyle.NamedStyleType), Bullet: element.Paragraph.Bullet != nil,
-			UnderlinedRuns: underlined,
-		})
+		paragraph.Text = text.String()
+		if bullet := element.Paragraph.Bullet; bullet != nil {
+			paragraph.Bullet, paragraph.ListID, paragraph.Nesting, paragraph.List = true, bullet.ListID, bullet.NestingLevel, Bulleted
+			if levels := lists[bullet.ListID].ListProperties.NestingLevels; bullet.NestingLevel < len(levels) {
+				level := levels[bullet.NestingLevel]
+				switch {
+				case slices.Contains(numberedGlyphs, level.GlyphType):
+					paragraph.List = Numbered
+				case level.GlyphSymbol == "":
+					// A checklist's items have neither a number nor a bullet glyph.
+					paragraph.List = Checkbox
+				}
+			}
+		}
+		paragraphs = append(paragraphs, paragraph)
 	}
-	return doc, nil
+	return paragraphs
 }
 
 // RevisionID is the Doc's revision alone, the small request the pane makes every few seconds.
@@ -311,8 +392,8 @@ func headingLevel(namedStyle string) int {
 	if level, ok := strings.CutPrefix(namedStyle, "HEADING_"); ok && len(level) == 1 && level[0] >= '1' && level[0] <= '6' {
 		return int(level[0] - '0')
 	}
-	// Drive's Markdown export writes a title as # and a subtitle as ##, so a line left at that level keeps
-	// its style rather than becoming a heading.
+	// A title is read as # and a subtitle as ##, so a line left at that level keeps its style rather than
+	// becoming a heading.
 	switch namedStyle {
 	case "TITLE":
 		return 1

@@ -175,6 +175,14 @@ func (m *Model) press(key Key) {
 	case tab == "Artifacts" && m.planListFocused && m.currentPlanEntry() == archivedArtifactsEntry && strings.TrimSpace(m.line.Draft) == "" &&
 		(key.Is("right", "left") || key.IsEnter()):
 		m.archivedArtifactsShown = !key.Is("left") && !(key.IsEnter() && m.archivedArtifactsShown)
+	case tab == "Artifacts" && m.planListFocused && strings.HasPrefix(m.currentPlanEntry(), gdocEntryPrefix) && strings.TrimSpace(m.line.Draft) == "" &&
+		(key.Is("right", "left") || key.IsEnter()):
+		id, _ := gdocOfEntry(m.currentPlanEntry())
+		if key.IsEnter() {
+			m.openGdocFirstTab(id)
+		} else {
+			m.setGdocUnfolded(id, key.Is("right"))
+		}
 	case tab == "Artifacts" && m.planListFocused && key.Is("ctrl+x"):
 		m.toggleArtifactArchived()
 	case (m.planListFocused || f.newPlanShown) && strings.TrimSpace(m.line.Draft) == "" && (key.Is("right") || key.IsEnter()):

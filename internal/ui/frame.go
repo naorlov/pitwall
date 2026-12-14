@@ -1234,6 +1234,8 @@ func (m *Model) footerKeys(f *frame) []string {
 		if slices.ContainsFunc(f.filesInScope, func(file *changes.ScopedFile) bool { return file.Root != f.filesInScope[0].Root }) {
 			keys[3] = "Ctrl+X hide repo"
 		}
+	case m.planListFocused && m.tab == "Artifacts" && strings.HasPrefix(m.currentPlanEntry(), gdocEntryPrefix):
+		keys = []string{"↑↓ artifact", "→← tabs", "Enter first tab", "Ctrl+B hide list"}
 	case m.planListFocused && m.tab == "Artifacts" && m.currentPlanEntry() == archivedArtifactsEntry:
 		keys = []string{"↑↓ artifact", "→ archived ones", "← fold them", "Ctrl+B hide list"}
 	case m.planListFocused && m.tab == "Artifacts":

@@ -113,6 +113,9 @@ func planListMarkAndName(f *frame, file string) (string, string) {
 	case file == archivedArtifactsEntry:
 		return "▸", "Archived: " + strconv.Itoa(len(f.archivedArtifactFiles))
 	case slices.Contains(f.artifactFiles, file) && gdoc.IsDoc(file):
+		if docState, err := gdoc.ReadState(file); err == nil && docState.TabTitle != "" && slices.Contains(f.planListEntries, gdocEntryPrefix+docState.ID) {
+			return "G", strings.Repeat("  ", docState.TabDepth+1) + docState.TabTitle
+		}
 		return "G", artifacts.Title(file)
 	case slices.Contains(f.artifactFiles, file):
 		return "◆", artifacts.Title(file)
@@ -139,6 +142,9 @@ func (m *Model) drawPlanList(f *frame, top, listWidth, listHeight int) {
 	var shownRows []int
 	for _, file := range f.planListEntries {
 		mark, name := planListMarkAndName(f, file)
+		if id, ok := gdocOfEntry(file); ok {
+			mark, name = m.gdocEntryMarkAndName(id)
+		}
 		parts := Wrap(name, max(listWidth-3, 8), "")
 		if len(parts) == 0 {
 			parts = []string{""}
