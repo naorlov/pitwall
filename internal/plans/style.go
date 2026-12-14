@@ -77,7 +77,7 @@ func styleLine(source string, inCode bool) (string, Style) {
 	return "  " + strip(source), 0
 }
 
-// withoutInlineMarkup takes the marks off **bold** and `code` spans, as Python's
+// withoutInlineMarkup takes the marks off **bold**, <u>underline</u> and `code` spans, as Python's
 // \*\*(?=\S)(.+?)(?<=\S)\*\*|`([^`]+)` replaced by its group does, which Go's regexp can't say,
 // and draws a [text](url) link as its text.
 func withoutInlineMarkup(source string) string {
@@ -88,6 +88,8 @@ func withoutInlineMarkup(source string) string {
 			shown, at = append(shown, []rune(withoutInlineMarkup(string(inner)))...), end
 		} else if inner, end, ok := boldAt(text, at); ok {
 			shown, at = append(shown, []rune(withoutLinkMarkup(string(inner)))...), end
+		} else if inner, end, ok := underlineAt(text, at); ok {
+			shown, at = append(shown, []rune(withoutInlineMarkup(string(inner)))...), end
 		} else if inner, end, ok := codeAt(text, at); ok {
 			shown, at = append(shown, inner...), end
 		} else {
@@ -171,6 +173,22 @@ func boldAt(text []rune, at int) ([]rune, int, bool) {
 		}
 	}
 	return nil, 0, false
+}
+
+func underlineAt(text []rune, at int) ([]rune, int, bool) {
+	if !runesAt(text, at, "<u>") {
+		return nil, 0, false
+	}
+	for end := at + 3; end < len(text); end++ {
+		if runesAt(text, end, "</u>") {
+			return text[at+3 : end], end + 4, true
+		}
+	}
+	return nil, 0, false
+}
+
+func runesAt(text []rune, at int, s string) bool {
+	return string(text[at:min(len(text), at+len(s))]) == s
 }
 
 func codeAt(text []rune, at int) ([]rune, int, bool) {

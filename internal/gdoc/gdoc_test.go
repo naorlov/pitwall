@@ -2,6 +2,7 @@ package gdoc
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -289,5 +290,34 @@ func TestADocsIDIsFoundInItsAddress(t *testing.T) {
 func TestARewrittenTitleOrSubtitleLineKeepsItsStyle(t *testing.T) {
 	if headingLevel("TITLE") != 1 || headingLevel("SUBTITLE") != 2 || headingLevel("NORMAL_TEXT") != 0 {
 		t.Errorf("TITLE %d, SUBTITLE %d, NORMAL_TEXT %d", headingLevel("TITLE"), headingLevel("SUBTITLE"), headingLevel("NORMAL_TEXT"))
+	}
+}
+
+func TestUnderlineRoundTripsAsUTagsInTheArtifact(t *testing.T) {
+	g := newFakeGoogle("Keep the +plus and the word here")
+	g.underlinedWords = []string{"+plus", "word"}
+	c, file := openTestDoc(t, g)
+	text, _ := os.ReadFile(file)
+	if string(text) != "Keep the <u>+plus</u> and the <u>word</u> here\n" {
+		t.Fatalf("artifact %q", text)
+	}
+	line := ParseLine("a <u>b</u> c")
+	if line.Text != "a b c" || !slices.Equal(line.Styles, []Span{{Start: 2, End: 3, Underline: true}}) {
+		t.Errorf("parsed %+v", line)
+	}
+	if got := wrapUnderlined(`*\+italics*`, "+italics"); got != `*<u>\+italics</u>*` {
+		t.Errorf("escaped run %q", got)
+	}
+	if got := wrapUnderlined("a word and a word", "word"); got != "a word and a word" {
+		t.Errorf("a run found twice is left unmarked: %q", got)
+	}
+	requests := fmt.Sprint(paragraphRequests(1, line, 0, false))
+	if !strings.Contains(requests, "fields:bold,italic,underline,link") || !strings.Contains(requests, "underline:true") {
+		t.Errorf("requests %s", requests)
+	}
+	editArtifact(t, file, func(s string) string { return strings.Replace(s, "here", "there", 1) })
+	syncOrFail(t, c, file, nil)
+	if g.paragraphs()[0] != "Keep the +plus and the word there" {
+		t.Errorf("doc %q", g.paragraphs())
 	}
 }

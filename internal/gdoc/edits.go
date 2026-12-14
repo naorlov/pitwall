@@ -1,8 +1,10 @@
 package gdoc
 
 import (
+	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"pitwall/internal/difflib"
 )
@@ -43,6 +45,54 @@ func alignment(from, to []string) []int {
 		}
 	}
 	return mapped
+}
+
+// withUnderlines puts <u>…</u> around the runs doc has underlined, in the Markdown export of it, which
+// drops underline. A run is wrapped only where its line holds it once.
+func withUnderlines(markdown string, doc Document) string {
+	lines := strings.Split(markdown, "\n")
+	var lineAt []int
+	var texts []string
+	for i, line := range lines {
+		if strings.TrimSpace(line) != "" {
+			lineAt, texts = append(lineAt, i), append(texts, PlainText(ParseLine(line).Text))
+		}
+	}
+	var withText []Paragraph
+	var paragraphTexts []string
+	for _, paragraph := range doc.Paragraphs {
+		if text := PlainText(paragraph.Text); text != "" {
+			withText, paragraphTexts = append(withText, paragraph), append(paragraphTexts, text)
+		}
+	}
+	for k, p := range alignment(texts, paragraphTexts) {
+		if p < 0 {
+			continue
+		}
+		for _, run := range withText[p].UnderlinedRuns {
+			lines[lineAt[k]] = wrapUnderlined(lines[lineAt[k]], strings.TrimSpace(run))
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// wrapUnderlined finds run in a Markdown line, where the export may have escaped its punctuation.
+func wrapUnderlined(line, run string) string {
+	if run == "" {
+		return line
+	}
+	var pattern strings.Builder
+	for _, r := range run {
+		if unicode.IsPunct(r) || unicode.IsSymbol(r) {
+			pattern.WriteString(`\\?`)
+		}
+		pattern.WriteString(regexp.QuoteMeta(string(r)))
+	}
+	found := regexp.MustCompile(pattern.String()).FindAllStringIndex(line, 2)
+	if len(found) != 1 {
+		return line
+	}
+	return line[:found[0][0]] + "<u>" + line[found[0][0]:found[0][1]] + "</u>" + line[found[0][1]:]
 }
 
 func plainTexts(lines []string) []string {
@@ -196,7 +246,7 @@ func paragraphRequests(start int, line Line, heading int, bullet bool) []map[str
 		return requests
 	}
 	requests = append(requests, map[string]any{"updateTextStyle": map[string]any{
-		"range": textRange(start, start+length), "textStyle": map[string]any{}, "fields": "bold,italic,link",
+		"range": textRange(start, start+length), "textStyle": map[string]any{}, "fields": "bold,italic,underline,link",
 	}})
 	for _, span := range line.Styles {
 		style, fields := map[string]any{}, []string{}
@@ -205,6 +255,9 @@ func paragraphRequests(start int, line Line, heading int, bullet bool) []map[str
 		}
 		if span.Italic {
 			style["italic"], fields = true, append(fields, "italic")
+		}
+		if span.Underline {
+			style["underline"], fields = true, append(fields, "underline")
 		}
 		if span.Link != "" {
 			style["link"], fields = map[string]string{"url": span.Link}, append(fields, "link")

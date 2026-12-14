@@ -147,3 +147,9 @@ func TestALineEndingInALineBreakIsNotJoinedToTheNext(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+func TestUnderlineTagsAreNotShown(t *testing.T) {
+	if got := withoutInlineMarkup("an <u>underlined **word**</u> and <u>an open one"); got != "an underlined word and <u>an open one" {
+		t.Errorf("got %q", got)
+	}
+}

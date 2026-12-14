@@ -26,9 +26,9 @@ const (
 
 // Span is an inline style over Line.Text, from Start to End in UTF-16 code units, as the Docs API counts.
 type Span struct {
-	Start, End   int
-	Bold, Italic bool
-	Link         string
+	Start, End              int
+	Bold, Italic, Underline bool
+	Link                    string
 }
 
 var (
@@ -62,16 +62,21 @@ func ParseLine(markdown string) Line {
 // PlainText is how a Markdown line and a Doc paragraph are matched: the text alone, its spaces collapsed.
 func PlainText(text string) string { return strings.Join(strings.Fields(text), " ") }
 
-// inline takes **bold**, *italic* or _italic_, [links](url), `code` and \-escapes out of text.
+// inline takes **bold**, *italic* or _italic_, <u>underline</u>, [links](url), `code` and \-escapes out of text.
 func inline(text string) (string, []Span) {
 	var out []rune
 	var spans []Span
-	bold, italic := -1, -1
+	bold, italic, underline := -1, -1, -1
 	runes := []rune(text)
 	units := func() int { return len(utf16.Encode(out)) }
 	for i := 0; i < len(runes); i++ {
 		r := runes[i]
 		switch {
+		case hasPrefixAt(runes, i, "<u>"):
+			underline, i = units(), i+2
+		case hasPrefixAt(runes, i, "</u>") && underline >= 0:
+			spans = append(spans, Span{Start: underline, End: units(), Underline: true})
+			underline, i = -1, i+3
 		case r == '\\' && i+1 < len(runes):
 			i++
 			out = append(out, runes[i])
@@ -132,6 +137,10 @@ func wordBoundary(runes []rune, i int) bool {
 			runes[j] >= 'a' && runes[j] <= 'z' || runes[j] >= 'A' && runes[j] <= 'Z')
 	}
 	return !isWord(i-1) || !isWord(i+1)
+}
+
+func hasPrefixAt(runes []rune, at int, prefix string) bool {
+	return strings.HasPrefix(string(runes[at:min(len(runes), at+len(prefix))]), prefix)
 }
 
 func indexRune(runes []rune, r rune, from int) int {

@@ -509,7 +509,8 @@ Markdown, which the pane writes back to the Doc:
 
 - In **edit** mode, the default for a Doc you own, each paragraph the agent changed is replaced in the
   Doc, keeping its heading or list style. Formatting inside a rewritten paragraph comes from the
-  Markdown: bold, italics and links are kept, anything Markdown can't hold is lost. Paragraphs the
+  Markdown: bold, italics and links are kept, and underline too, which the artifact marks as
+  `<u>…</u>` since Drive's export drops it; anything else Markdown can't hold is lost. Paragraphs the
   agent didn't touch, and other people's comments and suggestions, are left alone.
 - In **propose** mode, the default for someone else's Doc, the Doc's text is left alone: each change is
   posted as a comment on the old text, "Proposed: …", for the Doc's owner to make. Google's API can't

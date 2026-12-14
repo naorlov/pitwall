@@ -122,7 +122,7 @@ func Open(c *Client, dir, address string, now time.Time) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	text, err := c.Export(id)
+	text, err := exportWithUnderlines(c, id)
 	if err != nil {
 		return "", err
 	}
@@ -186,6 +186,15 @@ func Sync(c *Client, file string, now time.Time, tell func(request string)) erro
 	return err
 }
 
+func exportWithUnderlines(c *Client, id string) (string, error) {
+	doc, err := c.Document(id)
+	if err != nil {
+		return "", err
+	}
+	text, err := c.Export(id)
+	return withUnderlines(text, doc), err
+}
+
 func syncLoaded(c *Client, file string, docState *DocState, ours, base string, now time.Time, tell func(string)) error {
 	if ours == base || docState.Mode == ModePropose && ours == docState.SyncedText {
 		revision, err := c.RevisionID(docState.ID)
@@ -204,6 +213,7 @@ func syncLoaded(c *Client, file string, docState *DocState, ours, base string, n
 	if err != nil {
 		return err
 	}
+	theirs = withUnderlines(theirs, doc)
 	if doc.RevisionID != docState.Revision {
 		if info, err := c.FileInfo(docState.ID); err == nil {
 			docState.LastEditor, docState.Title = info.LastModifyingUser.DisplayName, info.Name
@@ -219,12 +229,13 @@ func syncLoaded(c *Client, file string, docState *DocState, ours, base string, n
 			if err := c.BatchUpdate(docState.ID, doc.RevisionID, requests); err != nil {
 				return err
 			}
+			if doc, err = c.Document(docState.ID); err != nil {
+				return err
+			}
 			if theirs, err = c.Export(docState.ID); err != nil {
 				return err
 			}
-			if doc.RevisionID, err = c.RevisionID(docState.ID); err != nil {
-				return err
-			}
+			theirs = withUnderlines(theirs, doc)
 		}
 		tellConflicts(docState, file, conflicts, tell)
 		for _, proposal := range docState.Proposals {

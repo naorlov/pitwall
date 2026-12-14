@@ -22,6 +22,8 @@ type fakeGoogle struct {
 	owned    bool
 	editor   string
 	comments []Comment
+	// underlinedWords are words the Doc underlines wherever they are.
+	underlinedWords []string
 	// beforeWrite runs at the start of each batchUpdate, as someone else editing in between.
 	beforeWrite func(*fakeGoogle)
 	refreshes   int
@@ -123,7 +125,7 @@ func (g *fakeGoogle) document() map[string]any {
 	at := 1
 	for i, paragraph := range g.paragraphs() {
 		element := map[string]any{"startIndex": at, "endIndex": at + len(paragraph) + 1, "paragraph": map[string]any{
-			"elements":       []map[string]any{{"textRun": map[string]any{"content": paragraph + "\n"}}},
+			"elements":       g.runs(paragraph + "\n"),
 			"paragraphStyle": map[string]any{"namedStyleType": namedStyle(g.headings[i])},
 		}}
 		if g.bullets[i] {
@@ -133,6 +135,26 @@ func (g *fakeGoogle) document() map[string]any {
 		at += len(paragraph) + 1
 	}
 	return map[string]any{"title": "Notes", "revisionId": g.revisionID(), "body": map[string]any{"content": content}}
+}
+
+func (g *fakeGoogle) runs(text string) []map[string]any {
+	var runs []map[string]any
+	for text != "" {
+		at, word := len(text), ""
+		for _, w := range g.underlinedWords {
+			if i := strings.Index(text, w); i >= 0 && i < at {
+				at, word = i, w
+			}
+		}
+		if at > 0 {
+			runs = append(runs, map[string]any{"textRun": map[string]any{"content": text[:at]}})
+		}
+		if word != "" {
+			runs = append(runs, map[string]any{"textRun": map[string]any{"content": word, "textStyle": map[string]any{"underline": true}}})
+		}
+		text = text[at+len(word):]
+	}
+	return runs
 }
 
 func (g *fakeGoogle) revisionID() string { return fmt.Sprintf("rev%d", g.revision) }

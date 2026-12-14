@@ -184,6 +184,8 @@ type Paragraph struct {
 	Text       string
 	Heading    int
 	Bullet     bool
+	// UnderlinedRuns are the paragraph's underlined runs of text that aren't links, in order, adjacent runs joined.
+	UnderlinedRuns []string
 }
 
 type Document struct {
@@ -202,7 +204,11 @@ type documentJSON struct {
 			Paragraph  *struct {
 				Elements []struct {
 					TextRun *struct {
-						Content string `json:"content"`
+						Content   string `json:"content"`
+						TextStyle struct {
+							Underline bool      `json:"underline"`
+							Link      *struct{} `json:"link"`
+						} `json:"textStyle"`
 					} `json:"textRun"`
 				} `json:"elements"`
 				ParagraphStyle struct {
@@ -225,14 +231,25 @@ func (c *Client) Document(id string) (Document, error) {
 			continue
 		}
 		var text strings.Builder
+		var underlined []string
+		wasUnderlined := false
 		for _, run := range element.Paragraph.Elements {
-			if run.TextRun != nil {
-				text.WriteString(run.TextRun.Content)
+			if run.TextRun == nil {
+				continue
 			}
+			text.WriteString(run.TextRun.Content)
+			underline := run.TextRun.TextStyle.Underline && run.TextRun.TextStyle.Link == nil
+			if underline && wasUnderlined {
+				underlined[len(underlined)-1] += run.TextRun.Content
+			} else if underline {
+				underlined = append(underlined, run.TextRun.Content)
+			}
+			wasUnderlined = underline
 		}
 		doc.Paragraphs = append(doc.Paragraphs, Paragraph{
 			Start: element.StartIndex, End: element.EndIndex, Text: strings.TrimSuffix(text.String(), "\n"),
 			Heading: headingLevel(element.Paragraph.ParagraphStyle.NamedStyleType), Bullet: element.Paragraph.Bullet != nil,
+			UnderlinedRuns: underlined,
 		})
 	}
 	return doc, nil
