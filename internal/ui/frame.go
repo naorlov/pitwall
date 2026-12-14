@@ -1281,16 +1281,16 @@ func (m *Model) footerKeys(f *frame) []string {
 	case f.planDraftShown:
 		keys = []string{"Enter edits", "Ctrl+A ready", m.focusListKey(f) + " plans"}
 	case f.roundsShown:
-		keys = []string{"↑↓ pick", "type to comment", "Shift+←→ fold", "Ctrl+D back to the plan"}
+		keys = []string{"↑↓ pick", "type to comment", "←→ fold", "Ctrl+D back to the plan"}
 	case m.thoughtsShownFor != "":
 		keys = []string{"Ctrl+R select", "Ctrl+G back to the plan", m.focusListKey(f) + " plans"}
 		if f.selecting {
 			keys[0] = "↑↓ pick"
 		}
 	case m.tab == "Replies" && f.selecting:
-		keys = []string{"↑↓ pick", "Ctrl+Y dismiss or bring back", "Shift+←→ fold", "type to comment"}
+		keys = []string{"↑↓ pick", "Ctrl+Y dismiss or bring back", "←→ fold", "type to comment"}
 	case f.document != nil && f.selecting:
-		third, fourth := "Shift+←→ fold", "type to comment"
+		third, fourth := "←→ fold", "type to comment"
 		if f.planUnderReview && f.shownPlanFile == f.planFile {
 			third = "Ctrl+A build"
 		}
