@@ -290,8 +290,11 @@ func TestAClaudeWaitingForAKeyIsShownOnTopUnderWaitingOnYouAndOnItsTab(t *testin
 	p.OpenWithClaude("sleep 30")
 	p.SetClaudeStatus("waiting")
 	text := p.WaitFor(contains("Claude waits for a key"))
-	if !strings.Contains(text, "WAITING ON YOU") || !strings.Contains(p.Rows()[0], "Claude ·1") {
+	if !strings.Contains(text, "WAITING ON YOU") || !strings.Contains(p.Rows()[0], "Claude ●") {
 		t.Fatalf("not shown under Waiting on you and on the tab:\n%s", text)
+	}
+	if attr := p.AttrOf(0, "●"); attr != Pair(WaitingColor)|Bold {
+		t.Errorf("the tab's dot is drawn %v", attr)
 	}
 	p.SetClaudeStatus("busy")
 	if text := p.WaitFor(func(text string) bool { return !strings.Contains(text, "Claude waits") }); strings.Contains(text, "WAITING ON YOU") {

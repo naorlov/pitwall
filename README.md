@@ -637,8 +637,11 @@ for the end-of-turn check and for waking an idle session with a request.
   times a step from when it first sees it current and keeps the times in `times` in the session's folder. When `/clear` or
   `/resume` moves the running Claude Code to another session, the viewer shows that session's
   status instead. It gives its pane the session's title, the one Claude Code generates or
-  `/rename` sets, and its footer says whether Claude is working, waiting on a dialog such as a
-  permission prompt, or idle, so a line you queued during a long turn doesn't look lost. It
+  `/rename` sets. A dot after the Claude tab's name says whether Claude is working (yellow), waiting
+  on a dialog such as a permission prompt (magenta), or idle (dim), so a line you queued during a long
+  turn doesn't look lost; a pane following a Claude elsewhere, with no Claude tab, says it in the
+  footer. How long ago the status changed, such as `3m ago`, ends the tabs' line, before the rate
+  limits, and gives way first when the line has no room. It
   scrolls with the mouse wheel and PgUp/PgDn. A line you type is appended
   to `inbox` in the session's folder. It is typed in a rounded box titled with where Enter sends it, `Claude`,
   `Command`, `Comment on @N` or `Answer: …`, and its first column says what kind of text it is: `❯`

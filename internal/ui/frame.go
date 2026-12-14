@@ -159,15 +159,17 @@ type shownLink struct {
 // the selection up to the tabs, with how many things wait in it; and where each tab is, for a click.
 // Tabs that don't fit in width are cut off around the current one, a ◀ or ▶ marking the side; a
 // click on it goes to the tab next beyond it.
-func tabBar(tabs []string, current string, waiting map[string]int, focused bool, width int, agentName string) (HeaderRow, []tabSpan) {
+func tabBar(tabs []string, current string, waiting map[string]int, focused bool, width int, agentName, agentState string) (HeaderRow, []tabSpan) {
 	labels := make([]string, len(tabs))
+	dot, dotAttr := agentStateDot(agentState)
 	for i, tab := range tabs {
 		labels[i] = tab
 		// The tab of the agent the pane started is named after it.
 		if tab == "Claude" {
-			labels[i] = agentName
+			labels[i] = agentName + dot
 		}
-		if waiting[tab] > 0 {
+		// A waiting agent's dot already says so.
+		if waiting[tab] > 0 && !(tab == "Claude" && agentState == agents.StateWaiting) {
 			labels[i] += " ·" + strconv.Itoa(waiting[tab])
 		}
 	}
@@ -218,6 +220,10 @@ func tabBar(tabs []string, current string, waiting map[string]int, focused bool,
 		} else {
 			segments = append(segments, Segment{labels[i], attr})
 		}
+		if last := segments[len(segments)-1]; tabs[i] == "Claude" && dot != "" {
+			before, after, _ := strings.Cut(last.Text, dot)
+			segments = append(segments[:len(segments)-1], Segment{before, last.Attr}, Segment{dot, dotAttr}, Segment{after, last.Attr})
+		}
 		spans = append(spans, tabSpan{column, column + DisplayWidth(labels[i]), tabs[i]})
 		column += DisplayWidth(labels[i])
 	}
@@ -227,6 +233,18 @@ func tabBar(tabs []string, current string, waiting map[string]int, focused bool,
 		spans = append(spans, tabSpan{end - 1, end, tabs[last+1]})
 	}
 	return segments, spans
+}
+
+func agentStateDot(state string) (string, Attr) {
+	switch state {
+	case agents.StateBusy:
+		return " ●", Pair(CurrentColor)
+	case agents.StateWaiting:
+		return " ●", Pair(WaitingColor) | Bold
+	case agents.StateIdle:
+		return " ●", Dim
+	}
+	return "", 0
 }
 
 const (
@@ -849,7 +867,7 @@ func (m *Model) render() {
 			waitingIn["Plan"] += plans.OpenQuestionCount(string(text))
 		}
 	}
-	tabs, spans := tabBar(shownTabs(tab, &f, m.claude != nil), tab, waitingIn, m.tabsFocused, width, m.agent.AgentName())
+	tabs, spans := tabBar(shownTabs(tab, &f, m.claude != nil), tab, waitingIn, m.tabsFocused, width, m.agent.AgentName(), m.agent.State())
 	f.tabSpans = spans
 	// The tabs, then the pause's line and the plan's or the changes', under one rule.
 	var headerLineRows []HeaderRow
@@ -908,7 +926,7 @@ func (m *Model) render() {
 	m.followedCaret = caret
 	m.scrollToSelection = false
 
-	footer := ""
+	footer, statusAge := "", ""
 	if f.document == nil {
 		footer = "waiting for " + m.path
 		if m.sessionID() == agents.KimiPendingSessionID {
@@ -918,10 +936,11 @@ func (m *Model) render() {
 			footer = trustWords(agentName)
 		}
 		if !m.statusMtime.IsZero() {
-			footer = "updated " + FormatAge(m.now().Sub(m.statusMtime).Seconds()) + " ago"
+			footer, statusAge = "", FormatAge(m.now().Sub(m.statusMtime).Seconds())+" ago"
 		}
 	}
-	if words, ok := agents.StateWords[m.agent.State()]; ok {
+	// With no tab of its own to put its dot on, the agent's state stays in words.
+	if words, ok := agents.StateWords[m.agent.State()]; ok && m.claude == nil {
 		footer += " · " + agentName + " is " + words
 	}
 	if len(f.queued) > 0 {
@@ -1022,7 +1041,16 @@ func (m *Model) render() {
 			}
 		}
 	}
-	if m.projectOnTabsLine(tab) {
+	projectOnTabsLine := m.projectOnTabsLine(tab)
+	// The age gives way to the project when both don't fit.
+	if project := m.projectLabel(); statusAge != "" && (!projectOnTabsLine || project == "" ||
+		tabsWidth+2+DisplayWidth(project)+2+DisplayWidth(statusAge) <= tabsRight) {
+		if x := tabsRight - DisplayWidth(statusAge); x >= tabsWidth+2 {
+			screen.AddStr(0, x, statusAge, Dim)
+			tabsRight = x - 2
+		}
+	}
+	if projectOnTabsLine {
 		drawProject(screen, 0, tabsWidth, tabsRight, m.projectLabel())
 	} else if m.projectPlace == "footer" {
 		drawProject(screen, height-1, footerWidth, footerRight, m.projectLabel())

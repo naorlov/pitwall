@@ -2,6 +2,7 @@ package ui
 
 import (
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -17,14 +18,14 @@ func (p *testPane) writeProjectNamedFrom(namedFrom string) {
 	}
 }
 
-func TestTheProjectShowsAtTheEndOfTheTabsLineBeforeTheRateLimits(t *testing.T) {
+func TestTheProjectAndStatusAgeEndTheTabsLineBeforeTheRateLimits(t *testing.T) {
 	p := newParallelTestPane(t)
 	p.WriteSteps(2, "")
 	p.writeProjectNamedFrom("https://user@github.com/team/app.git")
 	p.Open()
 	p.Resize(100, testHeight)
 	top := strings.Split(p.WaitFor(contains("github:team/app")), "\n")[0]
-	if !strings.HasSuffix(strings.TrimRight(top, " "), "github:team/app") {
+	if !regexp.MustCompile(`github:team/app  \ds ago$`).MatchString(strings.TrimRight(top, " ")) {
 		t.Fatalf("tabs line %q", top)
 	}
 	if attr := p.AttrOf(0, "github:team/app"); attr != Dim {
@@ -34,8 +35,15 @@ func TestTheProjectShowsAtTheEndOfTheTabsLineBeforeTheRateLimits(t *testing.T) {
 	now := time.Now()
 	p.writeRateLimits(now, 42, now.Add(2*time.Hour+50*time.Minute), 20, now.Add(84*time.Hour))
 	top = strings.Split(p.WaitFor(contains("42%/2h10m@5h")), "\n")[0]
-	if !strings.HasSuffix(strings.TrimRight(top, " "), "github:team/app  42%/2h10m@5h") {
+	if !regexp.MustCompile(`github:team/app  \ds ago  42%/2h10m@5h$`).MatchString(strings.TrimRight(top, " ")) {
 		t.Fatalf("with the rate limits %q", top)
+	}
+
+	// The age gives way first.
+	p.Resize(78, testHeight)
+	top = p.Rows()[0]
+	if strings.Contains(top, " ago") || !strings.Contains(top, "team/app") || !strings.Contains(top, "42%/2h10m@5h") {
+		t.Fatalf("tabs line without room for the age %q", top)
 	}
 
 	// Too narrow for both: the project goes, the tabs and the rate limits stay.

@@ -235,7 +235,7 @@ Below the status is the bottom area, fixed to the foot of the pane:
 
 1. Requests that name no item on screen, if any, under a dotted rule.
 2. A rule, the input line (`❯`), wrapped as you type, and another rule.
-3. The footer: how long ago the status changed, whether Claude is working, waiting on a dialog or idle, and a hint. The hint depends on what is open: the answer box's keys, "not updating while the input has @", or "Tab answers · @N names an item".
+3. The footer: whether Claude is working, waiting on a dialog or idle, only when the pane has no Claude tab to put its dot on, and a hint. The hint depends on what is open: the answer box's keys, "not updating while the input has @", or "Tab answers · @N names an item".
 
 ### The answer box
 
@@ -260,7 +260,7 @@ With selection on (Ctrl+R, `/select`, or `PITWALL_SELECTION=on`), the `Model` ke
 
 ### Tabs
 
-`tabBar()` draws the top line, the tabs `shownTabs()` gives: Status, Replies, Plan, Changes, Later and Claude, with Replies only once the session has a reply or while it is shown, and Claude only for a Claude the pane started. It returns where each tab sits so a click on row 0 can open it; `Draw()` takes a `HeaderRow` as a list of `Segment`s, each with its own attributes. Which tab is shown is the `Model`'s `tab`; Ctrl+T steps from the one shown to the next, Ctrl+Shift+T to the one before. A rule follows the header in every tab.
+`tabBar()` draws the top line, the tabs `shownTabs()` gives: Status, Replies, Plan, Changes, Later and Claude, with Replies only once the session has a reply or while it is shown, and Claude only for a Claude the pane started, its name followed by a dot coloured by the agent's state. How long ago the status changed ends the line, before the rate limits. It returns where each tab sits so a click on row 0 can open it; `Draw()` takes a `HeaderRow` as a list of `Segment`s, each with its own attributes. Which tab is shown is the `Model`'s `tab`; Ctrl+T steps from the one shown to the next, Ctrl+Shift+T to the one before. A rule follows the header in every tab.
 
 ### Replies
 
