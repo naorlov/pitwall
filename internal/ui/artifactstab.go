@@ -56,6 +56,9 @@ func (m *Model) readArtifactFiles(f *frame) {
 		markArtifactReviewed(m.artifactLookedAt)
 	}
 	m.artifactLookedAt = lookingAt
+	if m.gdocWatcher != nil {
+		m.gdocWatcher.SetWatched(artifacts.Dir(m.path), lookingAt)
+	}
 	if m.artifactVersionsBackFile != lookingAt {
 		m.artifactVersionsBackFile, m.artifactVersionsBack = lookingAt, 0
 	}
@@ -149,6 +152,7 @@ func (m *Model) artifactHeaderParts(f *frame) []string {
 	if artifacts.IsArchived(f.shownPlanFile) {
 		parts = append(parts, "Archived")
 	}
+	parts = append(parts, gdocHeaderParts(f.shownPlanFile, m.now())...)
 	if f.planChanges != nil && len(f.planChanges.Changes) > 0 {
 		since := " since you last reviewed"
 		if m.artifactVersionsBack > 0 {

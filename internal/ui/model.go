@@ -15,6 +15,7 @@ import (
 	"pitwall/internal/agents"
 	"pitwall/internal/changes"
 	"pitwall/internal/childterm"
+	"pitwall/internal/gdoc"
 	"pitwall/internal/ratelimits"
 	"pitwall/internal/state"
 	"pitwall/internal/statesync"
@@ -85,6 +86,9 @@ type Model struct {
 	statusFileText string
 	// OSC 52 writes waiting to go to the terminal.
 	pendingClipboardWrites []string
+	// The project's Google Docs, kept synced off the render loop, and a Doc's address /gdoc was given to open.
+	gdocWatcher     *gdoc.Watcher
+	pendingGdocOpen string
 	// How the state dir's last sync went, as read when its file was last written then.
 	lastSync      statesync.LastSync
 	lastSyncMtime time.Time
@@ -340,6 +344,7 @@ func (m *Model) openSession(path string) {
 }
 
 func (m *Model) Init() tea.Cmd {
+	m.startGdocWatcher()
 	m.render()
 	return tea.Batch(tick(), m.scheduleUpdateCheck(firstUpdateCheckDelay))
 }
@@ -406,6 +411,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.render()
 			return m, cmd
 		}
+	case gdocOpenedMsg:
+		m.gdocOpened(msg)
 	case builtMsg:
 		m.update.running = false
 		if msg.errorLines == nil {
@@ -425,7 +432,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.pendingBuild {
 		m.pendingBuild, build = false, rebuild
 	}
-	return m, tea.Batch(m.bell(), m.nameTerminalTab(), build, m.writeClipboard())
+	var openGdoc tea.Cmd
+	if m.pendingGdocOpen != "" {
+		openGdoc, m.pendingGdocOpen = m.openGdoc(m.pendingGdocOpen), ""
+	}
+	return m, tea.Batch(m.bell(), m.nameTerminalTab(), build, m.writeClipboard(), openGdoc)
 }
 
 // TerminalHungUp is whether the terminal on stdin has hung up, its other end closed; a read would

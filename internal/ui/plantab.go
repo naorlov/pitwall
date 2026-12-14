@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"pitwall/internal/artifacts"
+	"pitwall/internal/gdoc"
 	"pitwall/internal/later"
 	"pitwall/internal/plans"
 )
@@ -111,6 +112,8 @@ func planListMarkAndName(f *frame, file string) (string, string) {
 		return "▾", "Archived: " + strconv.Itoa(len(f.archivedArtifactFiles))
 	case file == archivedArtifactsEntry:
 		return "▸", "Archived: " + strconv.Itoa(len(f.archivedArtifactFiles))
+	case slices.Contains(f.artifactFiles, file) && gdoc.IsDoc(file):
+		return "G", artifacts.Title(file)
 	case slices.Contains(f.artifactFiles, file):
 		return "◆", artifacts.Title(file)
 	case slices.Contains(f.archivedArtifactFiles, file):

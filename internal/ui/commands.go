@@ -57,6 +57,8 @@ type CommandContext struct {
 	HiddenRepoCount int
 	// The scope the Changes tab shows.
 	ChangesScope string
+	// The artifact shown is a Google Doc's.
+	GdocShown bool
 }
 
 // SlashCommands are the slash commands that apply now, with what each does.
@@ -118,6 +120,13 @@ func SlashCommands(c CommandContext) []Command {
 	}
 	if c.ArtifactPicked {
 		found = append(found, Command{"/archive", "Archive the artifact picked, or bring an archived one back; Ctrl+X in the list"})
+	}
+	if c.GdocShown {
+		found = append(found, Command{"/gdoc", "Read the Doc shown again now; or open another: /gdoc <its address>"},
+			Command{"/gdoc-mode", "Write the agent's edits into the Doc, or post them on it as proposals: /gdoc-mode propose"},
+			Command{"/gdoc-comments", "Show the comments left on the Doc"})
+	} else {
+		found = append(found, Command{"/gdoc", "Open a Google Doc as an artifact, to work on with " + agent + ": /gdoc <its address>"})
 	}
 	if c.ChangesShown {
 		found = append(found, Command{"/scope", "Show the changes since review, the uncommitted ones, the commits or the branch: /scope branch"},
@@ -405,6 +414,9 @@ func CommandArguments(c CommandContext, command string) (arguments []Command, ne
 		next = string(changes.Scopes[(slices.Index(changes.Scopes, changes.Scope(c.ChangesScope))+1)%len(changes.Scopes)])
 	case "/agent claude", "/agent kimi":
 		add("--resume", "Take up the directory's last session", false)
+	case "/gdoc-mode":
+		add("edit", "Write the agent's edits into the Doc", false)
+		add("propose", "Post each edit as a comment on the Doc, for its owner to make", false)
 	}
 	return arguments, next
 }

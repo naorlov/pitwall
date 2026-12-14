@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"pitwall/internal/changes"
+	"pitwall/internal/gdoc"
 	"pitwall/internal/later"
 	"pitwall/internal/plans"
 	"pitwall/internal/ratelimits"
@@ -868,6 +869,14 @@ func (m *Model) run(command string) {
 		m.toggleReplyDismissed()
 	case "/archive":
 		m.toggleArtifactArchived()
+	case "/gdoc":
+		m.rereadOrOpenGdoc(note)
+	case "/gdoc-mode":
+		if err := gdoc.SetMode(m.gdocShown(), note); err != nil {
+			m.textBox = &TextBox{"Couldn't change the Doc's mode", []string{err.Error()}}
+		}
+	case "/gdoc-comments":
+		m.showGdocComments()
 	case "/cd", "/rename":
 		m.typeToClaude(typed)
 	case "/sessions":

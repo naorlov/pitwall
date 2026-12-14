@@ -141,6 +141,7 @@ follows the session whose status was written last.
                 too, as /base, /source, /scope branch exact|default and Ctrl+R in their menu do:
                 --default first goes back to the defaults, --exact compares the two ends and
                 --fork from where the source forked, and --swap, last, swaps base and source
+  gdoc login    sign in to Google, through your own Google Cloud project's OAuth client, for /gdoc
   -h, --help    show this`
 
 func main() {
@@ -257,6 +258,10 @@ func run(args []string) int {
 		}
 	case "range":
 		return rangeCommand(args[1:])
+	case "gdoc":
+		if code, ok := gdocCommand(args[1:]); ok {
+			return code
+		}
 	default:
 		if strings.HasPrefix(args[0], "-") {
 			fmt.Fprintf(os.Stderr, "pitwall: unknown option %s\n\n%s\n", args[0], usage)

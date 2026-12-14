@@ -100,7 +100,9 @@ its boxes in the pane. A comment on one of its lines arrives as `@artifact-comme
 `@N` and the line: answer it by editing the artifact, or with a question under Waiting on you, then add
 `<n>` on a line of its own to `<name>.answered` beside it; the pane hands you that artifact's comments
 one at a time, as it does a plan's. Once the work an artifact tracks is over, archive it by moving it to
-the `archive/` directory beside it.
+the `archive/` directory beside it. An artifact named `gdoc-…` is a Google Doc other people read: the pane writes your edits to it into
+the Doc, or posts them there as proposals, so edit only what a comment asks for, and leave its `.gdoc` and
+`.gdoc-base` files be.
 
 Comments on a plan or an artifact go to the session that wrote it, which `<name>.owner` beside it
 names; pitwall keeps that file, so leave it be. Once that session has ended, a comment on its plan or

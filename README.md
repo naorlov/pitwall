@@ -501,6 +501,49 @@ ticks every box among them, or unticks them all when all are ticked. Ctrl+X in t
 `/archive`, moves the artifact picked to `archive/`, listed under an Archived row at the end of the list;
 Ctrl+X on it brings it back.
 
+### Google Docs
+
+`/gdoc <the Doc's address>` opens a Google Doc as an artifact, `artifacts/gdoc-<title>.md`, marked `G`
+in the list. You comment on its lines as on any artifact, and the agent answers by editing the
+Markdown, which the pane writes back to the Doc:
+
+- In **edit** mode, the default for a Doc you own, each paragraph the agent changed is replaced in the
+  Doc, keeping its heading or list style. Formatting inside a rewritten paragraph comes from the
+  Markdown: bold, italics and links are kept, anything Markdown can't hold is lost. Paragraphs the
+  agent didn't touch, and other people's comments and suggestions, are left alone.
+- In **propose** mode, the default for someone else's Doc, the Doc's text is left alone: each change is
+  posted as a comment on the old text, "Proposed: …", for the Doc's owner to make. Google's API can't
+  create suggestions. `/gdoc-mode edit` or `/gdoc-mode propose` switches; switching to edit writes the
+  pending proposals and resolves their comments.
+
+Other people's edits come into the artifact as new versions, marked as the agent's are. The pane reads
+the Doc's revision every 5 seconds while it shows the Doc and every minute otherwise; `/gdoc` alone reads
+it at once. When someone else changed a paragraph the agent changed too, the pane writes nothing for it
+and hands the agent both versions to resolve. The line above the Doc says its mode, who edited it last,
+the proposals pending and what went wrong at the last look; `/gdoc-comments` shows the comments left on
+the Doc, which aren't handed to the agent. Tables, drawings and smart chips show as plain text, and a
+line of a table can't be written back.
+
+Beside the artifact, `<name>.gdoc` keeps the Doc's id, revision, mode and comments, and `<name>.gdoc-base`
+the Markdown as last read. The sign-in is kept in `~/.config/pitwall/google.json`, mode 0600, outside the
+state dir that `pitwall sync` shares.
+
+Pitwall signs in through an OAuth client of your own Google Cloud project. To make one, once:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project.
+2. Under *APIs & Services → Library*, enable the **Google Docs API** and the **Google Drive API**.
+3. Under *Google Auth Platform → Branding*, fill in the app's name and your email, and choose **External**
+   for the audience.
+4. Under *Audience*, press **Publish app** so that it is **In production**. Don't send it for
+   verification. Left *In testing*, the sign-in would expire every 7 days.
+5. Under *Clients*, create a client of type **Desktop app**, and keep its client ID and secret.
+
+Then run `pitwall gdoc login`. It asks for the ID and secret the first time, and prints an address to
+sign in at. Google warns that the app isn't verified: choose *Advanced*, then go on to it. The browser
+comes back to `127.0.0.1:47615`, where `pitwall gdoc login` waits. Over SSH, forward that port first with
+`ssh -L 47615:127.0.0.1:47615 <host>`, or paste the address of the page that won't load into
+`pitwall gdoc login`.
+
 ## Requests during a turn, and a pause
 
 With the `pitwall-inbox` plugin, a request typed while the agent works reaches it with the result

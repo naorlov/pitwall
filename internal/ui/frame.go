@@ -16,6 +16,7 @@ import (
 	"pitwall/internal/agents"
 	"pitwall/internal/artifacts"
 	"pitwall/internal/changes"
+	"pitwall/internal/gdoc"
 	"pitwall/internal/handover"
 	"pitwall/internal/later"
 	"pitwall/internal/plans"
@@ -960,7 +961,7 @@ func (m *Model) render() {
 		HasReplies: len(f.replies) > 0, NotDismissedReplyCount: waitingIn["Replies"],
 		PauseState: pauseState, NotifyLevel: m.notifyLevel, UsageView: m.usageView, UsagePlace: m.usagePlace, ProjectPlace: m.projectPlace, AgentName: agentName, Offer: f.offer != nil,
 		HasStartedAgent: m.claude != nil, ClaudeShown: tab == "Claude", TrustAsked: m.trustAsked, CanSwitchAgent: m.claude != nil && m.StartAgent != nil, FileShown: f.shownFile != nil, HiddenRepoCount: f.hiddenRepoCount,
-		FoldableDocumentShown: f.document != nil && m.tab != "Later" && !f.planDraftShown, ChangesScope: string(m.changesScope),
+		FoldableDocumentShown: f.document != nil && m.tab != "Later" && !f.planDraftShown, ChangesScope: string(m.changesScope), GdocShown: tab == "Artifacts" && f.artifactShown && gdoc.IsDoc(f.shownPlanFile),
 	}
 	if m.revisionPicker != nil {
 		f.commands = m.revisionPicker.matching(m.line.Draft)
