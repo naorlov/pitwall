@@ -93,7 +93,8 @@ then an `@N` followed by the plan line it is about, cut to its first sentence wh
 by editing that plan, or with a question. Ask either under Waiting on you, or
 as a `- [ ]` item in the plan's `## Open questions` section, ticked `- [x]` once settled; the pane
 counts the unticked ones. Change the plan for that one comment only, then, even if you only asked, add
-`<n>` on a line of its own at the end of `<name>.answered`, beside the plan. The pane
+`<n>` on a line of its own at the end of `<name>.answered`, beside the plan: the comment's number from
+`@plan-comment <name> <n>:`, not the `@N` of its line, or the pane waits for the mark forever. The pane
 hands you the comments one at a time, across all plans, in the order they were written, the next only
 once the last is marked, and keeps each plan as it was at each mark, to show the user what each comment
 changed. Don't implement a plan until a request says it is approved: the pane has
@@ -110,7 +111,8 @@ since the user last looked, and keeps every version. Keep it current as the work
 place, rather than describing the changes in the chat; read it before each edit, since the user ticks
 its boxes in the pane. A comment on one of its lines arrives as `@artifact-comment <name> <n>:`, then an
 `@N` and the line: answer it by editing the artifact, or with a question under Waiting on you, then add
-`<n>` on a line of its own to `<name>.answered` beside it; the pane hands you that artifact's comments
+`<n>` on a line of its own to `<name>.answered` beside it, the comment's number from
+`@artifact-comment <name> <n>:`, not the `@N` of its line; the pane hands you that artifact's comments
 one at a time, as it does a plan's. Once the work an artifact tracks is over, archive it by moving it to
 the `archive/` directory beside it. An artifact named `gdoc-…` is a Google Doc other people read: the pane writes your edits to it into
 the Doc, or posts them there as proposals, so edit only what a comment asks for, and leave its `.gdoc` and
