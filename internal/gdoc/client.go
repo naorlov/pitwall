@@ -294,8 +294,13 @@ func headingLevel(namedStyle string) int {
 	if level, ok := strings.CutPrefix(namedStyle, "HEADING_"); ok && len(level) == 1 && level[0] >= '1' && level[0] <= '6' {
 		return int(level[0] - '0')
 	}
-	if namedStyle == "TITLE" {
+	// Drive's Markdown export writes a title as # and a subtitle as ##, so a line left at that level keeps
+	// its style rather than becoming a heading.
+	switch namedStyle {
+	case "TITLE":
 		return 1
+	case "SUBTITLE":
+		return 2
 	}
 	return 0
 }

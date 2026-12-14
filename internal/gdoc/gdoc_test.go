@@ -285,3 +285,9 @@ func TestADocsIDIsFoundInItsAddress(t *testing.T) {
 		t.Error("example.com has an id")
 	}
 }
+
+func TestARewrittenTitleOrSubtitleLineKeepsItsStyle(t *testing.T) {
+	if headingLevel("TITLE") != 1 || headingLevel("SUBTITLE") != 2 || headingLevel("NORMAL_TEXT") != 0 {
+		t.Errorf("TITLE %d, SUBTITLE %d, NORMAL_TEXT %d", headingLevel("TITLE"), headingLevel("SUBTITLE"), headingLevel("NORMAL_TEXT"))
+	}
+}
