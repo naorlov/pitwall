@@ -1069,7 +1069,7 @@ func (m *Model) render() {
 	if f.fileListCoversBody || f.planListCoversBody || tab == "Claude" {
 		drawnBody = nil
 	}
-	options := DrawOptions{ColourCounts: tab == "Changes", ListWidth: f.left, LinkPieces: &pieces, KeepToReadingColumn: tab != "Changes"}
+	options := DrawOptions{ColourCounts: tab == "Changes", ListWidth: f.left, LinkPieces: &pieces, KeepToReadingColumn: tab != "Changes" && !f.widgetGrid}
 	if tab == "Changes" && m.changesScope == changes.ScopeCommits && m.openedChange == nil {
 		options.UniquePrefixLengths = m.graph.UniquePrefixLengths
 	}

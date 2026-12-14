@@ -184,8 +184,9 @@ func widgetGridRows(found []widgets.Widget, states map[string]widgets.State, sel
 		var drawn [][]widgetLine
 		height, left := 0, 0
 		for i, w := range line {
-			boxWidth := width / columns
-			if w.Wide || i == columns-1 {
+			// The boxes of a row share its width, so a row short of boxes still fills it.
+			boxWidth := width / len(line)
+			if i == len(line)-1 {
 				boxWidth = width - left
 			}
 			box := widgetBoxLines(w, states[w.Name], w.Name == selected, boxWidth, now)

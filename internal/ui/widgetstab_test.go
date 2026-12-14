@@ -75,3 +75,22 @@ func TestAStepMarkedWithAWidgetShowsItsOutputUnderIt(t *testing.T) {
 		t.Errorf("no progress under the step:\n%s", text)
 	}
 }
+
+func TestWidgetBoxesFillAWidePaneWithTheirRightBordersShowing(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(1, "")
+	p.writeWidget("copy", "#widget size wide\n#widget progress (\\d+)%\necho 'copying 42%'\n")
+	p.writeWidget("disk", "echo disk\n")
+	p.Open()
+	p.Resize(160, 30)
+	p.Press("M-w")
+	text := p.WaitFor(contains("copying 42%", "disk"))
+	for _, line := range strings.Split(text, "\n") {
+		if strings.Contains(line, "─ copy ") && !strings.HasSuffix(strings.TrimRight(line, " "), "42% ┐") {
+			t.Errorf("the wide box is cut short: %q", line)
+		}
+		if strings.Contains(line, "│ disk") && !strings.HasSuffix(strings.TrimRight(line, " "), "│") {
+			t.Errorf("the box doesn't fill its row: %q", line)
+		}
+	}
+}
