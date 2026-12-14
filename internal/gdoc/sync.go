@@ -259,6 +259,12 @@ func addTabArtifacts(dir string, docState DocState, doc Document, existing []str
 		if owner != "" {
 			state.SetOwner(ownerFile(file), owner)
 		}
+		if existing != nil {
+			// A tab added to a Doc already open is reviewed as empty, so all its lines show as new.
+			if err := os.WriteFile(strings.TrimSuffix(file, ".md")+".reviewed", nil, 0o644); err != nil {
+				return files, err
+			}
+		}
 		files = append(files, file)
 	}
 	return files, nil

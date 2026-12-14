@@ -443,3 +443,16 @@ func TestAnArtifactFromBeforeTabsIsArchivedOnceTheDocHasSeveral(t *testing.T) {
 		t.Errorf("artifacts %q, the old one still there: %v", names, fileExists(file))
 	}
 }
+
+func TestATabAddedToAnOpenDocShowsAllItsLinesAsNotYetReviewed(t *testing.T) {
+	g, c, _, files := openTabbedDoc(t)
+	g.edit(func(g *fakeGoogle) { g.more = append(g.more, ptr(newFakeTab("t.3", "Later", 0, "Some day"))) })
+	syncOrFail(t, c, files[0], nil)
+	added := filepath.Join(filepath.Dir(files[0]), "gdoc-team-notes--later.reviewed")
+	if reviewed, err := os.ReadFile(added); err != nil || len(reviewed) != 0 {
+		t.Errorf("the added tab's reviewed text: %q, %v", reviewed, err)
+	}
+	if fileExists(strings.TrimSuffix(files[0], ".md") + ".reviewed") {
+		t.Error("a tab the Doc already had was marked reviewed")
+	}
+}
