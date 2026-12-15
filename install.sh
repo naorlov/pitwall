@@ -9,7 +9,7 @@
 # PITWALL_CLONE_DIR sets the install folder, and PITWALL_VERSION a release other than the latest.
 set -e
 
-releases=${PITWALL_RELEASES:-https://github.com/naorlov/pitwall/releases}
+releases=${PITWALL_RELEASES_URL:-https://github.com/naorlov/pitwall/releases}
 
 say() { printf '%s\n' "$*"; }
 fail() {

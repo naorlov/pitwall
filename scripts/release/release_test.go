@@ -56,7 +56,7 @@ func TestCheckVersionWantsAHigherVersion(t *testing.T) {
 	}
 }
 
-func TestCheckVersionWantsTheFirstReleaseNumberedAsAgreed(t *testing.T) {
+func TestCheckVersionWantsTheFirstReleaseToBe0_4_27(t *testing.T) {
 	if err := CheckVersion(Version{0, 4, 27}, Version{}, nil); err != nil {
 		t.Error(err)
 	}

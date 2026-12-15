@@ -1018,7 +1018,7 @@ tasks in [`Taskfile.yml`](Taskfile.yml), which run on Linux and macOS alike:
 | `task release:notes` | drafts `dist/notes.md` from the commits since the last tag, grouped by their area, to edit |
 | `task release -- 0.4.28` | checks the checkout, the version and the notes, tests and builds, then tags and pushes the tag, which CI publishes |
 | `task release:watch` | follows the release's run in CI, and prints its URL once it's out |
-| `task release:check -- 0.4.28` | installs the published release as a user would, and checks it and the tap's formula |
+| `task release:install-check -- 0.4.28` | installs the published release as a user would, and checks it and the tap's formula |
 | `task release:manual -- 0.4.28` | does what CI does, from this machine, when CI can't run; `--untested macos` or `linux` releases without the other platform's tests, and the notes say so |
 
 A version must be higher than the last tag, and a minor bump when a commit since then starts

@@ -34,7 +34,7 @@ func doctorCommand(args []string) error {
 		fmt.Printf("missing  %-8s %s; install it with: %s\n", tool.command, tool.why, install)
 	}
 	if _, err := exec.LookPath("podman"); err != nil {
-		fmt.Println("optional podman   release:check installs in a container with it, and in a temp HOME without")
+		fmt.Println("optional podman   release:install-check installs in a container with it, and in a temp HOME without")
 	}
 	if missing > 0 {
 		return fmt.Errorf("%d tools missing", missing)

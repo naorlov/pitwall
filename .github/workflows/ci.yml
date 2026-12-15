@@ -72,7 +72,7 @@ jobs:
           path: dist
       - name: install.sh and setup from a blank home
         run: |
-          podman run --rm --init -v "$PWD:/src:ro,Z" -e PITWALL_RELEASES=file:///src/dist/releases ${{ matrix.image }} sh -c '
+          podman run --rm --init -v "$PWD:/src:ro,Z" -e PITWALL_RELEASES_URL=file:///src/dist/releases ${{ matrix.image }} sh -c '
             set -e
             command -v curl >/dev/null || { command -v dnf >/dev/null && dnf -yq install curl; } || { apt-get update -qq && apt-get install -qqy curl; }
             sh /src/install.sh
@@ -98,13 +98,13 @@ jobs:
         run: podman run --rm --init --platform linux/arm64 -v "$PWD:/src:Z" -w /src docker.io/library/golang:1.26 go test ./...
       - name: install.sh from a blank home under qemu
         run: |
-          podman run --rm --init --platform linux/arm64 -v "$PWD:/src:ro,Z" -e PITWALL_RELEASES=file:///src/dist/releases docker.io/library/debian:stable-slim sh -c '
+          podman run --rm --init --platform linux/arm64 -v "$PWD:/src:ro,Z" -e PITWALL_RELEASES_URL=file:///src/dist/releases docker.io/library/debian:stable-slim sh -c '
             set -e
             apt-get update -qq && apt-get install -qqy curl
             sh /src/install.sh
             ~/.local/share/pitwall/build/pitwall --version'
 
-  arch:
+  aur:
     needs: linux
     runs-on: [self-hosted, linux, trusted]
     timeout-minutes: 20
@@ -171,7 +171,7 @@ jobs:
           # PATH leaves out /usr/local/bin, so nothing is linked outside the temp home.
           home=$(mktemp -d)
           mkdir -p "$home/.local/bin"
-          export HOME=$home PATH="$home/.local/bin:/usr/bin:/bin" PITWALL_RELEASES="file://$PWD/dist/releases"
+          export HOME=$home PATH="$home/.local/bin:/usr/bin:/bin" PITWALL_RELEASES_URL="file://$PWD/dist/releases"
           sh install.sh
           "$home/.local/share/pitwall/build/pitwall" --version
           sh install.sh --uninstall --yes

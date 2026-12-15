@@ -54,7 +54,7 @@ def publish(releases: Path, version: str, latest: bool = True, files: dict[str, 
 
 def run_install(home: Path, releases: Path, *args: str, **env: str) -> subprocess.CompletedProcess:
     environment = {
-        "HOME": str(home), "PATH": f"{home / 'bin'}:/usr/bin:/bin", "PITWALL_RELEASES": f"file://{releases}", **env,
+        "HOME": str(home), "PATH": f"{home / 'bin'}:/usr/bin:/bin", "PITWALL_RELEASES_URL": f"file://{releases}", **env,
     }
     (home / "bin").mkdir(parents=True, exist_ok=True)
     return subprocess.run(["sh", str(REPO / "install.sh"), *args], env=environment, capture_output=True, text=True)

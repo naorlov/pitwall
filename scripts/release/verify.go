@@ -44,7 +44,7 @@ func verifyCommand(args []string) error {
 			fmt.Printf("v%s: rebuilt byte for byte, and its tests pass\n", v)
 		}
 		if *mark {
-			if err := markRelease(v, err); err != nil {
+			if err := recordManualReleaseCheck(v, err); err != nil {
 				return err
 			}
 		}
@@ -116,7 +116,7 @@ func verifyRelease(version string) error {
 	return runIn(tree, "task", "test")
 }
 
-func markRelease(version string, failure error) error {
+func recordManualReleaseCheck(version string, failure error) error {
 	if failure != nil {
 		body := fmt.Sprintf("CI checked the manual release v%s and it failed:\n\n```\n%v\n```\n\nThe release is left as published.", version, failure)
 		return runIn("", "gh", "issue", "create", "--title", fmt.Sprintf("Manual release v%s failed CI's check", version), "--body", body)
@@ -143,7 +143,7 @@ func runIn(dir, name string, args ...string) error {
 	return command.Run()
 }
 
-// installCheckCommand is `task release:check`: it downloads a published release as a user would,
+// installCheckCommand is `task release:install-check`: it downloads a published release as a user would,
 // checks it against checksums.txt, installs it with install.sh from a blank home, and checks the tap's
 // formula points at it. It only reads what was published.
 func installCheckCommand(args []string) error {
@@ -219,7 +219,7 @@ http*) curl -fsSL "$PITWALL_INSTALLER" | sh ;;
 *) sh "$PITWALL_INSTALLER" ;;
 esac
 "$HOME/.local/share/pitwall/build/pitwall" --version`
-	env := []string{"PITWALL_INSTALLER=" + installer, "PITWALL_RELEASES=" + base, "PITWALL_VERSION=" + version}
+	env := []string{"PITWALL_INSTALLER=" + installer, "PITWALL_RELEASES_URL=" + base, "PITWALL_VERSION=" + version}
 	local := strings.HasPrefix(installer, "/") || strings.HasPrefix(base, "file://")
 	if _, err := exec.LookPath("podman"); err == nil && !local {
 		fmt.Println("Installing in a podman container, from a blank home.")

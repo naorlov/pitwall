@@ -310,7 +310,7 @@ func npmPackageDirs(out string) []string {
 }
 
 // fixtureCommand lays a built release out as GitHub serves releases, under out, so install.sh can
-// install it with PITWALL_RELEASES=file://<out> where no release is published, as in CI.
+// install it with PITWALL_RELEASES_URL=file://<out> where no release is published, as in CI.
 func fixtureCommand(args []string) error {
 	flags := flag.NewFlagSet("fixture", flag.ExitOnError)
 	version := flags.String("version", "", "the release's version")

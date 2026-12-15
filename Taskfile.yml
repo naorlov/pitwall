@@ -42,8 +42,8 @@ tasks:
         gh run watch "$run" --exit-status
         gh release view --json url --jq .url
 
-  release:check:
-    desc: 'install a published release as a user would and check it: task release:check -- 0.4.28'
+  release:install-check:
+    desc: 'install a published release as a user would and check it: task release:install-check -- 0.4.28'
     cmds:
       - '{{.RELEASE}} install-check {{.CLI_ARGS}}'
 
