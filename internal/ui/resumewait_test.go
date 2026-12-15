@@ -12,7 +12,7 @@ import (
 )
 
 func (p *testPane) writeResumeWait(resetsAt time.Time) {
-	p.Write(state.SessionFile(p.StatusFile(), resume.FileName), fmt.Sprintf(`{"window":"5h","resets_at":%q,"typed":0}`, resetsAt.Format(time.RFC3339Nano)))
+	p.Write(state.SessionFile(p.StatusFile(), resume.FileName), fmt.Sprintf(`{"window":"5h","resets_at":%q,"request_bytes_at_stop":0}`, resetsAt.Format(time.RFC3339Nano)))
 }
 
 func TestASessionWaitingOnItsUsageLimitSaysWhenItResumesAndThenResumes(t *testing.T) {

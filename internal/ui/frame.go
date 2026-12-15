@@ -908,7 +908,7 @@ func (m *Model) render() {
 		os.Rename(m.pauseFile(), state.SessionFile(m.path, "paused"))
 	}
 	pauseState := m.pauseState()
-	resumeWait, waitingOnLimit := m.checkResumeWait(agentName)
+	resumeWait, waitingOnLimit := m.queueResumeWhenDue(agentName)
 	waitingIn := map[string]int{"Status": len(f.openQuestions), "Replies": len(replies.NotDismissedNewestFirst(f.replies, f.dismissedQuestions)), "Changes": changeRequests}
 	if m.claudeWaiting() {
 		waitingIn["Claude"] = 1
@@ -1014,7 +1014,7 @@ func (m *Model) render() {
 		ArtifactsShown:          tab == "Artifacts", HasArtifacts: f.hasArtifacts(), ArchivablePicked: tab == "Artifacts" && (fileExists(m.currentPlanEntry()) || strings.HasPrefix(m.currentPlanEntry(), gdocEntryPrefix)) || tab == "Plan" && plans.CanArchive(m.path, m.currentPlanEntry()),
 		HasThoughts: f.hasThoughts, LaterShown: tab == "Later", IdeaAtCaret: f.caretIdeaFile != "", RepliesShown: tab == "Replies",
 		HasReplies: len(f.replies) > 0, NotDismissedReplyCount: waitingIn["Replies"],
-		PauseState: pauseState, ResumeOffered: waitingOnLimit && !resumeWait.Off, NotifyLevel: m.notifyLevel, UsageView: m.usageView, UsagePlace: m.usagePlace, ProjectPlace: m.projectPlace, AgentName: agentName, Offer: f.offer != nil,
+		PauseState: pauseState, WaitingToAutoResume: waitingOnLimit && !resumeWait.Off, NotifyLevel: m.notifyLevel, UsageView: m.usageView, UsagePlace: m.usagePlace, ProjectPlace: m.projectPlace, AgentName: agentName, Offer: f.offer != nil,
 		HasStartedAgent: m.claude != nil, ClaudeShown: tab == "Claude", TrustAsked: m.trustAsked, CanSwitchAgent: m.claude != nil && m.StartAgent != nil, FileShown: f.shownFile != nil, HiddenRepoCount: f.hiddenRepoCount,
 		FoldableDocumentShown: f.document != nil && m.tab != "Later" && !f.planDraftShown, TickedItemsShown: len(f.tickedItems) > 0, WidgetGridShown: f.widgetGrid && len(f.widgetBoxes) > 0, ChangesScope: string(m.changesScope), GdocShown: tab == "Artifacts" && f.artifactShown && gdoc.IsDoc(f.shownPlanFile),
 	}

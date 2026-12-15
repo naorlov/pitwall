@@ -37,9 +37,9 @@ func markWaitingOnLimit(s *status.Status, wait resume.Wait) {
 	}
 }
 
-// checkResumeWait queues the request that resumes the session once its wait is over, and notifies when
+// queueResumeWhenDue queues the request that resumes the session once its wait is over, and notifies when
 // the wait starts and when it ends in a request.
-func (m *Model) checkResumeWait(agentName string) (resume.Wait, bool) {
+func (m *Model) queueResumeWhenDue(agentName string) (resume.Wait, bool) {
 	wait, waiting := resume.Read(m.path)
 	notify := func(message string) {
 		if m.notifyLevel != "off" {
