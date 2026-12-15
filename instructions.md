@@ -182,6 +182,8 @@ repo the idea is about. Name it
 `<YYYY-MM-DD-HHMMSS>.md`, and write the idea as its first line and any details under it, as plain text.
 Never edit or overwrite a file already there.
 
+To update, repair or uninstall pitwall itself, run `pitwall help maintenance` and follow what it says.
+
 In Claude Code, your session id is `$CLAUDE_CODE_SESSION_ID`. Requests reach you through the
 pitwall-inbox plugin, `pitwall inbox-wait` or the pitwall-gate hook. Without the plugin, keep
 `~/.claude/bin/pitwall inbox-wait <session id>` running with Bash `run_in_background` to be woken

@@ -48,7 +48,11 @@ var asideKinds = []Kind{Clone, Release, Homebrew, AUR, NPM}
 
 // asideDir is where an install at dir is moved aside to.
 func asideDir(dir string, kind Kind) string {
-	return fmt.Sprintf("%s.%s-%s", dir, kind, time.Now().Format("20060102-150405"))
+	aside := fmt.Sprintf("%s.%s-%s", dir, kind, time.Now().Format("20060102-150405"))
+	for n := 2; exists(aside); n++ {
+		aside = fmt.Sprintf("%s.%s-%s-%d", dir, kind, time.Now().Format("20060102-150405"), n)
+	}
+	return aside
 }
 
 // AsideDirs are the installs moved aside from dir, which the next update or an uninstall removes.

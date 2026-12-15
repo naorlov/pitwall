@@ -184,9 +184,9 @@ var homeFixtures = map[string]map[string]string{
 		".claude/CLAUDE.md":     "# Mine\n\n## Live session status\n\nWhen the user asks…\n",
 	},
 	"agents' files of their own": {
-		".kimi-code/config.toml": "default_model = \"kimi\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\nbase_url = \"https://api.kimi.ai/coding/v1\"",
-		".kimi-code/AGENTS.md":   "# Kimi rules\n\n\n",
-		".pi/agent/AGENTS.md":    "# pi rules\n<!-- pitwall -->\nold copy\n<!-- /pitwall -->\nafter\n",
+		".kimi-code/config.toml":  "default_model = \"kimi\"\n\n[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\nbase_url = \"https://api.kimi.ai/coding/v1\"",
+		".kimi-code/AGENTS.md":    "# Kimi rules\n\n\n",
+		".pi/agent/AGENTS.md":     "# pi rules\n<!-- pitwall -->\nold copy\n<!-- /pitwall -->\nafter\n",
 		".pi/agent/settings.json": `{"theme": "dark"}`,
 	},
 	"links to another clone": {

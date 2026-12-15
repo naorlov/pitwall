@@ -17,6 +17,8 @@ type Record struct {
 	Install Install  `json:"install"`
 	Parts   []string `json:"parts"`
 	Undo    Undo     `json:"undo"`
+	// HooksDeclined is a user who took the hooks out and said not to put them back.
+	HooksDeclined bool `json:"hooks_declined,omitempty"`
 }
 
 // Undo is what setup changed from scratch, kept from the first setup that changed it, for uninstall.
@@ -95,4 +97,12 @@ func writeRecord(record *Record) error {
 		return err
 	}
 	return os.WriteFile(RecordPath(), append(data, '\n'), 0o644)
+}
+
+// DeclineHooks notes that the user wants the hooks they took out left out, so pitwall stops asking.
+func DeclineHooks() {
+	if record := ReadRecord(); record != nil {
+		record.HooksDeclined = true
+		writeRecord(record)
+	}
 }

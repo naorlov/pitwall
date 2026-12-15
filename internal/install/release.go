@@ -187,6 +187,7 @@ func checksumOf(url, name string) (string, error) {
 
 // unpack unpacks the gzipped tarball into dir, taking only folders and files that stay inside it.
 func unpack(tarball io.Reader, dir string) error {
+	os.MkdirAll(filepath.Dir(dir), 0o755)
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		return err
 	}

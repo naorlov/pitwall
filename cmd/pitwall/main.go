@@ -4,7 +4,6 @@ package main
 import (
 	"bytes"
 	"cmp"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -25,7 +24,9 @@ import (
 	"pitwall/internal/artifacts"
 	"pitwall/internal/childterm"
 	"pitwall/internal/hooks"
+	"pitwall/internal/install"
 	"pitwall/internal/later"
+	"pitwall/internal/layout"
 	"pitwall/internal/plans"
 	"pitwall/internal/projects"
 	"pitwall/internal/ratelimits"
@@ -56,7 +57,13 @@ func (t lineFeedAsIndWriter) Write(p []byte) (int, error) {
 const usage = `usage: pitwall [<session id> | --resume [<session id>]]
        pitwall claude|kimi|pi [--resume [<session id>]]
        pitwall sessions [--all] [--json]
-       pitwall update
+       pitwall --version | version [--json]
+       pitwall setup [--dry-run] [--json]
+       pitwall update [--yes] [--dry-run] [--json]
+       pitwall switch release|homebrew|aur|npm|source [--yes] [--dry-run] [--json]
+       pitwall uninstall [--keep-binary] [--purge] [--yes] [--dry-run] [--json]
+       pitwall doctor [--fix] [--yes] [--json]
+       pitwall help maintenance
        pitwall gate [--agent claude|kimi|pi]
        pitwall start [--agent claude|kimi|pi]
        pitwall statusline [-- <command>]
@@ -94,7 +101,22 @@ neither on the PATH, it follows the session whose status was written last.
                 or the one named
   sessions      print the working directory's past sessions, newest first, to resume: tab-separated,
                 or in columns on a terminal, or as JSON; --all adds those whose agent's record isn't here
-  update        pull the clone and install again; open panes take the new code with /update
+  version       print the version, or the commit of a source build; with --json, also the install
+                kind (clone, release, homebrew, aur, npm) and path, the state dir's layout and the
+                latest release
+  setup         point Claude Code's hooks, status line, CLAUDE.md import and plugins, Kimi Code's
+                and pi's config, and the links in ~/.claude/bin and on the PATH at this install
+  update        update the install its own kind's way: a clone pulls and installs again, a release
+                or npm install takes the latest release, Homebrew's runs brew upgrade; then set it
+                up again. Open panes take the new code with /update
+  switch        move the install to another kind: install the new one beside it, set it up, check
+                it answers, then move the old one aside, or on failure point everything back
+  uninstall     undo what setup did, copying each config file into a backup folder first, and
+                remove the install; --keep-binary leaves it for a package manager to remove,
+                --purge removes the state dir too
+  doctor        check the install and say how to fix each problem; --fix sets it up again
+  help maintenance
+                the rules for an agent asked to update or repair pitwall
   gate          the Stop, PreToolUse and PostToolUse hook
   start         the SessionStart hook
   statusline    Claude Code's status line command: keeps the rate limits it is given for the pane,
@@ -188,9 +210,27 @@ func run(args []string) int {
 	case "-h", "--help":
 		fmt.Println(usage)
 		return 0
-	case "update":
+	case "--version":
 		if len(args) == 1 {
-			return update()
+			fmt.Println(install.VersionString())
+			return 0
+		}
+	case "version":
+		return versionCommand(args[1:])
+	case "setup":
+		return setupCommand(args[1:])
+	case "uninstall":
+		return uninstallCommand(args[1:])
+	case "update":
+		return update(args[1:])
+	case "switch":
+		return switchCommand(args[1:])
+	case "doctor":
+		return doctorCommand(args[1:])
+	case "help":
+		if len(args) == 2 && args[1] == "maintenance" {
+			fmt.Println(maintenanceHelp)
+			return 0
 		}
 	case "gate":
 		agent, ok := agents.ByName(agentName(args))
@@ -198,8 +238,17 @@ func run(args []string) int {
 			fmt.Fprintf(os.Stderr, "pitwall gate: no agent named %q\n", agentName(args))
 			return 2
 		}
+		// A state dir a newer pitwall laid out is left alone: the agent works on, unwatched.
+		if layout.ReadOnlyMessage() != "" {
+			io.Copy(io.Discard, os.Stdin)
+			return 0
+		}
 		return hooks.Gate(agent, os.Stdin, os.Stdout, os.Stderr)
 	case "start":
+		if layout.ReadOnlyMessage() != "" {
+			io.Copy(io.Discard, os.Stdin)
+			return 0
+		}
 		return hooks.Start(agentName(args), os.Stdin, os.Stdout)
 	case "statusline":
 		if len(args) == 1 || args[1] == "--" {
@@ -290,6 +339,16 @@ func run(args []string) int {
 // in the directory that session last worked in. The agent is the one named, or with none Claude Code,
 // or Kimi Code when only it is on the PATH.
 func view(sessionID, agent, resumeSessionID string) int {
+	if message := layout.ReadOnlyMessage(); message != "" {
+		fmt.Fprintln(os.Stderr, message)
+		return 1
+	}
+	if code, stop := checkSetup(); stop {
+		return code
+	}
+	if _, err := layout.MigrateWhenSafe(state.Dir(), layout.Known, projects.RunningPanesAndSessions); err != nil {
+		fmt.Fprintln(os.Stderr, "pitwall:", err)
+	}
 	child, adoptedPath, adoptedAgentName, err := adoptedAgent()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "pitwall:", err)
@@ -371,25 +430,6 @@ func view(sessionID, agent, resumeSessionID string) int {
 		fmt.Fprintln(os.Stderr, "pitwall: restart:", err)
 		return 1
 	}
-	return 0
-}
-
-// update runs install.sh from the clone the binary was built in, which pulls it and builds it again.
-func update() int {
-	clone := ui.CloneDir()
-	if clone == "" {
-		fmt.Fprintln(os.Stderr, "pitwall update: this binary was not built in a clone of pitwall")
-		return 1
-	}
-	if err := selfupdate.Install(clone, os.Stdin, os.Stdout, os.Stderr); err != nil {
-		var exitError *exec.ExitError
-		if errors.As(err, &exitError) {
-			return exitError.ExitCode()
-		}
-		fmt.Fprintln(os.Stderr, "pitwall update:", err)
-		return 1
-	}
-	fmt.Println("Panes already open run the new code after /update.")
 	return 0
 }
 
