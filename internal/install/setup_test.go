@@ -189,6 +189,15 @@ var homeFixtures = map[string]map[string]string{
 		".pi/agent/AGENTS.md":     "# pi rules\n<!-- pitwall -->\nold copy\n<!-- /pitwall -->\nafter\n",
 		".pi/agent/settings.json": `{"theme": "dark"}`,
 	},
+	"pi with its own Kimi base URL and providers": {
+		".kimi-code/config.toml":  "[providers.\"managed:kimi-code\"]\nbase_url = \"https://api.kimi.ai/coding/v1\"\n",
+		".pi/agent/models.json":   `{"providers": {"kimi-coding": {"baseUrl": "https://example.test/v1"}, "fake": {"api": "openai-completions"}}}`,
+		".pi/agent/settings.json": `{"defaultProvider": "anthropic", "theme": "dark"}`,
+	},
+	"pi with other providers but no Kimi base URL": {
+		".kimi-code/config.toml": "[providers.\"managed:kimi-code\"]\nbase_url = \"https://api.kimi.ai/coding/v1\"\n",
+		".pi/agent/models.json":  `{"providers": {"fake": {"api": "openai-completions"}}}`,
+	},
 	"links to another clone": {
 		".kimi-code/AGENTS.md": "->/elsewhere/status-pane/instructions.md",
 		".pi/agent/AGENTS.md":  "->/elsewhere/pitwall/instructions.md",
