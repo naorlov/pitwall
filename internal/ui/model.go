@@ -388,6 +388,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.render()
 		return m, tea.Batch(tick(), m.bell(), m.nameTerminalTab(), m.writeClipboard())
 	case tea.KeyPressMsg:
+		msg = tea.KeyPressMsg(shortcutOnEnglishKey(uv.Key(msg)))
 		if m.keysGoToClaude() && !m.paneKeepsKey(msg.String()) {
 			m.claude.SendKey(uv.KeyPressEvent(msg))
 		} else {
@@ -524,6 +525,8 @@ func (m *Model) View() tea.View {
 	endView()
 	view.AltScreen = true
 	view.MouseMode = tea.MouseModeCellMotion
+	// So that a terminal that can tells which English key a Ctrl or Alt shortcut was pressed on in another layout.
+	view.KeyboardEnhancements.ReportAlternateKeys = true
 	view.WindowTitle = m.title
 	if m.frame.cursorShown {
 		view.Cursor = tea.NewCursor(m.frame.screen.CursorX, m.frame.screen.CursorY)

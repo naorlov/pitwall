@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 	uv "github.com/charmbracelet/ultraviolet"
@@ -73,4 +74,33 @@ func decodeTyping(text string) ([]tea.Msg, error) {
 		}
 	}
 	return msgs, nil
+}
+
+// englishKeyOfCyrillic is the key of the English (US) layout on the same place as each letter of the Russian and
+// Ukrainian layouts, for terminals that don't report it themselves.
+var englishKeyOfCyrillic = map[rune]rune{
+	'й': 'q', 'ц': 'w', 'у': 'e', 'к': 'r', 'е': 't', 'н': 'y', 'г': 'u', 'ш': 'i', 'щ': 'o', 'з': 'p', 'х': '[', 'ъ': ']', 'ї': ']',
+	'ф': 'a', 'ы': 's', 'і': 's', 'в': 'd', 'а': 'f', 'п': 'g', 'р': 'h', 'о': 'j', 'л': 'k', 'д': 'l', 'ж': ';', 'э': '\'', 'є': '\'',
+	'я': 'z', 'ч': 'x', 'с': 'c', 'м': 'v', 'и': 'b', 'т': 'n', 'ь': 'm', 'б': ',', 'ю': '.', 'ё': '`',
+}
+
+// shortcutOnEnglishKey turns a Ctrl or Alt shortcut typed in a layout that isn't Latin, such as Ctrl+е
+// in the Russian one, into the shortcut on the same key of the English (US) layout, Ctrl+T, as the
+// pane's shortcuts and the agent's are named. Keys without Ctrl or Alt are returned unchanged.
+func shortcutOnEnglishKey(key uv.Key) uv.Key {
+	if key.Mod&(uv.ModCtrl|uv.ModAlt) == 0 || key.Code <= unicode.MaxASCII {
+		return key
+	}
+	english := key.BaseCode
+	if english == 0 || english > unicode.MaxASCII {
+		english = englishKeyOfCyrillic[unicode.ToLower(key.Code)]
+	}
+	if english == 0 {
+		return key
+	}
+	if unicode.IsUpper(key.Code) {
+		key.Mod |= uv.ModShift
+	}
+	key.Code, key.BaseCode, key.ShiftedCode, key.Text = english, 0, 0, ""
+	return key
 }

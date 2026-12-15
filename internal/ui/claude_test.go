@@ -380,3 +380,18 @@ func TestTheClaudeTabsBorderShowsTheDirectoryClaudeLastWorkedIn(t *testing.T) {
 	p.Append(transcript, `{"type": "user", "cwd": "/work/app/sub"}`+"\n")
 	p.WaitFor(contains("╭─ /work/app/sub ─"))
 }
+
+func TestCtrlKAndCtrlCInTheRussianLayoutReachThePaneAndClaude(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(1, "")
+	typed := filepath.Join(p.scratchDir, "typed")
+	p.OpenWithClaude(typingRecorder(typed))
+	p.SetClaudeStatus("idle")
+	p.Type("/claude")
+	p.Press("Enter")
+	// Ctrl+л and Ctrl+с, as the kitty keyboard protocol sends them without the English key.
+	p.Type("\x1b[1083;5u")
+	p.WaitFor(contains("Ctrl+K gives them back"))
+	p.Type("\x1b[1089;5u")
+	waitForFile(t, typed, "\x03")
+}
