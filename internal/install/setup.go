@@ -42,6 +42,9 @@ var claudeHooks = []struct{ event, matcher, command string }{
 	{"PreToolUse", "", gateCommand},
 	{"PostToolUse", "Write|Edit", gateCommand},
 	{"SessionStart", "", startCommand},
+	// Since 0.4.27: a turn ended on an API error, for resuming once a usage limit resets. No matcher:
+	// Claude Code doesn't document which error type a usage limit ends a turn with.
+	{"StopFailure", "", gateCommand},
 }
 
 // Options say how setup, uninstall and the commands around them run.

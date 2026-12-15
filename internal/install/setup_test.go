@@ -70,7 +70,7 @@ func runInstallScript(t *testing.T, install Install) string {
 	start := strings.Index(text, "if [ -d \"$dir/.git\" ]")
 	end := strings.Index(text, "(cd \"$dir\" && go build -o build/pitwall ./cmd/pitwall)\n")
 	text = text[:start] + text[end+len("(cd \"$dir\" && go build -o build/pitwall ./cmd/pitwall)\n"):]
-	command := exec.Command("sh", "-c", text)
+	command := exec.Command("sh", "-c", text+"\npython3 - <<'EOF'"+addNewerHooksScript+"EOF\n")
 	command.Env = append(os.Environ(), "PITWALL_CLONE_DIR="+install.Dir)
 	output, err := command.CombinedOutput()
 	if err != nil {
@@ -78,6 +78,19 @@ func runInstallScript(t *testing.T, install Install) string {
 	}
 	return string(output)
 }
+
+// addNewerHooksScript adds to settings.json the hooks setup gained after install.sh 0.4.27, as
+// that script adds its own.
+const addNewerHooksScript = `
+import json
+from pathlib import Path
+path = Path.home() / ".claude" / "settings.json"
+settings = json.loads(path.read_text())
+groups = settings.setdefault("hooks", {}).setdefault("StopFailure", [])
+if not any(hook.get("command") == "~/.claude/bin/pitwall gate" for group in groups for hook in group.get("hooks", [])):
+    groups.append({"hooks": [{"type": "command", "command": "~/.claude/bin/pitwall gate"}]})
+path.write_text(json.dumps(settings, indent=2) + "\n")
+`
 
 type entry struct {
 	mode fs.FileMode

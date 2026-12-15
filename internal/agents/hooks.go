@@ -29,6 +29,10 @@ type HookInput struct {
 	ToolInput      json.RawMessage `json:"tool_input"`
 	ToolOutput     json.RawMessage `json:"tool_output"`
 	Cwd            string          `json:"cwd"`
+	// The error type a StopFailure hook ends the turn with, such as rate_limit.
+	Error string `json:"error"`
+	// The text a StopFailure turn ended with, such as Claude Code's usage-limit message.
+	LastAssistantMessage string `json:"last_assistant_message"`
 	// Set when a Claude Code subagent made the tool call.
 	AgentID string `json:"agent_id"`
 }

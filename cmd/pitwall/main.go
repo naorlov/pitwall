@@ -30,6 +30,7 @@ import (
 	"pitwall/internal/plans"
 	"pitwall/internal/projects"
 	"pitwall/internal/ratelimits"
+	"pitwall/internal/resume"
 	"pitwall/internal/selfupdate"
 	"pitwall/internal/state"
 	"pitwall/internal/statesync"
@@ -253,6 +254,14 @@ func run(args []string) int {
 	case "statusline":
 		if len(args) == 1 || args[1] == "--" {
 			return statusLine(args[min(len(args), 2):], os.Stdin, os.Stdout, os.Stderr)
+		}
+	case "resume-fire":
+		if len(args) == 2 {
+			if path := state.StatusFile(args[1]); state.Exists(path) {
+				resume.Fire(path, time.Now())
+			}
+			resume.RemoveFiredTimer(args[1])
+			return 0
 		}
 	case "inbox-wait":
 		if len(args) == 2 {

@@ -18,6 +18,7 @@ import (
 	"pitwall/internal/artifacts"
 	"pitwall/internal/handover"
 	"pitwall/internal/plans"
+	"pitwall/internal/resume"
 	"pitwall/internal/state"
 	"pitwall/internal/status"
 )
@@ -49,6 +50,12 @@ func Gate(agent agents.Agent, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	path := state.StatusFile(input.SessionID)
 	if input.SessionID == "" || !state.Exists(path) {
+		return 0
+	}
+	if input.HookEventName == "Stop" || input.HookEventName == "StopFailure" {
+		armResumeOnLimit(input, path, time.Now())
+	}
+	if input.HookEventName == "StopFailure" {
 		return 0
 	}
 	switch {
@@ -89,6 +96,18 @@ func Gate(agent agents.Agent, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 	return 0
+}
+
+// armResumeOnLimit has the session resume once the usage limit it stopped on resets: Claude Code ends
+// the turn on a rate_limit error or the limit's message, its transcript's last entry is that error, or a window is used up.
+func armResumeOnLimit(input agents.HookInput, path string, now time.Time) {
+	stoppedOnLimit := input.Error == "rate_limit" || resume.IsLimitMessage(input.LastAssistantMessage) || resume.StoppedOnLimit(input.TranscriptPath)
+	if input.HookEventName == "StopFailure" && !stoppedOnLimit {
+		return
+	}
+	if window, ok := resume.ExhaustedWindow(path, stoppedOnLimit, now); ok {
+		resume.Arm(path, window)
+	}
 }
 
 // SubagentFileVariable names, in the environment of an agent started as a subagent, the steps file
