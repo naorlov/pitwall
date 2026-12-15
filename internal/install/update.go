@@ -201,7 +201,7 @@ func swapInPlace(current Install, options Options, report *Report, make func(dir
 func Switch(current Install, to Kind, options Options) (Report, error) {
 	var report Report
 	if current.Kind == to {
-		return report, fmt.Errorf("pitwall is a %s install already", to)
+		return report, fmt.Errorf("pitwall is installed as %s already", to)
 	}
 	if current.Kind == Clone {
 		if why := UnpushedWork(current.Dir); why != "" {

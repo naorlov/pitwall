@@ -156,7 +156,7 @@ func versionCommand(args []string) int {
 		printJSON(info)
 		return 0
 	}
-	fmt.Printf("pitwall %s, a %s install\n", info.Version, info.Install)
+	fmt.Printf("pitwall %s, installed as %s\n", info.Version, info.Install)
 	fmt.Printf("state dir layout %s\n", info.Layout)
 	if info.Latest != "" {
 		fmt.Printf("latest release %s\n", info.Latest)
@@ -349,7 +349,7 @@ func switchCommand(args []string) int {
 		if !set["--json"] {
 			printReport(plan, true)
 		}
-		if ok, err := confirm(fmt.Sprintf("Switch pitwall to a %s install?", rest[0]), false); !ok {
+		if ok, err := confirm(fmt.Sprintf("Switch pitwall to the %s install?", rest[0]), false); !ok {
 			return declined("switch", err, set["--json"], plan)
 		}
 	}
@@ -417,7 +417,7 @@ func printProblems(report doctorReport) {
 		printReport(report.Report, false)
 	}
 	if len(report.Problems) == 0 {
-		fmt.Printf("pitwall, a %s install, is set up.\n", report.Install)
+		fmt.Printf("pitwall, installed as %s, is set up.\n", report.Install)
 	}
 	for _, problem := range report.Problems {
 		fmt.Printf("%s: %s\n  fix: %s\n", problem.Check, problem.Problem, problem.Fix)

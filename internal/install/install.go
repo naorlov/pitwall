@@ -100,7 +100,7 @@ type Install struct {
 }
 
 // AURDir is where the AUR package puts pitwall's files.
-var AURDir = "/usr/share/pitwall"
+var AURDir = "/usr/lib/pitwall"
 
 // pacmanOwns says whether pacman owns path; true when there is no pacman to ask.
 var pacmanOwns = func(path string) bool {

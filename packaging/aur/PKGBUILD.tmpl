@@ -22,9 +22,9 @@ sha256sums_aarch64=('{{.Sum "linux" "arm64"}}')
 package() {
   # The release keeps the repo's layout, which pitwall's setup points the agents' config at, in
   # the folder pitwall knows as the AUR's, so `pitwall update` leaves pacman's files alone.
-  install -d "$pkgdir/usr/share/pitwall" "$pkgdir/usr/bin"
-  bsdtar -xf "$srcdir/pitwall-${pkgver}-${CARCH}.tar.gz" -C "$pkgdir/usr/share/pitwall"
-  ln -s /usr/share/pitwall/build/pitwall "$pkgdir/usr/bin/pitwall"
-  ln -s /usr/share/pitwall/bin/pitwall-inbox-wait "$pkgdir/usr/bin/pitwall-inbox-wait"
-  install -Dm644 "$pkgdir/usr/share/pitwall/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -d "$pkgdir/usr/lib/pitwall" "$pkgdir/usr/bin"
+  bsdtar -xf "$srcdir/pitwall-${pkgver}-${CARCH}.tar.gz" -C "$pkgdir/usr/lib/pitwall"
+  ln -s /usr/lib/pitwall/build/pitwall "$pkgdir/usr/bin/pitwall"
+  ln -s /usr/lib/pitwall/bin/pitwall-inbox-wait "$pkgdir/usr/bin/pitwall-inbox-wait"
+  install -Dm644 "$pkgdir/usr/lib/pitwall/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
