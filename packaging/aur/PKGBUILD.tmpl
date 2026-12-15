@@ -1,0 +1,30 @@
+# Maintainer: Nikita Orlov <me at naorlov dot dev>
+# Written by `go run ./scripts/release package` from packaging/aur/PKGBUILD.tmpl in naorlov/pitwall;
+# edit the template there, not this file.
+pkgname=pitwall-bin
+pkgver={{.Version}}
+pkgrel=1
+pkgdesc='Live plan pane beside a Claude Code, Kimi Code or pi session'
+arch=('x86_64' 'aarch64')
+url='https://github.com/naorlov/pitwall'
+license=('MIT')
+depends=('sh')
+provides=('pitwall')
+conflicts=('pitwall')
+install=pitwall-bin.install
+options=('!strip' '!debug')
+noextract=("pitwall-${pkgver}-x86_64.tar.gz" "pitwall-${pkgver}-aarch64.tar.gz")
+source_x86_64=("pitwall-${pkgver}-x86_64.tar.gz::https://github.com/naorlov/pitwall/releases/download/v${pkgver}/pitwall_${pkgver}_linux_amd64.tar.gz")
+source_aarch64=("pitwall-${pkgver}-aarch64.tar.gz::https://github.com/naorlov/pitwall/releases/download/v${pkgver}/pitwall_${pkgver}_linux_arm64.tar.gz")
+sha256sums_x86_64=('{{.Sum "linux" "amd64"}}')
+sha256sums_aarch64=('{{.Sum "linux" "arm64"}}')
+
+package() {
+  # The release keeps the repo's layout, which pitwall's setup points the agents' config at, in
+  # the folder pitwall knows as the AUR's, so `pitwall update` leaves pacman's files alone.
+  install -d "$pkgdir/usr/share/pitwall" "$pkgdir/usr/bin"
+  bsdtar -xf "$srcdir/pitwall-${pkgver}-${CARCH}.tar.gz" -C "$pkgdir/usr/share/pitwall"
+  ln -s /usr/share/pitwall/build/pitwall "$pkgdir/usr/bin/pitwall"
+  ln -s /usr/share/pitwall/bin/pitwall-inbox-wait "$pkgdir/usr/bin/pitwall-inbox-wait"
+  install -Dm644 "$pkgdir/usr/share/pitwall/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,53 @@
+# pitwall's tests, builds and releases, for go-task on Linux and macOS. What's more than running a
+# command is Go, in scripts/release, so it runs the same on either; CI runs these same tasks.
+version: '3'
+
+vars:
+  RELEASE: go run ./scripts/release
+
+tasks:
+  test:
+    desc: go vet, the Go tests, pi's extension's tests and the pytest suites, as CI runs them
+    cmds:
+      - go vet ./...
+      - go test ./...
+      - node --test pi/pitwall.test.ts
+      - uv run --no-project --with pytest --with pytest-xdist pytest tests -n auto
+
+  build:all:
+    desc: 'cross-build every target into dist/, packed, with checksums.txt; `-- 0.4.28` stamps a version'
+    cmds:
+      - '{{.RELEASE}} build {{.CLI_ARGS}}'
+
+  doctor:
+    desc: check the tools these tasks need are installed, and say how to install what's missing
+    cmds:
+      - '{{.RELEASE}} doctor'
+
+  release:notes:
+    desc: draft dist/notes.md from the commits since the last tag, grouped by area, to edit
+    cmds:
+      - '{{.RELEASE}} notes'
+
+  release:
+    desc: 'check, test and build, then tag and push the tag for CI to publish: task release -- 0.4.28'
+    cmds:
+      - '{{.RELEASE}} tag {{.CLI_ARGS}}'
+
+  release:watch:
+    desc: follow the release run in CI, and print the release's URL once it's out
+    cmds:
+      - |
+        run=$(gh run list --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+        gh run watch "$run" --exit-status
+        gh release view --json url --jq .url
+
+  release:check:
+    desc: 'install a published release as a user would and check it: task release:check -- 0.4.28'
+    cmds:
+      - '{{.RELEASE}} install-check {{.CLI_ARGS}}'
+
+  release:manual:
+    desc: 'release from this machine when CI cannot: task release:manual -- 0.4.28 [--untested macos|linux]'
+    cmds:
+      - '{{.RELEASE}} manual {{.CLI_ARGS}}'

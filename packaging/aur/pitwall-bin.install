@@ -1,0 +1,13 @@
+post_install() {
+  echo "Run pitwall once: it sets itself up for Claude Code, and for Kimi Code and pi when they are"
+  echo "installed. A package can't edit ~/.claude itself."
+}
+
+post_upgrade() {
+  echo "pitwall updates its setup itself the next time you run it."
+}
+
+pre_remove() {
+  echo "pitwall's hooks stay in ~/.claude unless you ran: pitwall uninstall --keep-binary"
+  echo "Reinstall the package, run that, and remove it again if you want them gone."
+}

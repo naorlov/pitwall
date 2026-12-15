@@ -1,0 +1,20 @@
+# aqua's registry entry for pitwall, which aqua.yaml names as a github_content registry; see the README.
+packages:
+  - type: github_release
+    repo_owner: naorlov
+    repo_name: pitwall
+    description: Live plan pane beside a Claude Code, Kimi Code or pi session
+    asset: pitwall_{{trimV .Version}}_{{.OS}}_{{.Arch}}.tar.gz
+    format: tar.gz
+    checksum:
+      type: github_release
+      asset: checksums.txt
+      algorithm: sha256
+    supported_envs:
+      - linux
+      - darwin
+    files:
+      - name: pitwall
+        src: build/pitwall
+      - name: pitwall-inbox-wait
+        src: bin/pitwall-inbox-wait

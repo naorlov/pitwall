@@ -1,0 +1,52 @@
+# Written by `go run ./scripts/release package` from packaging/homebrew/pitwall.rb.tmpl in
+# naorlov/pitwall; edit the template there, not this file.
+class Pitwall < Formula
+  desc "Live plan pane beside a Claude Code, Kimi Code or pi session"
+  homepage "https://github.com/naorlov/pitwall"
+  version "{{.Version}}"
+  license "MIT"
+
+  on_macos do
+    on_arm do
+      url "{{.URL "darwin" "arm64"}}"
+      sha256 "{{.Sum "darwin" "arm64"}}"
+    end
+    on_intel do
+      url "{{.URL "darwin" "amd64"}}"
+      sha256 "{{.Sum "darwin" "amd64"}}"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "{{.URL "linux" "arm64"}}"
+      sha256 "{{.Sum "linux" "arm64"}}"
+    end
+    on_intel do
+      url "{{.URL "linux" "amd64"}}"
+      sha256 "{{.Sum "linux" "amd64"}}"
+    end
+  end
+
+  def install
+    # The release's files keep the repo's layout, which pitwall's setup points the agents' config at,
+    # under the opt path, which stays the same across upgrades.
+    pkgshare.install Dir["*"], ".claude-plugin"
+    bin.install_symlink pkgshare/"build/pitwall"
+    bin.install_symlink pkgshare/"bin/pitwall-inbox-wait"
+  end
+
+  def caveats
+    <<~EOS
+      Run `pitwall` once: it sets itself up for Claude Code, and for Kimi Code and pi when they are
+      installed. Homebrew can't edit ~/.claude itself.
+
+      Before `brew uninstall pitwall`, run `pitwall uninstall --keep-binary`, which takes pitwall's
+      hooks out of ~/.claude again.
+    EOS
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/pitwall --version")
+  end
+end
