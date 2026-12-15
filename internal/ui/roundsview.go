@@ -19,7 +19,13 @@ type RoundsRenderOptions struct {
 	AgentName   string
 	// The lines whose section is folded, by their text: a comment's, or a rewrite's plan before.
 	FoldedSections map[string]bool
+	// The columns the rows are wrapped to, which a table's rows are laid out to fit; 0 draws them at full width.
+	Width int
 }
+
+// roundsTableIndent is what a table's rows changed for a comment start with: the plan's two columns
+// and the four the changes are indented by.
+const roundsTableIndent = "      "
 
 // RoundHeading is the line a comment starts with in the rounds view, which says where it is at.
 func RoundHeading(round rounds.Round, underReview bool, agentName string) string {
@@ -99,7 +105,14 @@ func RenderRounds(all []rounds.Round, numberedItems []string, options RoundsRend
 			continue
 		}
 		commented := lineRow(round.Line, "  ", 0)
-		selectable(commented, round.Line, false)
+		if grid := newGridForRows("    ", []string{round.Line}, options.Width); plans.IsTableRow(round.Line) && grid != nil {
+			commented = grid.row(round.Line, 0)
+			render.Rows = append(render.Rows, grid.border("┌", "┬", "┐"))
+			selectable(commented, round.Line, false)
+			render.Rows = append(render.Rows, grid.border("└", "┴", "┘"))
+		} else {
+			selectable(commented, round.Line, false)
+		}
 		mark, attr := "▷", Pair(QueuedColor)|Dim
 		if round.Waiting() {
 			mark, attr = "▶", Pair(QueuedColor)
@@ -141,7 +154,30 @@ func RenderRounds(all []rounds.Round, numberedItems []string, options RoundsRend
 		if len(changed) > 0 {
 			label("changed")
 		}
-		for _, change := range changed {
+		for i := 0; i < len(changed); i++ {
+			end := i
+			var tableRows []string
+			for end < len(changed) && plans.IsTableRow(changed[end].Old) && plans.IsTableRow(changed[end].New) {
+				tableRows = append(tableRows, changed[end].Old, changed[end].New)
+				end++
+			}
+			if grid := newGridForRows(roundsTableIndent, tableRows, options.Width); end > i && grid != nil {
+				render.Rows = append(render.Rows, grid.border("┌", "┬", "┐"))
+				for j, change := range changed[i:end] {
+					if j > 0 {
+						render.Rows = append(render.Rows, grid.border("├", "┼", "┤"))
+					}
+					oldRow, newRow := grid.row(change.Old, Dim), grid.row(change.New, 0)
+					oldRow.IsOldText = true
+					grid.markChangedCells(&oldRow, &newRow, change.Old, change.New)
+					selectable(oldRow, change.Old, false)
+					selectable(newRow, change.New, false)
+				}
+				render.Rows = append(render.Rows, grid.border("└", "┴", "┘"))
+				i = end - 1
+				continue
+			}
+			change := changed[i]
 			oldRow, newRow := lineRow(change.Old, "    ", Dim), lineRow(change.New, "    ", 0)
 			oldRow.IsOldText = true
 			oldShown, _ := plans.StyleLine(change.Old, false)
@@ -152,18 +188,44 @@ func RenderRounds(all []rounds.Round, numberedItems []string, options RoundsRend
 			selectable(oldRow, change.Old, false)
 			selectable(newRow, change.New, false)
 		}
+		// addAddedOrRemovedLines adds lines added or removed, in attr, a run of table rows as a table.
+		addAddedOrRemovedLines := func(lines []string, attr Attr) {
+			for i := 0; i < len(lines); i++ {
+				end := i
+				for end < len(lines) && plans.IsTableRow(lines[end]) {
+					end++
+				}
+				if grid := newGridForRows(roundsTableIndent, lines[i:end], options.Width); end > i && grid != nil {
+					render.Rows = append(render.Rows, grid.border("┌", "┬", "┐"))
+					for j, line := range lines[i:end] {
+						if j > 0 {
+							render.Rows = append(render.Rows, grid.border("├", "┼", "┤"))
+						}
+						selectable(grid.row(line, attr), line, false)
+					}
+					render.Rows = append(render.Rows, grid.border("└", "┴", "┘"))
+					i = end - 1
+					continue
+				}
+				selectable(lineRow(lines[i], "    ", attr), lines[i], false)
+			}
+		}
 		if len(added) > 0 {
 			label("added")
 		}
+		var lines []string
 		for _, change := range added {
-			selectable(lineRow(change.New, "    ", 0), change.New, false)
+			lines = append(lines, change.New)
 		}
+		addAddedOrRemovedLines(lines, 0)
 		if len(removed) > 0 {
 			label("removed")
 		}
+		lines = nil
 		for _, change := range removed {
-			selectable(lineRow(change.Old, "    ", Dim|Strike), change.Old, false)
+			lines = append(lines, change.Old)
 		}
+		addAddedOrRemovedLines(lines, Dim|Strike)
 	}
 	if len(render.SelectableLines) > 0 && options.Selected >= len(render.SelectableLines) {
 		options.Selected = len(render.SelectableLines) - 1

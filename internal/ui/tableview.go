@@ -23,17 +23,29 @@ type tableGrid struct {
 // width columns, or at its cells' full width when width is 0. It is nil when the width can't give
 // every cell three characters, and the table is then drawn as plain plan lines.
 func newTableGrid(lines []string, start, end, width int) *tableGrid {
-	grid := &tableGrid{
-		indent:      "  " + strings.Repeat(" ", leadingSpaces(lines[start])),
-		columnCount: len(plans.TableCells(lines[start])),
-		start:       start, end: end, delimiterRow: start + 1,
+	rows := append(slices.Clone(lines[start:start+1]), lines[start+2:end]...)
+	grid := layOutGrid("  "+strings.Repeat(" ", leadingSpaces(lines[start])), len(plans.TableCells(lines[start])), rows, width)
+	if grid != nil {
+		grid.start, grid.end, grid.delimiterRow = start, end, start+1
 	}
+	return grid
+}
+
+// newGridForRows lays out table rows drawn apart from their table, such as the rows removed from it, to
+// fit width columns after indent; nil as newTableGrid is.
+func newGridForRows(indent string, rows []string, width int) *tableGrid {
+	columnCount := 0
+	for _, row := range rows {
+		columnCount = max(columnCount, len(plans.TableCells(row)))
+	}
+	return layOutGrid(indent, columnCount, rows, width)
+}
+
+func layOutGrid(indent string, columnCount int, rows []string, width int) *tableGrid {
+	grid := &tableGrid{indent: indent, columnCount: columnCount, delimiterRow: -1}
 	fullWidths, longestWord := make([]int, grid.columnCount), make([]int, grid.columnCount)
-	for index := start; index < end; index++ {
-		if index == grid.delimiterRow {
-			continue
-		}
-		for i, cell := range grid.cells(lines[index]) {
+	for _, row := range rows {
+		for i, cell := range grid.cells(row) {
 			fullWidths[i] = max(fullWidths[i], DisplayWidth(cell), 1)
 			for _, word := range strings.Fields(cell) {
 				longestWord[i] = max(longestWord[i], DisplayWidth(word))
@@ -175,4 +187,44 @@ func (g *tableGrid) border(left, middle, right string) Row {
 	text := g.indent + left + strings.Join(segments, middle) + right
 	// Laid out already, as the grid is wider than the text's column on a wide pane.
 	return Row{Text: text, Attr: Dim, PrewrappedRows: []string{text}, CentredWidth: DisplayWidth(text)}
+}
+
+// row is a table row drawn as a row of the grid, in attr.
+func (g *tableGrid) row(source string, attr Attr) Row {
+	lines, links := g.rowLines(source)
+	return Row{Text: lines[0], Attr: attr, PrewrappedRows: lines, PrewrappedLinks: links, CentredWidth: DisplayWidth(lines[0])}
+}
+
+// markChangedCells marks, in a table row's old and new text drawn by the grid, the words where each
+// cell differs from its pair, or the whole cell when they share too little; rows a cell wraps in are left unmarked.
+func (g *tableGrid) markChangedCells(oldRow, newRow *Row, oldSource, newSource string) {
+	if len(oldRow.PrewrappedRows) != 1 || len(newRow.PrewrappedRows) != 1 {
+		return
+	}
+	oldCells, newCells := g.cells(oldSource), g.cells(newSource)
+	oldText, newText := oldRow.PrewrappedRows[0], newRow.PrewrappedRows[0]
+	for i := len(oldCells) - 1; i >= 0; i-- {
+		oldCell, newCell := strings.Join(strings.Fields(oldCells[i]), " "), strings.Join(strings.Fields(newCells[i]), " ")
+		if oldCell == newCell {
+			continue
+		}
+		oldSpans, newSpans, ok := plans.ChangedSpans(oldCell, newCell)
+		if !ok {
+			oldSpans, newSpans = []plans.Span{{End: utf8.RuneCountInString(oldCell)}}, []plans.Span{{End: utf8.RuneCountInString(newCell)}}
+		}
+		oldText = withSpansMarked(oldText, oldSpans, g.cellStart(oldCells, i))
+		newText = withSpansMarked(newText, newSpans, g.cellStart(newCells, i))
+	}
+	oldRow.Text, oldRow.PrewrappedRows = oldText, []string{oldText}
+	newRow.Text, newRow.PrewrappedRows = newText, []string{newText}
+}
+
+// cellStart is the character cell i's text starts at in a row of cells drawn on one line.
+func (g *tableGrid) cellStart(cells []string, i int) int {
+	start := utf8.RuneCountInString(g.indent+"│") + 1
+	for j, cell := range cells[:i] {
+		cell = strings.Join(strings.Fields(cell), " ")
+		start += utf8.RuneCountInString(cell) + g.widths[j] - DisplayWidth(cell) + 3
+	}
+	return start
 }

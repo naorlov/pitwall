@@ -272,36 +272,81 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 			render.Rows = append(render.Rows, Row{Label: CommentDraftLabel, MarginNote: indent})
 		}
 	}
-	addRemovedLines := func(item, indent string) {
+	removedAfter := func(item string) []string {
 		if options.ChangeMarks == nil {
-			return
+			return nil
 		}
-		run := options.ChangeMarks.RemovedAfter[item]
-		folded := len(run) > 0 && options.FoldedChanges[changeFoldKey(rounds.LineChange{Kind: rounds.Removed, AfterLine: item})]
-		if folded {
+		return options.ChangeMarks.RemovedAfter[item]
+	}
+	addRemovedLine := func(removed string, row Row) {
+		if render.RemovedLines == nil {
+			render.RemovedLines = map[int]bool{}
+		}
+		render.RemovedLines[len(render.SelectableLines)] = true
+		addSelectableRow(row, removed)
+		render.Rows[render.SelectableLineRows[len(render.SelectableLineRows)-1]].ChangeBar = true
+		render.HeadingOf = append(render.HeadingOf, currentHeading)
+		render.SelectableLines = append(render.SelectableLines, removed)
+		render.SourceLineOf = append(render.SourceLineOf, -1)
+	}
+	// addRemovedLines adds the lines removed after item. Table rows removed from grid, the table item is
+	// a row of, are drawn as its rows, a border before each unless the first comes right after one;
+	// and when drawsBottomBorder, its bottom border follows them. Table rows removed elsewhere get a grid of their own.
+	addRemovedLines := func(item, indent string, grid *tableGrid, startsAfterBorder, drawsBottomBorder bool) {
+		run := removedAfter(item)
+		if len(run) > 0 && options.FoldedChanges[changeFoldKey(rounds.LineChange{Kind: rounds.Removed, AfterLine: item})] {
 			if render.FoldedRemovedRuns == nil {
 				render.FoldedRemovedRuns = map[int]string{}
 			}
 			render.FoldedRemovedRuns[len(render.SelectableLines)] = item
-			run = []string{"‹ " + countPhrase(len(run), "line") + " removed ›"}
+			removed := "‹ " + countPhrase(len(run), "line") + " removed ›"
+			addRemovedLine(removed, Row{Text: indent + removed, Attr: Dim})
+			run = nil
 		}
-		for _, removed := range run {
-			if render.RemovedLines == nil {
-				render.RemovedLines = map[int]bool{}
+		for i := 0; i < len(run); i++ {
+			if !plans.IsTableRow(run[i]) {
+				if drawsBottomBorder {
+					render.Rows = append(render.Rows, grid.border("└", "┴", "┘"))
+					drawsBottomBorder = false
+				}
+				addRemovedLine(run[i], lineRow(run[i], indent, Pair(ContradictedColor)|Strike))
+				continue
 			}
-			render.RemovedLines[len(render.SelectableLines)] = true
-			row := lineRow(removed, indent, Pair(ContradictedColor)|Strike)
-			if folded {
-				row = Row{Text: indent + removed, Attr: Dim}
+			end := i + 1
+			for end < len(run) && plans.IsTableRow(run[end]) {
+				end++
 			}
-			addSelectableRow(row, removed)
-			render.Rows[render.SelectableLineRows[len(render.SelectableLineRows)-1]].ChangeBar = true
-			render.HeadingOf = append(render.HeadingOf, currentHeading)
-			render.SelectableLines = append(render.SelectableLines, removed)
-			render.SourceLineOf = append(render.SourceLineOf, -1)
+			rowsGrid := grid
+			if grid == nil {
+				rowsGrid = newGridForRows("  "+strings.Repeat(" ", leadingSpaces(run[i])), run[i:end], options.Width)
+			}
+			if rowsGrid == nil {
+				end = i + 1
+				addRemovedLine(run[i], lineRow(run[i], indent, Pair(ContradictedColor)|Strike))
+				continue
+			}
+			if grid == nil {
+				render.Rows = append(render.Rows, rowsGrid.border("┌", "┬", "┐"))
+			}
+			for j, removed := range run[i:end] {
+				if j > 0 || grid != nil && !startsAfterBorder {
+					render.Rows = append(render.Rows, rowsGrid.border("├", "┼", "┤"))
+				}
+				addRemovedLine(removed, rowsGrid.row(removed, Pair(ContradictedColor)|Strike))
+			}
+			if grid == nil {
+				render.Rows = append(render.Rows, rowsGrid.border("└", "┴", "┘"))
+			}
+			i = end - 1
+		}
+		if drawsBottomBorder {
+			render.Rows = append(render.Rows, grid.border("└", "┴", "┘"))
 		}
 	}
-	addRemovedLines("", "")
+	// Set when the lines removed after a table's header are drawn under its delimiter, so that its
+	// first row needs a border too.
+	firstRowNeedsBorder := false
+	addRemovedLines("", "", nil, false, false)
 	for index, line := range visible {
 		source := line.Text
 		if strings.TrimSpace(source) == "" {
@@ -315,16 +360,22 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 			render.Rows = append(render.Rows, grid.border("┌", "┬", "┐"))
 		}
 		if grid != nil && index == grid.delimiterRow {
-			if index == grid.end-1 {
+			// The lines removed after the header are drawn under the delimiter, inside the grid.
+			header := strings.TrimSpace(visible[grid.start].Text)
+			last := index == grid.end-1
+			if last && len(removedAfter(header)) == 0 {
 				render.Rows = append(render.Rows, grid.border("└", "┴", "┘"))
-			} else {
-				render.Rows = append(render.Rows, grid.border("├", "┼", "┤"))
+				continue
 			}
+			render.Rows = append(render.Rows, grid.border("├", "┼", "┤"))
+			addRemovedLines(header, "", grid, true, last)
+			firstRowNeedsBorder = !last && len(removedAfter(header)) > 0
 			continue
 		}
-		if grid != nil && index > grid.delimiterRow+1 {
+		if grid != nil && (index > grid.delimiterRow+1 || firstRowNeedsBorder) {
 			render.Rows = append(render.Rows, grid.border("├", "┼", "┤"))
 		}
+		firstRowNeedsBorder = false
 		shown, style := plans.StyleLine(source, line.InCode)
 		if underTicked[index] {
 			style |= plans.Dim
@@ -411,12 +462,14 @@ func RenderPlan(text string, numberedItems []string, options PlanRenderOptions) 
 		render.HeadingOf = append(render.HeadingOf, currentHeading)
 		render.SelectableLines = append(render.SelectableLines, item)
 		render.SourceLineOf = append(render.SourceLineOf, index)
-		addRemovedLines(item, strings.Repeat(" ", leadingSpaces(shown)))
+		switch {
+		case grid == nil:
+			addRemovedLines(item, strings.Repeat(" ", leadingSpaces(shown)), nil, false, false)
+		case index != grid.start:
+			addRemovedLines(item, "", grid, false, index == grid.end-1)
+		}
 		if folded && !foldedItem {
 			render.Rows = append(render.Rows, Row{})
-		}
-		if grid != nil && index == grid.end-1 {
-			render.Rows = append(render.Rows, grid.border("└", "┴", "┘"))
 		}
 	}
 	if count := len(render.SelectableLines); count > 0 && render.Selected >= count {

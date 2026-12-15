@@ -660,7 +660,7 @@ func (m *Model) render() {
 			if f.roundsShown {
 				return RenderRounds(f.shownPlanRounds.Rounds, slices.Clone(f.render.NumberedItems), RoundsRenderOptions{
 					Numbered: f.numbered, Selected: selected, UnderReview: f.planUnderReview && f.shownPlanFile == f.planFile,
-					AgentName: agentName, FoldedSections: folded,
+					AgentName: agentName, FoldedSections: folded, Width: width - f.left - LabelGutterWidth,
 				})
 			}
 			return RenderPlan(*f.document, slices.Clone(f.render.NumberedItems), PlanRenderOptions{
