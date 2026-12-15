@@ -355,7 +355,7 @@ func TestSlashClaudeOpensTheTabWhereCtrlKHandsEveryKeyToClaudeUntilCtrlKAgain(t 
 	}
 }
 
-func TestSlashCdAndSlashRenameAreTypedIntoClaudeAsItsOwnCommands(t *testing.T) {
+func TestSlashCdRenameAndNewAreTypedIntoClaudeAsItsOwnCommands(t *testing.T) {
 	p := newParallelTestPane(t)
 	p.WriteSteps(1, "")
 	typed := filepath.Join(p.scratchDir, "typed")
@@ -364,7 +364,9 @@ func TestSlashCdAndSlashRenameAreTypedIntoClaudeAsItsOwnCommands(t *testing.T) {
 	p.Press("Enter")
 	p.Type("/rename fix the build")
 	p.Press("Enter")
-	waitForFile(t, typed, "/cd ~/src\r/rename fix the build\r")
+	p.Type("/new")
+	p.Press("Enter")
+	waitForFile(t, typed, "/cd ~/src\r/rename fix the build\r/clear\r")
 }
 
 func TestTheClaudeTabsBorderShowsTheDirectoryClaudeLastWorkedIn(t *testing.T) {

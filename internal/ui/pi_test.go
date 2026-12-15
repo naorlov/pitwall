@@ -8,14 +8,16 @@ import (
 	"pitwall/internal/childterm"
 )
 
-func TestSlashRenameTypesPisNameAndSlashCdStartsPiAgainInTheNewDirectory(t *testing.T) {
+func TestSlashRenameAndNewTypePisOwnCommandsAndSlashCdStartsPiAgainInTheNewDirectory(t *testing.T) {
 	p := newParallelTestPane(t)
 	p.WriteSteps(1, "")
 	typed := filepath.Join(p.scratchDir, "typed")
 	p.OpenWithAgent("pi", p.session, typingRecorder(typed))
 	p.Type("/rename fix the build")
 	p.Press("Enter")
-	waitForFile(t, typed, "/name fix the build\r")
+	p.Type("/new")
+	p.Press("Enter")
+	waitForFile(t, typed, "/name fix the build\r/new\r")
 
 	type start struct{ agent, dir, resume string }
 	started := make(chan start, 1)

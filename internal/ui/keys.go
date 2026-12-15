@@ -700,6 +700,11 @@ func (m *Model) commandMenu(c CommandContext) (entries []Command, argumentsComma
 			entries = append(entries, command)
 		}
 	}
+	// A command typed in full goes first, so Enter on /new runs it rather than /new-plan.
+	if exactIndex := slices.IndexFunc(entries, func(command Command) bool { return command.Name == draft }); exactIndex > 0 {
+		match := entries[exactIndex]
+		entries = slices.Insert(slices.Delete(entries, exactIndex, exactIndex+1), 0, match)
+	}
 	for _, candidate := range SlashCommands(c) {
 		if strings.HasPrefix(draft, candidate.Name+" ") && len(candidate.Name) > len(argumentsCommand) {
 			argumentsCommand = candidate.Name
@@ -935,6 +940,12 @@ func (m *Model) run(command string) {
 			return
 		}
 		m.typeToClaude(typed)
+	case "/new":
+		if _, isClaude := m.agent.(*agents.ClaudeProcess); isClaude {
+			m.typeToClaude("/clear")
+		} else {
+			m.typeToClaude("/new")
+		}
 	case "/sessions":
 		m.openSessionPicker()
 	case "/agent claude", "/agent kimi", "/agent pi":

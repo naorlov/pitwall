@@ -163,6 +163,9 @@ func SlashCommands(c CommandContext) []Command {
 	if c.HasStartedAgent && !c.ClaudeShown {
 		found = append(found, Command{"/claude", "Switch to " + agent + "'s own screen; there, Ctrl+K hands it every key"})
 	}
+	if c.HasStartedAgent {
+		found = append(found, Command{"/new", "Start a new session in " + agent + ", leaving this one to resume"})
+	}
 	// Kimi Code has no commands for these.
 	if c.HasStartedAgent && (agent == "Claude" || agent == "pi") {
 		found = append(found, Command{"/cd", "Move " + agent + " to another directory: /cd ~/src/app"}, Command{"/rename", "Rename the session: /rename fix the build"})
