@@ -17,6 +17,7 @@ import (
 	"pitwall/internal/later"
 	"pitwall/internal/plans"
 	"pitwall/internal/ratelimits"
+	"pitwall/internal/resume"
 	"pitwall/internal/status"
 )
 
@@ -848,6 +849,8 @@ func (m *Model) run(command string) {
 		m.setUsagePlace(namedOrNext(note, ratelimits.Places, m.usagePlace))
 	case "/project-place":
 		m.setProjectPlace(namedOrNext(note, projectPlaces, m.projectPlace))
+	case "/resume-off":
+		resume.TurnOff(m.path)
 	case "/pause", "/resume":
 		TogglePause(m.pauseFile(), m.line, command)
 	case "/history":

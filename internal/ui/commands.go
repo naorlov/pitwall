@@ -45,6 +45,8 @@ type CommandContext struct {
 	// Whether the artifact shown, as it is now, has lines changed since the user marked it reviewed.
 	ArtifactChangesToReview            bool
 	PauseState, NotifyLevel, AgentName string
+	// The session waits for its usage limit to reset, to carry on by itself.
+	ResumeOffered bool
 	// How the rate-limit windows are worded, and where they show.
 	UsageView, UsagePlace, ProjectPlace string
 	// A move is offered above the view.
@@ -196,6 +198,9 @@ func SlashCommands(c CommandContext) []Command {
 	}
 	if !c.ClaudeShown {
 		found = append(found, Command{"/copy", "Copy the lines selected, or with none the whole text, to the clipboard; /copy all copies it all"})
+	}
+	if c.ResumeOffered {
+		found = append(found, Command{"/resume-off", "Don't have " + agent + " carry on by itself once the usage limit resets"})
 	}
 	return append(found, pause, Command{"/history", "Pick one of the last requests to send again"}, Command{"/help", "What the pane does"},
 		Command{"/shortcuts", "The keys"}, Command{"/update", "Update pitwall and restart its panes on the new code, keeping what they show"})

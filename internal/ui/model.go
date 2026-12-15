@@ -17,6 +17,7 @@ import (
 	"pitwall/internal/childterm"
 	"pitwall/internal/gdoc"
 	"pitwall/internal/ratelimits"
+	"pitwall/internal/resume"
 	"pitwall/internal/state"
 	"pitwall/internal/statesync"
 	"pitwall/internal/status"
@@ -113,6 +114,8 @@ type Model struct {
 	notifiedState  string
 	// The questions replied to at the last read, to notify of a new reply; nil before the first.
 	notifiedReplies map[string]bool
+	// The reset of the usage-limit wait last notified.
+	notifiedResetAt time.Time
 	// The key of the selected line in the status, kept by its text.
 	selectedKey       string
 	scrollToSelection bool
@@ -552,6 +555,9 @@ func (m *Model) readStatus(numbered bool) {
 	parsed := status.Parse(string(text))
 	if m.claudeWaiting() {
 		parsed.WaitingOnYou = append([]string{m.agentWaitingItem()}, parsed.WaitingOnYou...)
+	}
+	if wait, ok := resume.Read(m.path); ok {
+		markWaitingOnLimit(&parsed, wait)
 	}
 	parsed.ReadSubagentFiles(m.path)
 	m.status, m.statusMtime, m.statusFileText = &parsed, info.ModTime(), string(text)
