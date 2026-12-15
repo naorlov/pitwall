@@ -4,6 +4,7 @@ package selfupdate
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
@@ -80,4 +81,46 @@ func Build(clone string) ([]byte, error) {
 	build := exec.Command("go", "build", "-o", "build/pitwall", "./cmd/pitwall")
 	build.Dir = clone
 	return build.CombinedOutput()
+}
+
+// LastCheck is how a clone stood at the last check any pane made of it, and when that was.
+type LastCheck struct {
+	At     time.Time      `json:"at"`
+	Status UpstreamStatus `json:"status"`
+	// OK is false when git couldn't say, as for a clone with no upstream.
+	OK bool `json:"ok"`
+}
+
+func lastChecksFile() string { return filepath.Join(RuntimeDir(), "update-check.json") }
+
+// RecordCheck keeps what a check of clone found, for every pane to show.
+func RecordCheck(clone string, check LastCheck) error {
+	checks := readLastChecks()
+	checks[clone] = check
+	text, err := json.Marshal(checks)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(RuntimeDir(), 0o700); err != nil {
+		return err
+	}
+	file := lastChecksFile()
+	if err := os.WriteFile(file+".writing", text, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(file+".writing", file)
+}
+
+// ReadLastCheck is the last check any pane made of clone; ok is false when none has since the machine started.
+func ReadLastCheck(clone string) (check LastCheck, ok bool) {
+	check, ok = readLastChecks()[clone]
+	return check, ok
+}
+
+func readLastChecks() map[string]LastCheck {
+	checks := map[string]LastCheck{}
+	if text, err := os.ReadFile(lastChecksFile()); err == nil {
+		json.Unmarshal(text, &checks)
+	}
+	return checks
 }

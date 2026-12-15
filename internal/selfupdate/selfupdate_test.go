@@ -146,3 +146,17 @@ func restartablePane(t *testing.T) int {
 	os.WriteFile(filepath.Join(panesDir(), strconv.Itoa(pid)), []byte(paneRecord("/clone", pid)), 0o600)
 	return pid
 }
+
+func TestLastUpdateCheckIsKeptPerClone(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	if _, ok := ReadLastCheck("/clone"); ok {
+		t.Fatal("a check is read before any was made")
+	}
+	at := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	RecordCheck("/clone", LastCheck{At: at, Status: UpstreamStatus{Head: "abc", Behind: 2}, OK: true})
+	RecordCheck("/another-clone", LastCheck{At: at.Add(time.Hour)})
+	check, ok := ReadLastCheck("/clone")
+	if !ok || !check.At.Equal(at) || check.Status.Behind != 2 || !check.OK {
+		t.Fatalf("check %+v, %v", check, ok)
+	}
+}

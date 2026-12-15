@@ -58,10 +58,11 @@ func (m *Model) scheduleUpdateCheck(after time.Duration) tea.Cmd {
 }
 
 func (m *Model) checkForUpdate() tea.Cmd {
-	clone := m.update.clone
+	clone, now := m.update.clone, m.now()
 	return func() tea.Msg {
 		selfupdate.Fetch(clone)
 		status, ok := selfupdate.Check(clone)
+		selfupdate.RecordCheck(clone, selfupdate.LastCheck{At: now, Status: status, OK: ok})
 		return updateCheckedMsg{status, ok}
 	}
 }
