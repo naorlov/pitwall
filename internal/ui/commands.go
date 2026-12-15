@@ -63,6 +63,8 @@ type CommandContext struct {
 	ChangesScope string
 	// The artifact shown is a Google Doc's.
 	GdocShown bool
+	// The state dir is a repo that pitwall sync shares with other machines.
+	SyncSetUp bool
 }
 
 // SlashCommands are the slash commands that apply now, with what each does.
@@ -177,7 +179,12 @@ func SlashCommands(c CommandContext) []Command {
 			Command{"/agent kimi", "End " + agent + " and start Kimi Code in its place; --resume for the directory's last session"},
 			Command{"/agent pi", "End " + agent + " and start pi in its place; --resume for the directory's last session"})
 	}
-	found = append(found, Command{"/sessions", "List this directory's past sessions, to take one up in " + agent + "'s place"})
+	found = append(found, Command{"/sessions", "List this directory's past sessions, to take one up in " + agent + "'s place"},
+		Command{"/settings", "Show what runs in the background, such as sync, and the choices the panes keep"})
+	if c.SyncSetUp {
+		found = append(found, Command{"/sync-now", "Sync the Later lists, plans, artifacts and settings with the other machines now"},
+			Command{"/sync-timer", "Sync every two minutes, or stop"}, Command{"/sync-settings", "Share the panes' settings with the other machines, or keep this machine's to itself"})
+	}
 	if !c.PlanShown && !c.ArtifactsShown && !c.ChangesShown && !c.LaterShown && !c.RepliesShown {
 		found = append(found, Command{"/review-in-status", "Show comments on the changes in the status too, or stop"})
 	}
@@ -296,6 +303,7 @@ var HelpText = []string{
 	"Later holds ideas put off for later in this repo, as a list saved as you type: Enter starts the next idea, Tab makes a line a detail of the one above, Shift+← folds an idea's details and Shift+→ opens them, and Ctrl+A moves the idea at the caret into a new draft, or a stashed plan back under review. Ctrl+R or Esc goes to the input line for requests and commands. /stash in a draft puts it there, and /stash on a plan sets it aside there, whole.",
 	"When the pane started Claude itself, the Claude tab shows Claude's own screen, read-only; while Claude waits for a key, Ctrl+T goes there and keys go to Claude, and Ctrl+K there hands it every key until Ctrl+K again. Requests are typed into Claude's input; to a Kimi with no session yet, the first one is its first prompt. While the agent asks whether to trust its folder, no request is typed: answer it in its tab, or /trust picks the choice that trusts it. Ctrl+C twice ends Claude and the pane.",
 	"/sessions lists the directory's past sessions, with the goal and steps of each, and Enter takes one up in {agent}'s place.",
+	"/settings shows what runs in the background and how it last went: the sync with your other machines, the check for new pitwall commits, the Google Docs and the widgets; and the choices the panes keep. ↑↓ pick a line and Enter acts on it, such as syncing now; Esc closes it.",
 	"The end of the tabs' line shows how much of the account's rate limits is used, such as 42%/2h10m@5h: 42% of the 5-hour window with 2h10m of it gone, in the warning colour when used faster than its time goes by. /usage-view words it another way, and /usage-place moves it. Before it is the session's project, which /project-place moves.",
 	"Typing / lists the commands, and after a command and a space, its arguments, such as /usage-place top. /shortcuts lists the keys.",
 }

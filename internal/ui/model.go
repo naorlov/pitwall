@@ -128,10 +128,17 @@ type Model struct {
 	// The revisions the menu offers after a typed /base or /source, kept while the line starts with it.
 	inlineRevisionPicker *revisionPicker
 	sessionPicker        *SessionPicker
-	textBox              *TextBox
-	opener               string
-	pressedLink          *pressedLink
-	pendingBell          bool
+	settingsView         *settingsView
+	// syncRunning is a sync /sync-now started that hasn't ended.
+	syncRunning bool
+	// RunPitwall runs pitwall's own CLI, as /sync-now does; runPitwallBinary but in tests.
+	RunPitwall func(args ...string) (string, error)
+	// pendingCommands run once the frame is drawn.
+	pendingCommands []tea.Cmd
+	textBox         *TextBox
+	opener          string
+	pressedLink     *pressedLink
+	pendingBell     bool
 	// The title the terminal tab and the Rex pane were last named after.
 	terminalTabTitle string
 	// The clock the pane goes by, time.Now but in tests, which move it on.
@@ -442,6 +449,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case gdocOpenedMsg:
 		m.gdocOpened(msg)
+	case pitwallRanMsg:
+		m.pitwallRan(msg)
 	case builtMsg:
 		m.update.running = false
 		if msg.errorLines == nil {
@@ -465,7 +474,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.pendingGdocOpen != "" {
 		openGdoc, m.pendingGdocOpen = m.openGdoc(m.pendingGdocOpen), ""
 	}
-	return m, tea.Batch(m.bell(), m.nameTerminalTab(), build, m.writeClipboard(), openGdoc)
+	pending := m.pendingCommands
+	m.pendingCommands = nil
+	return m, tea.Batch(append([]tea.Cmd{m.bell(), m.nameTerminalTab(), build, m.writeClipboard(), openGdoc}, pending...)...)
 }
 
 // TerminalHungUp is whether the terminal on stdin has hung up, its other end closed; a read would

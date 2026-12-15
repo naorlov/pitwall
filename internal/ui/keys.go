@@ -18,6 +18,8 @@ import (
 	"pitwall/internal/plans"
 	"pitwall/internal/ratelimits"
 	"pitwall/internal/resume"
+	"pitwall/internal/state"
+	"pitwall/internal/statesync"
 	"pitwall/internal/status"
 )
 
@@ -40,6 +42,9 @@ func (m *Model) press(key Key) {
 	slices.Reverse(recent)
 	ctrlCPressed, pendingSwitch := m.ctrlCPressed, m.pendingSwitch
 	m.ctrlCPressed, m.pendingSwitch, m.switchError = false, nil, ""
+	if pendingSwitch == nil && m.settingsView != nil && m.textBox == nil && m.pressInSettings(key) {
+		return
+	}
 	if pendingSwitch == nil && m.sessionPicker != nil {
 		if m.pressInSessionPicker(key) {
 			return
@@ -951,6 +956,21 @@ func (m *Model) run(command string) {
 		}
 	case "/sessions":
 		m.openSessionPicker()
+	case "/settings":
+		m.openSettings()
+	case "/sync-now":
+		if !m.syncRunning {
+			m.syncRunning = true
+			m.runPitwall("sync")
+		}
+	case "/sync-timer", "/sync-settings":
+		home, _ := os.UserHomeDir()
+		sync := statesync.ReadStatus(state.Dir(), home)
+		if command == "/sync-timer" {
+			m.runPitwall("sync", "timer", onOff(!sync.TimerOn))
+		} else {
+			m.runPitwall("sync", "settings", onOff(!sync.SettingsShared))
+		}
 	case "/agent claude", "/agent kimi", "/agent pi":
 		m.line.Clear()
 		to := agentSwitch{agent: strings.TrimPrefix(command, "/agent ")}
