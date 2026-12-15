@@ -25,17 +25,56 @@ ships. MIT licensed.
 curl -fsSL https://raw.githubusercontent.com/naorlov/pitwall/main/install.sh | sh
 ```
 
-The script clones the repo to `~/.local/share/pitwall` (set `PITWALL_CLONE_DIR` to change
-that), builds `pitwall` and [`garage`](#browsing-a-disk-with-garage) in it, links them into `~/.claude/bin` and into the first writable one of
-`/usr/local/bin`, `~/.local/bin` and `~/bin` on your PATH (never with sudo), registers the hooks in
-`~/.claude/settings.json`, sets `pitwall statusline` as Claude Code's status line command (wrapping
-the one you had, which still shows), imports [`instructions.md`](instructions.md) into
-`~/.claude/CLAUDE.md` with an `@` line, so updating the clone updates the instructions
-without reinstalling, and installs the `pitwall-inbox` and `pitwall-request-view` plugins. Running it again updates
-the clone and skips what's already in place. The `## Live session status` section an earlier
-install copied into `~/.claude/CLAUDE.md` is left alone; delete it and rerun to get the import.
-`pitwall update` does the same from the clone the binary was built in; panes already open pick up
-the new code with `/update` (see [Updating pitwall](#updating-pitwall)). The pane and the agent keep their files in
+The script downloads the latest release for your system (Linux or macOS, on x86-64 or arm64),
+checks it against the release's `checksums.txt`, unpacks it into `~/.local/share/pitwall` (set
+`PITWALL_CLONE_DIR` to change that, and `PITWALL_VERSION` for a release other than the latest), links
+`pitwall` and [`garage`](#browsing-a-disk-with-garage) into `~/.claude/bin` and into the first writable one of `/usr/local/bin`, `~/.local/bin` and
+`~/bin` on your PATH (never with sudo), and runs `pitwall setup`. It needs only curl or wget, tar, and
+sha256sum or shasum: no Go, git or Python.
+
+Or install it with a package manager, then run `pitwall` once, which offers to set itself up, since a
+package can't edit `~/.claude`:
+
+| | |
+|---|---|
+| Homebrew, on macOS and Linux | `brew install naorlov/pitwall/pitwall` |
+| Arch Linux, from the AUR | `yay -S pitwall-bin`, or any AUR helper |
+| npm | `npm install -g @naorlov/pitwall` |
+| mise | `mise use -g 'github:naorlov/pitwall[bin_path=build]'` |
+
+For aqua, add pitwall's registry to `aqua.yaml`:
+
+```yaml
+registries:
+  - name: pitwall
+    type: github_content
+    repo_owner: naorlov
+    repo_name: pitwall
+    ref: v0.4.27
+    path: packaging/aqua/registry.yaml
+packages:
+  - name: naorlov/pitwall@v0.4.27
+    registry: pitwall
+```
+
+**From source**, following `main` rather than releases, `install.sh --source` clones the repo to
+`~/.local/share/pitwall` and builds `pitwall` and `garage` in it, which needs Go 1.26 or newer:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/naorlov/pitwall/main/install.sh | sh -s -- --source
+```
+
+Once that folder is a clone, the script always updates it from source, so an install from a clone
+stays one, and every path it set up stays where it was.
+
+`pitwall setup` registers the hooks in `~/.claude/settings.json`, sets `pitwall statusline` as Claude
+Code's status line command (wrapping the one you had, which still shows), imports
+[`instructions.md`](instructions.md) into `~/.claude/CLAUDE.md` with an `@` line, so updating pitwall
+updates the instructions without reinstalling, and installs the `pitwall-inbox` and
+`pitwall-request-view` plugins. Running it again skips what's already in place. The
+`## Live session status` section an earlier install copied into `~/.claude/CLAUDE.md` is left alone;
+delete it and rerun to get the import. See [Updating pitwall](#updating-pitwall) for updates, and
+[Uninstalling](#uninstalling) to take it all out again. The pane and the agent keep their files in
 `~/.local/state/pitwall`, or in `$XDG_STATE_HOME/pitwall` when that is set: a folder per project,
 named from the repo's `origin` (`github.com-team-app`) or its path under the home (`home-Work-notes`),
 holding the project's plans, artifacts and Later list, and a folder per session in it, holding the
@@ -47,7 +86,7 @@ checkout's origin changes, and offers a session started outside a repo a move in
 repo it changes files in. The offer shows above the view: `/accept-move` makes the move, and
 `/decline-move` keeps things where they are and stops offering.
 
-With [Kimi Code](https://github.com/MoonshotAI/kimi-code) 2.9.0 or newer on your PATH, the script
+With [Kimi Code](https://github.com/MoonshotAI/kimi-code) 2.9.0 or newer on your PATH, setup
 also appends pitwall's hooks to `~/.kimi-code/config.toml`, with rules that let status writes run
 without asking. It only ever appends to that file, which holds your API key, and skips it once the
 hooks are there. It links `~/.kimi-code/AGENTS.md` to `instructions.md`, or, when you have an
@@ -55,12 +94,12 @@ AGENTS.md of your own, keeps a copy of the instructions in it between `<!-- pitw
 which every run rewrites. Kimi Code sessions started afterwards get a status file from their first
 prompt. See [Kimi Code](#kimi-code) for what differs from Claude Code.
 
-With [pi](https://pi.dev) on your PATH, the script installs this repo's clone as a pi package
-(`pi install`; elsewhere `pi install git:github.com/naorlov/pitwall`), whose extension, `pi/pitwall.ts`,
+With [pi](https://pi.dev) on your PATH, setup installs pitwall's install folder as a pi package
+(`pi install`; elsewhere `pi install npm:@naorlov/pitwall`), whose extension, `pi/pitwall.ts`,
 asks pitwall's hooks and wakes an idle pi with what you type in the pane. It links
 `~/.pi/agent/AGENTS.md` to `instructions.md` as for Kimi Code, and makes pi's default provider
 `kimi-coding`, your Kimi Code subscription, unless you chose one. Sign pi in to it once with
-`/login kimi-coding`. The extension points the sign-in, and the script points `kimi-coding` in
+`/login kimi-coding`. The extension points the sign-in, and setup points `kimi-coding` in
 `~/.pi/agent/models.json`, at the region (kimi.com or kimi.ai) Kimi Code's own config names. The pane
 starts pi only when asked, with `pitwall pi` or `/agent pi`.
 
@@ -203,6 +242,20 @@ clipboard the same way.
 
 ## Updating pitwall
 
+How pitwall updates depends on how it was installed:
+
+| Installed with | Update with |
+|---|---|
+| `install.sh`, from a release | `pitwall update`, or run `install.sh` again |
+| `install.sh --source`, a clone | `pitwall update`, or `/update` in a pane, below |
+| Homebrew | `brew upgrade pitwall` |
+| The AUR | your AUR helper, such as `yay -Syu pitwall-bin` |
+| npm | `npm install -g @naorlov/pitwall@latest` |
+| mise | `mise upgrade` |
+
+After an update from a package manager, pitwall reruns its setup itself the next time you run it, when
+the new version's setup changes anything.
+
 A pane whose binary was built in a clone of pitwall fetches that clone's upstream a minute after it
 starts and every six hours after, and the footer then says what's new: `pitwall: 3 new commits ·
 /update`. A clone with changes not committed, or commits of its own, as a checkout you work in, gets
@@ -219,6 +272,33 @@ pane running and shows the error; an install that fails says why in the footer, 
 minute is left as it is, and the footer names it. Each pane notes itself in `panes/<pid>` under
 `$XDG_RUNTIME_DIR/pitwall` (or `pitwall-<uid>` in the temp dir) while it runs, which is how
 `/update` finds the others. `SIGUSR1` restarts one pane on a build of its clone as it is.
+
+## Uninstalling
+
+```sh
+pitwall uninstall
+```
+
+takes out what setup put in: the hooks and the status line in `~/.claude/settings.json` (putting back
+the status line pitwall wrapped), the import in `~/.claude/CLAUDE.md`, pitwall's block in Kimi Code's
+`config.toml` and in each `AGENTS.md`, the plugins and pi's package, the links, and the install folder,
+except a clone with changes or commits of its own. It edits each file only where pitwall wrote, saves
+a copy of each first in `~/.local/share/pitwall-backups/<date-time>/`, and with `--dry-run` only says
+what it would change. It keeps your plans, artifacts and Later list in `~/.local/state/pitwall`;
+`--purge` removes those too, after asking. With no `pitwall` left on your PATH, `install.sh --uninstall`
+runs it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/naorlov/pitwall/main/install.sh | sh -s -- --uninstall
+```
+
+A package manager can't touch `~/.claude`, so take pitwall out of it first, then remove the package:
+
+| Installed with | Uninstall with |
+|---|---|
+| Homebrew | `pitwall uninstall --keep-binary`, then `brew uninstall pitwall` |
+| The AUR | `pitwall uninstall --keep-binary`, then `sudo pacman -R pitwall-bin` |
+| npm | `pitwall uninstall --keep-binary`, then `npm uninstall -g @naorlov/pitwall` |
 
 ## Centred scrolling
 
@@ -923,6 +1003,27 @@ uv run --no-project --with pytest --with pytest-xdist pytest tests -n auto
 claude plugin test plugin
 claude plugin test request-view-plugin
 ```
+
+`task test` runs the Go tests, pi's extension's tests and the pytest suites as CI runs them, and
+`task doctor` says which of the tools they need are missing.
+
+## Releasing
+
+Releases are tags `vX.Y.Z` on `main`, built and published by CI on basilisk and the MacBook, from the
+tasks in [`Taskfile.yml`](Taskfile.yml), which run on Linux and macOS alike:
+
+| Task | What it does |
+|---|---|
+| `task build:all -- 0.4.28` | cross-builds every target into `dist/`, packed as `pitwall_<version>_<os>_<arch>.tar.gz`, with `checksums.txt`; the same tag builds the same bytes anywhere |
+| `task release:notes` | drafts `dist/notes.md` from the commits since the last tag, grouped by their area, to edit |
+| `task release -- 0.4.28` | checks the checkout, the version and the notes, tests and builds, then tags and pushes the tag, which CI publishes |
+| `task release:watch` | follows the release's run in CI, and prints its URL once it's out |
+| `task release:check -- 0.4.28` | installs the published release as a user would, and checks it and the tap's formula |
+| `task release:manual -- 0.4.28` | does what CI does, from this machine, when CI can't run; `--untested macos` or `linux` releases without the other platform's tests, and the notes say so |
+
+A version must be higher than the last tag, and a minor bump when a commit since then starts
+`Layout:` or `Setup:`. The scripts the tasks run are in [`scripts/release`](scripts/release), and the
+Homebrew, AUR, npm and aqua packages they write from a release are in [`packaging`](packaging).
 
 ## Status file
 
