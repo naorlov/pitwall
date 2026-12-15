@@ -51,7 +51,7 @@ them: `ProjectName()`, `FindCheckout()`, `SessionDir()`, which finds a session's
 | `settings.json` | viewer | The choices every pane shares, such as where a tab shows its list, how the rate limits show and where the project does; it syncs |
 | `settings.local.json` | `pitwall sync settings off` | Those choices on a machine that keeps them to itself; it never syncs |
 | `.gitignore` | `pitwall sync` | What of the state dir syncs; everything else is ignored |
-| `.git/pitwall-last-sync.json` | `pitwall sync` | When the last sync succeeded, and when the last one failed and why, for the Later tab's footer |
+| `.git/pitwall-last-sync.json` | `pitwall sync` | When the last sync succeeded, and when the last one failed and why, for the Later tab's footer and `/settings` |
 
 A state dir laid out as before session folders, every file named `<session id>.<suffix>` side by
 side, keeps working until `pitwall migrate` moves it, with every pane and session stopped.
@@ -110,6 +110,12 @@ machine moved finds its plans and artifacts in the new one. `SettingsFile()` is 
 `settings.local.json` once `pitwall.syncSettings` is false in `.git/config`. `pitwall sync timer on` writes
 `~/Library/LaunchAgents/pitwall.sync.plist` and bootstraps it, or writes the `pitwall-sync` service and
 timer in `~/.config/systemd/user/` and enables the timer, both with the PATH of the shell that ran it.
+
+`/settings` reads `statesync.ReadStatus()`, which parses `.git/config` for `origin`'s URL and
+`pitwall.syncSettings`, looks for the timer's files and reads `.git/pitwall-last-sync.json`, without
+running git, as it is drawn on every frame. Its sync lines run the pane's own binary, `pitwall sync`,
+`pitwall sync timer on|off` or `pitwall sync settings on|off`, as a `tea.Cmd` once the frame is drawn;
+the sync's `flock` keeps it from overlapping the timer's.
 
 ## Delivering a request
 
@@ -308,4 +314,4 @@ For a Kimi Code session, `KimiProcess` does the same from Kimi's files, as undoc
 
 `internal/selfupdate` holds what the pane knows of its own clone, the one `CloneDir()` finds from the binary's path. `Check()` reads how far `HEAD` and `@{u}` have parted (`rev-list --left-right --count`) and whether the clone has changes not committed; `CanPull()` is a clone only behind, with nothing of the user's in it. The pane runs `Fetch()` then `Check()` off the drawing loop a minute after it starts and every six hours, unless `settings.json` says `"update_check": false`, and `updateWords()` turns the result into the footer's note. It also keeps the clone's `HEAD` from when it started, to tell when the clone has newer code than it runs.
 
-`/update` runs `install.sh`, as `pitwall update` does, when `CanPull()`, and otherwise `Build()`s the clone as it is. Then it restarts the other panes on the clone and quits for the binary to start again in its place, as SIGUSR1 has a pane do. Each pane writes `panes/<pid>` under `RuntimeDir()` once it handles SIGUSR1, holding its clone and when its process started; `OtherPanes()` keeps only records whose process still started then, since hooks run the same binary and SIGUSR1 would end one, and `RestartPane()` signals one and waits for it to write its record again, which the restarted pane does, exec keeping its pid.
+`/update` runs `install.sh`, as `pitwall update` does, when `CanPull()`, and otherwise `Build()`s the clone as it is. Then it restarts the other panes on the clone and quits for the binary to start again in its place, as SIGUSR1 has a pane do. Each pane writes `panes/<pid>` under `RuntimeDir()` once it handles SIGUSR1, holding its clone and when its process started; `OtherPanes()` keeps only records whose process still started then, since hooks run the same binary and SIGUSR1 would end one, and `RestartPane()` signals one and waits for it to write its record again, which the restarted pane does, exec keeping its pid. Each check a pane makes is kept per clone in `update-check.json` under `RuntimeDir()`, by `RecordCheck()`, so `/settings` in any pane shows the last one.

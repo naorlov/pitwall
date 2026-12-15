@@ -122,8 +122,9 @@ pitwall sync timer on
 `pitwall sync init` makes the state dir a repo with that remote as its `origin`, and syncs: on a second
 machine, that first sync merges what the machine has with what the remote has. `pitwall sync timer on`
 syncs every two minutes from then on, from a launchd agent on macOS or a systemd user timer elsewhere,
-and `off` stops it; `pitwall sync` syncs once. The panes never run git themselves: the Later tab's footer
-says when the last sync was, or why it failed. A machine that can't reach the remote keeps committing,
+and `off` stops it; `pitwall sync` syncs once. A pane syncs only when asked, with `/sync-now`: the
+Later tab's footer says when the last sync was, or why it failed, and [`/settings`](#settings) shows
+the remote, the timer and the full error. A machine that can't reach the remote keeps committing,
 and pushes on its next sync, so neither machine needs the other to be up.
 
 What leaves the machine is what the repo's `.gitignore`, which pitwall writes, lets in: each project's
@@ -261,7 +262,8 @@ starts and every six hours after, and the footer then says what's new: `pitwall:
 /update`. A clone with changes not committed, or commits of its own, as a checkout you work in, gets
 `pitwall: 3 new commits upstream` instead, since a pull would fail or get in your way. A pane still
 on older code than its clone has, as after `pitwall update` in a shell, says `pitwall: clone has newer code ·
-/update`. `"update_check": false` in the state dir's `settings.json` stops the checks.
+/update`. `"update_check": false` in the state dir's `settings.json` stops the checks, as does its line
+in `/settings`, which also shows when a pane last checked.
 
 `/update` pulls the clone and installs it again, as `pitwall update` does, when the clone is behind
 its upstream with nothing of yours in it; otherwise it builds `pitwall` again from the clone as it
@@ -299,6 +301,24 @@ A package manager can't touch `~/.claude`, so take pitwall out of it first, then
 | Homebrew | `pitwall uninstall --keep-binary`, then `brew uninstall pitwall` |
 | The AUR | `pitwall uninstall --keep-binary`, then `sudo pacman -R pitwall-bin` |
 | npm | `pitwall uninstall --keep-binary`, then `npm uninstall -g @naorlov/pitwall` |
+
+## Settings
+
+`/settings` opens a box over the tab, and Esc closes it. It shows what runs in the background and how
+it last went, in red where that failed, as of now, since it is read again each time it is drawn:
+
+- **Sync**: the remote, when the last sync went through, and the whole error of one that failed.
+  `/sync-now` syncs, `/sync-timer` turns the two-minute timer on or off, and `/sync-settings` shares
+  the panes' settings with the other machines or keeps this machine's to itself, as `pitwall sync`,
+  `pitwall sync timer on|off` and `pitwall sync settings on|off` do. A sync run here and one the timer
+  starts never overlap: whichever comes second leaves at once.
+- **Update check**: the clone, when a pane last looked for new commits, and what it found.
+- **Google Docs**: when each Doc artifact last synced, or why it didn't.
+- **Widgets**: when each of the session's widgets last ran, and how a failed run ended.
+- **Choices**: the choices kept in `settings.json`, with the command that changes each.
+
+↑↓ pick a line and Enter acts on it: syncs now, turns the timer or the sharing of settings on or
+off, or steps a choice on as its command does.
 
 ## Centred scrolling
 
