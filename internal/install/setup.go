@@ -78,7 +78,7 @@ type setup struct {
 	install Install
 	// previous is the install the last setup pointed things at, when it was another.
 	previous *Install
-	undo     Undo
+	undo     UndoRecord
 	report   Report
 }
 
@@ -106,7 +106,7 @@ func Setup(install Install, options Options) (Report, error) {
 	if s.DryRun {
 		return s.report, nil
 	}
-	return s.report, writeRecord(&Record{Version: VersionString(), Install: install, Parts: Parts, Undo: s.undo})
+	return s.report, writeRecord(&Record{Version: VersionString(), Install: install, Parts: SetupParts, Undo: s.undo})
 }
 
 // SetupChanges are the changes setup would make now, for a prompt to list.
@@ -212,10 +212,10 @@ func (s *setup) writeFile(path string, data []byte, what string) error {
 }
 
 // readJSONObject reads the file's JSON object, or a new one when there is no file.
-func readJSONObject(path string) (*object, bool, error) {
+func readJSONObject(path string) (*orderedObject, bool, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return newObject(), false, nil
+		return newOrderedObject(), false, nil
 	}
 	if err != nil {
 		return nil, false, err
@@ -224,7 +224,7 @@ func readJSONObject(path string) (*object, bool, error) {
 	if err != nil {
 		return nil, true, fmt.Errorf("%s: %w", path, err)
 	}
-	o, ok := value.(*object)
+	o, ok := value.(*orderedObject)
 	if !ok {
 		return nil, true, fmt.Errorf("%s isn't a JSON object", path)
 	}
@@ -255,14 +255,14 @@ func (s *setup) claudeSettings() error {
 		}
 		found := false
 		for _, group := range groups {
-			group, ok := group.(*object)
+			group, ok := group.(*orderedObject)
 			if !ok {
 				continue
 			}
 			list, _ := group.get("hooks")
 			hookList, _ := list.([]any)
 			for _, hook := range hookList {
-				hook, ok := hook.(*object)
+				hook, ok := hook.(*orderedObject)
 				if !ok {
 					continue
 				}
@@ -277,11 +277,11 @@ func (s *setup) claudeSettings() error {
 			}
 		}
 		if !found {
-			group := newObject()
+			group := newOrderedObject()
 			if want.matcher != "" {
 				group.set("matcher", want.matcher)
 			}
-			hook := newObject()
+			hook := newOrderedObject()
 			hook.set("type", "command")
 			hook.set("command", want.command)
 			group.set("hooks", []any{hook})
@@ -292,9 +292,9 @@ func (s *setup) claudeSettings() error {
 	// for the pane, wrapping a status line already set so it still shows.
 	current, _ := settings.get("statusLine")
 	if falsy(current) {
-		current = newObject()
+		current = newOrderedObject()
 	}
-	line, ok := current.(*object)
+	line, ok := current.(*orderedObject)
 	if !ok {
 		return fmt.Errorf("%s: statusLine isn't an object", path)
 	}
@@ -303,7 +303,7 @@ func (s *setup) claudeSettings() error {
 		if _, had := settings.get("statusLine"); !had {
 			s.undo.key(path, "statusLine")
 		}
-		updated := newObject()
+		updated := newOrderedObject()
 		for _, key := range line.keys {
 			updated.set(key, line.values[key])
 		}
@@ -323,15 +323,15 @@ func (s *setup) claudeSettings() error {
 }
 
 // childObject is the object at key, made when there is none, as Python's setdefault does.
-func childObject(parent *object, key string, made func()) (*object, error) {
+func childObject(parent *orderedObject, key string, made func()) (*orderedObject, error) {
 	value, ok := parent.get(key)
 	if !ok {
-		child := newObject()
+		child := newOrderedObject()
 		parent.set(key, child)
 		made()
 		return child, nil
 	}
-	child, ok := value.(*object)
+	child, ok := value.(*orderedObject)
 	if !ok {
 		return nil, fmt.Errorf("%s isn't an object", key)
 	}
@@ -349,7 +349,7 @@ func falsy(value any) bool {
 		return value == ""
 	case []any:
 		return len(value) == 0
-	case *object:
+	case *orderedObject:
 		return len(value.keys) == 0
 	case interface{ String() string }:
 		return strings.Trim(value.String(), "0.-+eE") == ""
@@ -570,7 +570,7 @@ func (s *setup) kimi() error {
 		addition := kimiBlock(s.install.Binary)
 		if text != "" && !strings.HasSuffix(text, "\n") {
 			addition = "\n" + addition
-			s.undo.tail(path, "\n")
+			s.undo.recordEnding(path, "\n")
 		}
 		if err := s.appendKimiConfig(path, addition, missing); err != nil {
 			return err
@@ -654,7 +654,7 @@ func (s *setup) linkInstructions(path string) error {
 	updated := markedBlock.ReplaceAllLiteralString(current, marked)
 	if !markedBlock.MatchString(current) {
 		kept := strings.TrimRight(current, "\n")
-		s.undo.tail(path, current[len(kept):])
+		s.undo.recordEnding(path, current[len(kept):])
 		updated = kept + "\n\n" + marked + "\n"
 	}
 	return s.writeFile(path, []byte(updated), "pitwall's instructions between its markers")
@@ -690,18 +690,18 @@ func (s *setup) pi() error {
 	// told otherwise; Kimi Code's own config knows the account's region.
 	if baseURL := kimiBaseURL(); baseURL != "" {
 		path := filepath.Join(piDir, "models.json")
-		if err := s.updateJSON(path, func(models *object) bool {
+		if err := s.updateJSON(path, func(models *orderedObject) bool {
 			providers, err := childObject(models, "providers", func() { s.undo.key(path, "providers") })
 			if err != nil {
 				return false
 			}
 			value, ok := providers.get("kimi-coding")
 			if !ok {
-				value = newObject()
+				value = newOrderedObject()
 				providers.set("kimi-coding", value)
 				s.undo.key(path, "providers", "kimi-coding")
 			}
-			provider, ok := value.(*object)
+			provider, ok := value.(*orderedObject)
 			if !ok || !falsy(provider.values["baseUrl"]) {
 				return false
 			}
@@ -713,7 +713,7 @@ func (s *setup) pi() error {
 		}
 	}
 	path := filepath.Join(piDir, "settings.json")
-	if err := s.updateJSON(path, func(settings *object) bool {
+	if err := s.updateJSON(path, func(settings *orderedObject) bool {
 		if _, ok := settings.get("defaultProvider"); ok {
 			return false
 		}
@@ -729,14 +729,14 @@ func (s *setup) pi() error {
 	return s.linkInstructions(filepath.Join(piDir, "AGENTS.md"))
 }
 
-func hasKey(o *object, key string) bool {
+func hasKey(o *orderedObject, key string) bool {
 	_, ok := o.get(key)
 	return ok
 }
 
 // updateJSON applies change to the file's object, or to a new one when there is no file; a file
 // that isn't a JSON object is left alone.
-func (s *setup) updateJSON(path string, change func(*object) bool, what string) error {
+func (s *setup) updateJSON(path string, change func(*orderedObject) bool, what string) error {
 	current, _, err := readJSONObject(path)
 	if err != nil || !change(current) {
 		return nil

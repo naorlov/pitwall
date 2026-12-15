@@ -27,8 +27,8 @@ func ReleasesAPI() string {
 	return "https://api.github.com/repos/naorlov/pitwall/releases/latest"
 }
 
-// LatestRelease is a release as GitHub's API describes it.
-type LatestRelease struct {
+// GitHubRelease is a release as GitHub's API describes it.
+type GitHubRelease struct {
 	Tag    string `json:"tag_name"`
 	Assets []struct {
 		Name string `json:"name"`
@@ -37,9 +37,9 @@ type LatestRelease struct {
 }
 
 // Version is the release's version, without the tag's v.
-func (r LatestRelease) Version() string { return strings.TrimPrefix(r.Tag, "v") }
+func (r GitHubRelease) Version() string { return strings.TrimPrefix(r.Tag, "v") }
 
-func (r LatestRelease) asset(name string) (string, bool) {
+func (r GitHubRelease) asset(name string) (string, bool) {
 	for _, asset := range r.Assets {
 		if asset.Name == name {
 			return asset.URL, true
@@ -68,18 +68,18 @@ func get(url string) (io.ReadCloser, error) {
 }
 
 // FetchLatestRelease asks GitHub for the latest release.
-func FetchLatestRelease() (LatestRelease, error) {
+func FetchLatestRelease() (GitHubRelease, error) {
 	body, err := get(ReleasesAPI())
 	if err != nil {
-		return LatestRelease{}, err
+		return GitHubRelease{}, err
 	}
 	defer body.Close()
-	var release LatestRelease
+	var release GitHubRelease
 	if err := json.NewDecoder(io.LimitReader(body, 1<<20)).Decode(&release); err != nil {
-		return LatestRelease{}, err
+		return GitHubRelease{}, err
 	}
 	if _, ok := ParseVersion(release.Tag); !ok {
-		return LatestRelease{}, fmt.Errorf("the latest release's tag %q is no version", release.Tag)
+		return GitHubRelease{}, fmt.Errorf("the latest release's tag %q is no version", release.Tag)
 	}
 	return release, nil
 }
@@ -122,7 +122,7 @@ func TarballName(version string) string {
 
 // DownloadRelease downloads the release's tarball for this machine, checks it against the release's
 // checksums.txt, and unpacks it into dir, which must not exist yet.
-func DownloadRelease(release LatestRelease, dir string) error {
+func DownloadRelease(release GitHubRelease, dir string) error {
 	name := TarballName(release.Version())
 	tarballURL, ok := release.asset(name)
 	if !ok {

@@ -28,8 +28,8 @@ func init() {
 	}
 }
 
-// needsConfirmation is the exit code of a command that would ask, run with no terminal to ask on.
-const needsConfirmation = 3
+// exitNeedsConfirmation is the exit code of a command that would ask, run with no terminal to ask on.
+const exitNeedsConfirmation = 3
 
 const maintenanceHelp = `Maintaining pitwall, for an agent asked to update or repair it
 
@@ -53,7 +53,7 @@ the command's --dry-run output, and run them only once the user says so:
   pitwall uninstall [--keep-binary] [--purge]
   pitwall switch release|homebrew|aur|npm|source
   --purge, which removes the state dir: the plans, artifacts, Later lists and history
-  pitwall migrate, a layout migration run by hand
+  pitwall migrate, which moves an old state dir's files into a folder per project
 
 Never edit pitwall's hooks, its status line or the CLAUDE.md import by hand. Fix them with
 pitwall doctor --fix, so that a later uninstall still finds what setup wrote.
@@ -121,10 +121,10 @@ func printReport(report install.Report, dryRun bool) {
 func fail(command string, err error, asJSON bool, report any) int {
 	code := 1
 	if errors.Is(err, errNeedsConfirmation) {
-		code = needsConfirmation
+		code = exitNeedsConfirmation
 	}
 	if asJSON {
-		printJSON(map[string]any{"error": err.Error(), "needs_confirmation": code == needsConfirmation, "report": report})
+		printJSON(map[string]any{"error": err.Error(), "needs_confirmation": code == exitNeedsConfirmation, "report": report})
 	} else {
 		fmt.Fprintf(os.Stderr, "pitwall %s: %v\n", command, err)
 	}
@@ -256,9 +256,9 @@ func declined(command string, err error, asJSON bool, plan any) int {
 	return 1
 }
 
-// update updates the install its own kind's way. A clone runs install.sh, which pulls it and builds
+// updateCommand updates the install its own kind's way. A clone runs install.sh, which pulls it and builds
 // it again, as before there were releases.
-func update(args []string) int {
+func updateCommand(args []string) int {
 	set, rest, ok := flags(args, "--dry-run", "--json", "--yes")
 	if !ok || len(rest) > 0 {
 		return usageError()
@@ -277,7 +277,7 @@ func update(args []string) int {
 			fmt.Fprintln(os.Stderr, "pitwall update:", err)
 			return 1
 		}
-		for _, aside := range install.AsideDirs(install.DefaultDir()) {
+		for _, aside := range install.MovedAsideDirs(install.DefaultDir()) {
 			os.RemoveAll(aside)
 		}
 		fmt.Println("Panes already open run the new code after /update.")
@@ -382,7 +382,7 @@ func doctorCommand(args []string) int {
 	}
 	current := install.Current()
 	report := doctorReport{Install: current, Problems: install.Doctor(current), Panes: selfupdate.OtherPanes(current.Dir)}
-	if needed := layout.TooNew(state.Dir(), layout.Known); needed != "" {
+	if needed := layout.RequiredVersion(state.Dir(), layout.Known); needed != "" {
 		report.Problems = append(report.Problems, install.Problem{Check: "layout", Problem: fmt.Sprintf("the state dir is laid out for pitwall %s or newer", needed), Fix: "pitwall update"})
 	}
 	if set["--fix"] && len(report.Problems) > 0 && current.Kind != install.Unknown {
@@ -427,7 +427,7 @@ func printProblems(report doctorReport) {
 	}
 }
 
-// checkSetup is the check a person's run of pitwall makes before the pane starts: it sets up an
+// checkSetup is the check an interactive run of pitwall, one with a terminal, makes before the pane starts: it sets up an
 // install setup never ran for once the user agrees, sets up again after an upgrade, and asks when
 // the hooks were taken out. It never runs from a hook, and asks only on a terminal; stop says the
 // pane shouldn't start.
@@ -436,7 +436,7 @@ func checkSetup() (code int, stop bool) {
 		return 0, false
 	}
 	current := install.Current()
-	found, newParts := install.CheckFirstRun(current)
+	found, newParts := install.CheckSetupState(current)
 	run := func() bool {
 		report, err := install.Setup(current, install.Options{Out: os.Stderr})
 		if err != nil {

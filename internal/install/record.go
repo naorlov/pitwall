@@ -7,41 +7,41 @@ import (
 	"slices"
 )
 
-// Parts are what setup sets up. A release whose setup adds one asks before setting it up.
-var Parts = []string{"links", "claude-hooks", "claude-status-line", "claude-md", "claude-plugins", "kimi", "pi"}
+// SetupParts are what setup sets up. A release whose setup adds one asks before setting it up.
+var SetupParts = []string{"links", "claude-hooks", "claude-status-line", "claude-md", "claude-plugins", "kimi", "pi"}
 
 // Record is what the last setup did: which version ran it, the install it pointed things at, and
 // what an uninstall needs to put each file back as it was.
 type Record struct {
-	Version string   `json:"version"`
-	Install Install  `json:"install"`
-	Parts   []string `json:"parts"`
-	Undo    Undo     `json:"undo"`
+	Version string     `json:"version"`
+	Install Install    `json:"install"`
+	Parts   []string   `json:"parts"`
+	Undo    UndoRecord `json:"undo"`
 	// HooksDeclined is a user who took the hooks out and said not to put them back.
 	HooksDeclined bool `json:"hooks_declined,omitempty"`
 }
 
-// Undo is what setup changed from scratch, kept from the first setup that changed it, for uninstall.
-type Undo struct {
+// UndoRecord is what setup changed from scratch, kept from the first setup that changed it, for uninstall.
+type UndoRecord struct {
 	// Created are the files setup made.
 	Created []string `json:"created,omitempty"`
 	// Links are the links setup replaced, by path, with the target each had.
 	Links map[string]string `json:"links,omitempty"`
-	// Tails are the text setup took off a file's end, or "\n" when it added one before its own.
-	Tails map[string]string `json:"tails,omitempty"`
+	// OriginalEndings are how each file ended before setup: the text setup took off its end, or "\n" when it added a line break before its own.
+	OriginalEndings map[string]string `json:"tails,omitempty"`
 	// Keys are the keys setup added to a JSON file, each as its path from the top.
 	Keys map[string][][]string `json:"keys,omitempty"`
 }
 
-func (u *Undo) created(path string) {
+func (u *UndoRecord) created(path string) {
 	if !slices.Contains(u.Created, path) {
 		u.Created = append(u.Created, path)
 	}
 }
 
-func (u *Undo) wasCreated(path string) bool { return slices.Contains(u.Created, path) }
+func (u *UndoRecord) wasCreated(path string) bool { return slices.Contains(u.Created, path) }
 
-func (u *Undo) link(path, target string) {
+func (u *UndoRecord) link(path, target string) {
 	if u.Links == nil {
 		u.Links = map[string]string{}
 	}
@@ -50,14 +50,14 @@ func (u *Undo) link(path, target string) {
 	}
 }
 
-func (u *Undo) tail(path, tail string) {
-	if u.Tails == nil {
-		u.Tails = map[string]string{}
+func (u *UndoRecord) recordEnding(path, ending string) {
+	if u.OriginalEndings == nil {
+		u.OriginalEndings = map[string]string{}
 	}
-	u.Tails[path] = tail
+	u.OriginalEndings[path] = ending
 }
 
-func (u *Undo) key(path string, key ...string) {
+func (u *UndoRecord) key(path string, key ...string) {
 	if u.Keys == nil {
 		u.Keys = map[string][][]string{}
 	}
@@ -66,7 +66,7 @@ func (u *Undo) key(path string, key ...string) {
 	}
 }
 
-func (u *Undo) addedKey(path string, key ...string) bool {
+func (u *UndoRecord) addedKey(path string, key ...string) bool {
 	return slices.ContainsFunc(u.Keys[path], func(k []string) bool { return slices.Equal(k, key) })
 }
 

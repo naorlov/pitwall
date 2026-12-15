@@ -39,8 +39,8 @@ func chain(failAt string) []Layout {
 
 func TestAStateDirWithNoLayoutFileHasTheFirstLayout(t *testing.T) {
 	dir := t.TempDir()
-	if Recorded(dir) != "0.4.27" || TooNew(dir, Known) != "" || len(Pending(dir, Known)) != 0 {
-		t.Fatalf("recorded %s, too new %q, pending %v", Recorded(dir), TooNew(dir, Known), Pending(dir, Known))
+	if Recorded(dir) != "0.4.27" || RequiredVersion(dir, Known) != "" || len(Pending(dir, Known)) != 0 {
+		t.Fatalf("recorded %s, required version %q, pending %v", Recorded(dir), RequiredVersion(dir, Known), Pending(dir, Known))
 	}
 	if done, err := Migrate(dir, Known); err != nil || len(done) != 0 || exists(filepath.Join(dir, FileName)) {
 		t.Fatalf("today's layout migrated: %v %v", done, err)
@@ -55,7 +55,7 @@ func TestForVersionIsTheLatestLayoutAtOrBelowIt(t *testing.T) {
 	}
 }
 
-func TestAChainCutShortCarriesOnFromItsLastStep(t *testing.T) {
+func TestMigrateResumesAfterLastCompletedStep(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("kept"), 0o644)
 	done, err := Migrate(dir, chain("0.9.0"))
@@ -81,7 +81,7 @@ func TestAnOldBinaryNamesTheVersionANewerLayoutNeeds(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o644)
 	Migrate(dir, chain(""))
-	if needed := TooNew(dir, Known); needed != "0.9.0" {
+	if needed := RequiredVersion(dir, Known); needed != "0.9.0" {
 		t.Fatalf("needs %q", needed)
 	}
 	if done, err := Migrate(dir, Known); err != nil || len(done) != 0 || Recorded(dir) != "0.9.0" {
@@ -94,7 +94,7 @@ func TestAnOldBinaryNamesTheVersionANewerLayoutNeeds(t *testing.T) {
 	}
 }
 
-func TestMigrationWaitsForRunningSessionsThenTellsThose(t *testing.T) {
+func TestMigrateWaitsForRunningSessionsThenNotifiesThem(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("HOME", root)
 	dir := filepath.Join(root, "state")

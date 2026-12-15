@@ -28,9 +28,9 @@ func npmPlatformPackage() string {
 	return fmt.Sprintf("%s-%s-%s", npmPackage, npmPlatforms[runtime.GOOS], npmPlatforms[runtime.GOARCH])
 }
 
-// OwnWork says why the clone holds work of its own, which a switch or an uninstall never moves
+// UnpushedWork says why the clone holds work of its own, which a switch or an uninstall never moves
 // aside: changes not committed, commits its upstream lacks, or no upstream to tell; "" when none.
-func OwnWork(clone string) string {
+func UnpushedWork(clone string) string {
 	status, ok := selfupdate.Check(clone)
 	switch {
 	case !ok:
@@ -43,11 +43,11 @@ func OwnWork(clone string) string {
 	return ""
 }
 
-// asideKinds are the kinds an install moved aside is named by.
-var asideKinds = []Kind{Clone, Release, Homebrew, AUR, NPM}
+// movedAsideKinds are the kinds an install moved aside is named by.
+var movedAsideKinds = []Kind{Clone, Release, Homebrew, AUR, NPM}
 
-// asideDir is where an install at dir is moved aside to.
-func asideDir(dir string, kind Kind) string {
+// movedAsideDir is where an install at dir is moved aside to.
+func movedAsideDir(dir string, kind Kind) string {
 	aside := fmt.Sprintf("%s.%s-%s", dir, kind, time.Now().Format("20060102-150405"))
 	for n := 2; exists(aside); n++ {
 		aside = fmt.Sprintf("%s.%s-%s-%d", dir, kind, time.Now().Format("20060102-150405"), n)
@@ -55,12 +55,12 @@ func asideDir(dir string, kind Kind) string {
 	return aside
 }
 
-// AsideDirs are the installs moved aside from dir, which the next update or an uninstall removes.
-func AsideDirs(dir string) []string {
+// MovedAsideDirs are the installs moved aside from dir, which the next update or an uninstall removes.
+func MovedAsideDirs(dir string) []string {
 	matches, _ := filepath.Glob(dir + ".*-*")
 	return slices.DeleteFunc(matches, func(path string) bool {
 		kind, _, _ := strings.Cut(strings.TrimPrefix(path, dir+"."), "-")
-		return !slices.Contains(asideKinds, Kind(kind))
+		return !slices.Contains(movedAsideKinds, Kind(kind))
 	})
 }
 
@@ -86,7 +86,7 @@ func verify(install Install) error {
 	return nil
 }
 
-// commandRunner runs a package manager's command, with its output to the options' Out.
+// runCommand runs a package manager's command, with its output to the options' Out.
 func (o Options) runCommand(report *Report, name string, args ...string) error {
 	report.change("run %s %s", name, strings.Join(args, " "))
 	if o.DryRun {
@@ -161,8 +161,8 @@ func swapInPlace(current Install, options Options, report *Report, make func(dir
 		os.RemoveAll(newDir)
 		return err
 	}
-	earlier := AsideDirs(current.Dir)
-	aside := asideDir(current.Dir, current.Kind)
+	earlier := MovedAsideDirs(current.Dir)
+	aside := movedAsideDir(current.Dir, current.Kind)
 	if err := os.Rename(current.Dir, aside); err != nil {
 		os.RemoveAll(newDir)
 		return err
@@ -204,7 +204,7 @@ func Switch(current Install, to Kind, options Options) (Report, error) {
 		return report, fmt.Errorf("pitwall is a %s install already", to)
 	}
 	if current.Kind == Clone {
-		if why := OwnWork(current.Dir); why != "" {
+		if why := UnpushedWork(current.Dir); why != "" {
 			return report, fmt.Errorf("%s stays: %s, so it may be someone's work on pitwall", current.Dir, why)
 		}
 	}
@@ -320,7 +320,7 @@ func finishSwitch(current, installed Install, options Options, report *Report, r
 	}
 	switch current.Kind {
 	case Clone, Release:
-		aside := asideDir(current.Dir, current.Kind)
+		aside := movedAsideDir(current.Dir, current.Kind)
 		if err := os.Rename(current.Dir, aside); err != nil {
 			return err
 		}

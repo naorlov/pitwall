@@ -57,9 +57,9 @@ func ForVersion(known []Layout, version string) string {
 	return found
 }
 
-// TooNew says, for a state dir a newer pitwall migrated, which version this binary must be updated
+// RequiredVersion says, for a state dir a newer pitwall migrated, which version this binary must be updated
 // to; "" when this binary knows the state dir's layout. Such a binary writes nothing there.
-func TooNew(stateDir string, known []Layout) string {
+func RequiredVersion(stateDir string, known []Layout) string {
 	if recorded := Recorded(stateDir); install.CompareVersions(recorded, Current(known)) > 0 {
 		return recorded
 	}
@@ -68,7 +68,7 @@ func TooNew(stateDir string, known []Layout) string {
 
 // ReadOnlyMessage says why this binary leaves the state dir alone; "" when it doesn't.
 func ReadOnlyMessage() string {
-	needed := TooNew(state.Dir(), Known)
+	needed := RequiredVersion(state.Dir(), Known)
 	if needed == "" {
 		return ""
 	}

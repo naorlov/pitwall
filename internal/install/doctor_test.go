@@ -15,14 +15,14 @@ func setVersion(t *testing.T, version string) {
 	t.Cleanup(func() { Version = old })
 }
 
-func TestFirstRunCheck(t *testing.T) {
+func TestCheckSetupState(t *testing.T) {
 	root := t.TempDir()
 	install := fakeInstall(t, filepath.Join(root, "share", "pitwall"), Release)
 	home := testHome(t, root)
 	setVersion(t, "0.4.27")
-	check := func(want FirstRun) []string {
+	check := func(want SetupState) []string {
 		t.Helper()
-		got, parts := CheckFirstRun(install)
+		got, parts := CheckSetupState(install)
 		if got != want {
 			t.Fatalf("got %q, want %q", got, want)
 		}
@@ -61,10 +61,10 @@ func TestFirstRunCheck(t *testing.T) {
 	Setup(install, Options{})
 	other := fakeInstall(t, filepath.Join(root, "other"), Clone)
 	os.WriteFile(filepath.Join(home, ".claude", "settings.json"), []byte("{}\n"), 0o644)
-	if got, _ := CheckFirstRun(other); got != SetUp {
+	if got, _ := CheckSetupState(other); got != SetUp {
 		t.Errorf("another install: %q", got)
 	}
-	if got, _ := CheckFirstRun(Install{Kind: Unknown}); got != SetUp {
+	if got, _ := CheckSetupState(Install{Kind: Unknown}); got != SetUp {
 		t.Errorf("go run: %q", got)
 	}
 }

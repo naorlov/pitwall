@@ -222,7 +222,7 @@ func run(args []string) int {
 	case "uninstall":
 		return uninstallCommand(args[1:])
 	case "update":
-		return update(args[1:])
+		return updateCommand(args[1:])
 	case "switch":
 		return switchCommand(args[1:])
 	case "doctor":

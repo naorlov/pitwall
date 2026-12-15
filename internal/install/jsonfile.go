@@ -9,29 +9,29 @@ import (
 	"strings"
 )
 
-// object is a JSON object that keeps its keys in the order the file has them, as Python's json does,
+// orderedObject is a JSON object that keeps its keys in the order the file has them, as Python's json does,
 // so that a file setup rewrites changes only where setup changed it.
-type object struct {
+type orderedObject struct {
 	keys   []string
 	values map[string]any
 }
 
-func newObject() *object { return &object{values: map[string]any{}} }
+func newOrderedObject() *orderedObject { return &orderedObject{values: map[string]any{}} }
 
-func (o *object) get(key string) (any, bool) {
+func (o *orderedObject) get(key string) (any, bool) {
 	value, ok := o.values[key]
 	return value, ok
 }
 
 // set puts value at key, which keeps its place when it is there already, as a Python dict does.
-func (o *object) set(key string, value any) {
+func (o *orderedObject) set(key string, value any) {
 	if _, ok := o.values[key]; !ok {
 		o.keys = append(o.keys, key)
 	}
 	o.values[key] = value
 }
 
-func (o *object) remove(key string) {
+func (o *orderedObject) remove(key string) {
 	if _, ok := o.values[key]; !ok {
 		return
 	}
@@ -44,13 +44,13 @@ func (o *object) remove(key string) {
 	}
 }
 
-func (o *object) object(key string) (*object, bool) {
+func (o *orderedObject) object(key string) (*orderedObject, bool) {
 	value, _ := o.get(key)
-	child, ok := value.(*object)
+	child, ok := value.(*orderedObject)
 	return child, ok
 }
 
-func (o *object) str(key string) string {
+func (o *orderedObject) str(key string) string {
 	value, _ := o.get(key)
 	text, _ := value.(string)
 	return text
@@ -79,7 +79,7 @@ func parseValue(decoder *json.Decoder) (any, error) {
 	case json.Delim:
 		switch token {
 		case '{':
-			o := newObject()
+			o := newOrderedObject()
 			for decoder.More() {
 				key, err := decoder.Token()
 				if err != nil {
@@ -122,7 +122,7 @@ func formatJSON(value any) []byte {
 func writeJSON(out *bytes.Buffer, value any, depth int) {
 	indent := func(depth int) { out.WriteString("\n" + strings.Repeat("  ", depth)) }
 	switch value := value.(type) {
-	case *object:
+	case *orderedObject:
 		if len(value.keys) == 0 {
 			out.WriteString("{}")
 			return

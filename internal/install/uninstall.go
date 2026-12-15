@@ -37,7 +37,7 @@ type UninstallReport struct {
 type uninstall struct {
 	UninstallOptions
 	installs []Install
-	undo     Undo
+	undo     UndoRecord
 	recorded bool
 	report   UninstallReport
 	stamp    string
@@ -118,7 +118,7 @@ func (u *uninstall) edit(path, text string, remove bool, what string) error {
 
 // editJSON rewrites the file's object with change, which says whether it changed it; a file setup
 // made and that holds nothing else goes.
-func (u *uninstall) editJSON(path string, change func(*object) bool, what string) error {
+func (u *uninstall) editJSON(path string, change func(*orderedObject) bool, what string) error {
 	o, found, err := readJSONObject(path)
 	if err != nil || !found || !change(o) {
 		return nil
@@ -129,7 +129,7 @@ func (u *uninstall) editJSON(path string, change func(*object) bool, what string
 
 func (u *uninstall) claudeSettings() error {
 	path := claudeSettingsPath()
-	return u.editJSON(path, func(settings *object) bool {
+	return u.editJSON(path, func(settings *orderedObject) bool {
 		changed := false
 		if hooks, ok := settings.object("hooks"); ok {
 			for _, event := range slices.Clone(hooks.keys) {
@@ -139,7 +139,7 @@ func (u *uninstall) claudeSettings() error {
 				}
 				removedHere := false
 				groups = slices.DeleteFunc(groups, func(value any) bool {
-					group, ok := value.(*object)
+					group, ok := value.(*orderedObject)
 					if !ok {
 						return false
 					}
@@ -148,7 +148,7 @@ func (u *uninstall) claudeSettings() error {
 						return false
 					}
 					kept := slices.DeleteFunc(slices.Clone(list), func(value any) bool {
-						hook, ok := value.(*object)
+						hook, ok := value.(*orderedObject)
 						return ok && slices.Contains(pitwallHookCommands, hook.str("command"))
 					})
 					if len(kept) == len(list) {
@@ -256,7 +256,7 @@ func (u *uninstall) kimi() error {
 	text := string(data)
 	for _, install := range u.installs {
 		block := kimiBlock(install.Binary)
-		if u.undo.Tails[path] == "\n" && strings.Contains(text, "\n"+block) {
+		if u.undo.OriginalEndings[path] == "\n" && strings.Contains(text, "\n"+block) {
 			block = "\n" + block
 		}
 		text = strings.Replace(text, block, "", 1)
@@ -303,7 +303,7 @@ func (u *uninstall) agentsFile(path string) error {
 	}
 	text := string(data)
 	if markedBlockAtEnd.MatchString(text) {
-		text = markedBlockAtEnd.ReplaceAllLiteralString(text, "") + cmp.Or(u.undo.Tails[path], "\n")
+		text = markedBlockAtEnd.ReplaceAllLiteralString(text, "") + cmp.Or(u.undo.OriginalEndings[path], "\n")
 	} else {
 		text = markedBlock.ReplaceAllLiteralString(text, "")
 	}
@@ -329,7 +329,7 @@ func (u *uninstall) pi() error {
 			continue
 		}
 		slices.SortFunc(keys, func(a, b []string) int { return cmp.Compare(len(b), len(a)) })
-		if err := u.editJSON(path, func(o *object) bool {
+		if err := u.editJSON(path, func(o *orderedObject) bool {
 			changed := false
 			for _, key := range keys {
 				parent := o
@@ -343,7 +343,7 @@ func (u *uninstall) pi() error {
 				}
 				last := key[len(key)-1]
 				value, ok := parent.get(last)
-				if child, isObject := value.(*object); ok && (!isObject || len(child.keys) == 0) {
+				if child, isObject := value.(*orderedObject); ok && (!isObject || len(child.keys) == 0) {
 					parent.remove(last)
 					changed = true
 				}
@@ -411,7 +411,7 @@ func (u *uninstall) installFolders() error {
 		asideFrom = append(asideFrom, install.Dir)
 		switch install.Kind {
 		case Clone:
-			if why := OwnWork(install.Dir); why != "" {
+			if why := UnpushedWork(install.Dir); why != "" {
 				u.report.note("%s stays: %s", install.Dir, why)
 				continue
 			}
@@ -430,7 +430,7 @@ func (u *uninstall) installFolders() error {
 	}
 	slices.Sort(asideFrom)
 	for _, dir := range slices.Compact(asideFrom) {
-		for _, aside := range AsideDirs(dir) {
+		for _, aside := range MovedAsideDirs(dir) {
 			if err := remove(aside); err != nil {
 				return err
 			}

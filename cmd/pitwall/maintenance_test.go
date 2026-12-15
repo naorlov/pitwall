@@ -67,7 +67,7 @@ func TestCommandsThatWouldAskExitWithThreeWithNoTerminal(t *testing.T) {
 	binary, env := releaseInstall(t, "0.4.27")
 	for _, args := range [][]string{{"uninstall"}, {"uninstall", "--purge", "--json"}, {"doctor", "--fix"}} {
 		output, code := runInstalled(t, binary, env, args...)
-		if code != needsConfirmation {
+		if code != exitNeedsConfirmation {
 			t.Errorf("%v: exit %d\n%s", args, code, output)
 		}
 	}

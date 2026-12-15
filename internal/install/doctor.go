@@ -10,27 +10,27 @@ import (
 	"pitwall/internal/agents"
 )
 
-// FirstRun is what the check a person's run of pitwall makes finds to do about setup.
-type FirstRun string
+// SetupState is what the check of an interactive run of pitwall, one with a terminal, finds to do about setup.
+type SetupState string
 
 const (
 	// SetUp is nothing to do.
-	SetUp FirstRun = ""
+	SetUp SetupState = ""
 	// NeverSetUp is an install setup never ran for, as right after brew install: ask once.
-	NeverSetUp FirstRun = "never-set-up"
+	NeverSetUp SetupState = "never-set-up"
 	// Upgraded is an install set up by an older version, as after brew upgrade: set up again
 	// without asking, since setup only rewrites what it wrote.
-	Upgraded FirstRun = "upgraded"
+	Upgraded SetupState = "upgraded"
 	// NewParts is a release whose setup sets up something new: ask, listing it.
-	NewParts FirstRun = "new-parts"
+	NewParts SetupState = "new-parts"
 	// HooksGone is an install whose hooks were taken out by hand: say so and ask.
-	HooksGone FirstRun = "hooks-gone"
+	HooksGone SetupState = "hooks-gone"
 )
 
-// CheckFirstRun compares the setup record with this binary and checks the hooks are still in
+// CheckSetupState compares the setup record with this binary and checks the hooks are still in
 // settings.json. Another install's record, such as a clone's while a build of a second clone runs,
 // is that install's business.
-func CheckFirstRun(current Install) (FirstRun, []string) {
+func CheckSetupState(current Install) (SetupState, []string) {
 	if current.Kind == Unknown {
 		return SetUp, nil
 	}
@@ -46,7 +46,7 @@ func CheckFirstRun(current Install) (FirstRun, []string) {
 	case !hooks:
 		return SetUp, nil
 	}
-	if added := slices.DeleteFunc(slices.Clone(Parts), func(part string) bool { return slices.Contains(record.Parts, part) }); len(added) > 0 {
+	if added := slices.DeleteFunc(slices.Clone(SetupParts), func(part string) bool { return slices.Contains(record.Parts, part) }); len(added) > 0 {
 		return NewParts, added
 	}
 	if CompareVersions(record.Version, VersionString()) < 0 {
@@ -68,13 +68,13 @@ func missingHooks() []string {
 		if hooks != nil {
 			groups, _ := hooks.values[want.event].([]any)
 			for _, value := range groups {
-				group, _ := value.(*object)
+				group, _ := value.(*orderedObject)
 				if group == nil {
 					continue
 				}
 				list, _ := group.values["hooks"].([]any)
 				found = found || slices.ContainsFunc(list, func(value any) bool {
-					hook, ok := value.(*object)
+					hook, ok := value.(*orderedObject)
 					return ok && hook.str("command") == want.command
 				})
 			}

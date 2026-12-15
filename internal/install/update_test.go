@@ -112,7 +112,7 @@ func TestUpdateSwapsInTheLatestReleaseAndMovesTheOldAside(t *testing.T) {
 	if got := instructionsOf(t, install); got != "new" {
 		t.Errorf("the install holds %q", got)
 	}
-	if aside := AsideDirs(install.Dir); len(aside) != 1 || !strings.Contains(aside[0], ".release-") {
+	if aside := MovedAsideDirs(install.Dir); len(aside) != 1 || !strings.Contains(aside[0], ".release-") {
 		t.Errorf("moved aside: %v", aside)
 	}
 	if log, _ := os.ReadFile(filepath.Join(home, "setup.log")); string(log) != "old setup\nnew setup\n" {
@@ -123,7 +123,7 @@ func TestUpdateSwapsInTheLatestReleaseAndMovesTheOldAside(t *testing.T) {
 	if _, err := Update(install, Options{}); err != nil {
 		t.Fatal(err)
 	}
-	if aside := AsideDirs(install.Dir); len(aside) != 1 {
+	if aside := MovedAsideDirs(install.Dir); len(aside) != 1 {
 		t.Errorf("moved aside: %v", aside)
 	}
 }
@@ -134,8 +134,8 @@ func TestUpdateLeavesTheInstallWhenTheChecksumIsWrong(t *testing.T) {
 	if _, err := Update(install, Options{}); err == nil || !strings.Contains(err.Error(), "checksum") {
 		t.Fatalf("err %v", err)
 	}
-	if got := instructionsOf(t, install); got != "old" || len(AsideDirs(install.Dir)) != 0 {
-		t.Errorf("the install holds %q, aside %v", got, AsideDirs(install.Dir))
+	if got := instructionsOf(t, install); got != "old" || len(MovedAsideDirs(install.Dir)) != 0 {
+		t.Errorf("the install holds %q, aside %v", got, MovedAsideDirs(install.Dir))
 	}
 	if matches, _ := filepath.Glob(install.Dir + ".new-*"); len(matches) != 0 {
 		t.Errorf("left %v", matches)
@@ -148,8 +148,8 @@ func TestUpdatePointsEverythingBackWhenTheNewSetupFails(t *testing.T) {
 	if _, err := Update(install, Options{}); err == nil {
 		t.Fatal("no error")
 	}
-	if got := instructionsOf(t, install); got != "old" || len(AsideDirs(install.Dir)) != 0 {
-		t.Errorf("the install holds %q, aside %v", got, AsideDirs(install.Dir))
+	if got := instructionsOf(t, install); got != "old" || len(MovedAsideDirs(install.Dir)) != 0 {
+		t.Errorf("the install holds %q, aside %v", got, MovedAsideDirs(install.Dir))
 	}
 	if log, _ := os.ReadFile(filepath.Join(home, "setup.log")); string(log) != "old setup\nnew setup\nold setup\n" {
 		t.Errorf("setups run: %q", log)
@@ -181,7 +181,7 @@ func TestSwitchFromACloneToARelease(t *testing.T) {
 	if got := instructionsOf(t, clone); got != "new" || exists(filepath.Join(clone.Dir, ".git")) {
 		t.Errorf("the install holds %q", got)
 	}
-	if aside := AsideDirs(clone.Dir); len(aside) != 1 || !strings.Contains(aside[0], ".clone-") || !exists(filepath.Join(aside[0], ".git")) {
+	if aside := MovedAsideDirs(clone.Dir); len(aside) != 1 || !strings.Contains(aside[0], ".clone-") || !exists(filepath.Join(aside[0], ".git")) {
 		t.Errorf("moved aside: %v", aside)
 	}
 }
@@ -195,7 +195,7 @@ func TestSwitchRefusesToMoveACloneWithWorkOfItsOwn(t *testing.T) {
 	if _, err := Switch(clone, Release, Options{}); err == nil || !strings.Contains(err.Error(), "changes not committed") {
 		t.Fatalf("err %v", err)
 	}
-	if got := instructionsOf(t, clone); got != "mine" || len(AsideDirs(clone.Dir)) != 0 {
+	if got := instructionsOf(t, clone); got != "mine" || len(MovedAsideDirs(clone.Dir)) != 0 {
 		t.Errorf("the clone holds %q", got)
 	}
 }
