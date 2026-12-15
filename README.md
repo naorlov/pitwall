@@ -742,6 +742,20 @@ With no `--session`, comments go to the session the pane would follow there: the
 pane of the Rex tab or tmux window, else the session whose status was written last. The header names
 it, `s` picks another from the sessions with a status, and with none found `c` asks for one first.
 
+## Resuming after a usage limit
+
+A Claude Code session that runs out of its usage limit with a step still in progress picks its work
+up again by itself, two minutes after the limit resets. The gate notices the stop: Claude Code's
+`StopFailure` hook on a `rate_limit` error or the limit's message, that error at the end of the transcript, or a
+window in the rate limits at 100%. It then records the wait in `resume.json` in the session's folder
+and starts a one-shot timer (`systemd-run --user` on Linux, a launchd agent on macOS) that runs
+`pitwall resume-fire <session id>`. Whichever of the timer and the pane comes first queues one
+request in the inbox: "Your usage limit has reset: carry on with the current step."
+
+Meanwhile the pane's top line reads `Usage limit · resumes 06:32 (in 3h12m)`, and the current step
+shows as waiting for the limit to reset. Nothing is queued if you typed a request since the stop or
+no step is left in progress. `/resume-off` keeps the session waiting for you instead.
+
 ## Usage with Rex
 
 In [Rex](https://www.superlogical.com/rex), `rex/claude-with-pitwall.lua` defines an action

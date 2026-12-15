@@ -39,6 +39,7 @@ them: `ProjectName()`, `FindCheckout()`, `SessionDir()`, which finds a session's
 | `<session>/draft` | viewer | A half-typed line, saved on every key |
 | `<session>/images/N.png`, `<session>/pastes/N.txt` | viewer | Pasted images and long pastes; a request carries them |
 | `<session>/ratelimits.json` | `pitwall statusline` | Claude Code's rate limits as its status line was last given them, and when, for the pane |
+| `<session>/resume.json` | `pitwall gate` | The usage limit the session stopped on and when it resets; removed once the request that resumes it is queued |
 | `<session>/times` | viewer | When each step was first seen current and finished, for the durations in the right margin |
 | `<session>/plan.draft.<n>` | viewer | A draft for a plan, until `/ready` hands it over as the thoughts of a plan |
 | `<session>/replies.md` | the agent | Replies to questions asked in the pane, each a `## ` question line and the reply under it, newest last |
