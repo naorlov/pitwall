@@ -13,7 +13,7 @@ type Step struct {
 	State    string
 	Text     string
 	Substeps []Step
-	// Of a top-level step handed over to a subagent, its line ending ` → <name>`: the subagent's name.
+	// Of a step handed over to a subagent, at any level, its line ending ` → <name>`: the subagent's name.
 	Subagent string
 	// When the subagent last wrote its file, once ReadSubagentFiles found it; zero before.
 	SubagentFileMtime time.Time
@@ -42,7 +42,7 @@ type Status struct {
 
 var (
 	stepPattern = regexp.MustCompile(`^(\s*)- \[([x>~ ])\] (.*)$`)
-	// The end of a top-level step handed over to a subagent: ` → <name>`, the name fit for a file name.
+	// The end of a step handed over to a subagent: ` → <name>`, the name fit for a file name.
 	handedOverPattern = regexp.MustCompile(`\S\s+→\s+([A-Za-z0-9][A-Za-z0-9._-]*)$`)
 	// An item under Waiting on you that only says nothing waits, such as "Nothing at the moment",
 	// which the rules say to leave out: it is no question, though agents write it.
@@ -66,11 +66,11 @@ func Parse(text string) Status {
 			section = strings.ToLower(strings.TrimSpace(strings.TrimLeft(line, "# ")))
 		case step != nil && section == "steps":
 			added := Step{State: step[2], Text: step[3]}
+			if handedOver := handedOverPattern.FindStringSubmatch(added.Text); handedOver != nil {
+				added.Subagent = handedOver[1]
+			}
 			indent := indentColumns(step[1])
 			if indent == 0 || len(status.Steps) == 0 {
-				if handedOver := handedOverPattern.FindStringSubmatch(added.Text); handedOver != nil {
-					added.Subagent = handedOver[1]
-				}
 				status.Steps = append(status.Steps, added)
 				parentIndents = nil
 				break

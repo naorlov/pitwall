@@ -14,12 +14,17 @@ func SubagentFile(statusFile, name string) string {
 	return filepath.Join(state.SessionFile(statusFile, "agents"), name+".md")
 }
 
-// ReadSubagentFiles fills each step handed over to a subagent from the subagent's file, when it has
-// one with steps: they become the step's substeps, and the step's state follows them.
+// ReadSubagentFiles fills each step handed over to a subagent, at any level, from the subagent's file,
+// when it has one with steps: they become the step's substeps, and the step's state follows them.
 func (s *Status) ReadSubagentFiles(statusFile string) {
-	for i := range s.Steps {
-		step := &s.Steps[i]
+	readSubagentFiles(s.Steps, statusFile)
+}
+
+func readSubagentFiles(steps []Step, statusFile string) {
+	for i := range steps {
+		step := &steps[i]
 		if !step.IsHandedOver() {
+			readSubagentFiles(step.Substeps, statusFile)
 			continue
 		}
 		path := SubagentFile(statusFile, step.Subagent)

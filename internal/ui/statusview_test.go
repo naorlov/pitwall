@@ -1083,6 +1083,14 @@ func TestAStepHandedOverToASubagentShowsItsStepsLiveAndWhenItLastWrote(t *testin
 	}
 }
 
+func TestAStepHandedOverInsideAGroupShowsItsSubagentsStepsUnderIt(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.Write(p.StatusFile(), "# Goal\nTest\n\n# Steps\n- [>] My own step\n- [ ] Waiting on the photos\n  - [ ] Step 28 → photos\n")
+	p.Write(status.SubagentFile(p.StatusFile(), "photos"), "# Steps\n- [x] Copy\n- [>] Index\n")
+	p.Open()
+	p.WaitFor(contains("▶ Step 28 → photos", "photos · wrote", "✓ Copy", "▶ Index"))
+}
+
 func TestASubagentsStepsContradictingThemselvesAreMarkedUnderItsStep(t *testing.T) {
 	p := newParallelTestPane(t)
 	p.Write(p.StatusFile(), "# Goal\nTest\n\n# Steps\n- [>] Port the tests → porter\n")

@@ -151,7 +151,7 @@ func Layout(s Status, options LayoutOptions) []Line {
 			return !step.IsHandedOver() && (StepContradiction(step) != "" || (current > 1 && step.IsCurrent()))
 		}
 	}
-	contradictsItsSubsteps := func(step Step) bool { return StepContradiction(step) != "" }
+	contradictsItsSubsteps := func(step Step) bool { return !step.IsHandedOver() && StepContradiction(step) != "" }
 	var addSteps func(steps []Step, indent string, shortestFoldedRun int, contradicted func(Step) bool, subagent string)
 	addSteps = func(steps []Step, indent string, shortestFoldedRun int, contradicted func(Step) bool, subagent string) {
 		for index := 0; index < len(steps); index++ {
@@ -205,7 +205,7 @@ func Layout(s Status, options LayoutOptions) []Line {
 			lines[stepAt].FoldKey, lines[stepAt].EnclosingStepFold = key, key
 			folded, byHand := options.StepFoldOverrides[key]
 			if !byHand {
-				folded = !step.IsCurrent() && !lines[stepAt].Contradicted
+				folded = !step.IsCurrent() && !lines[stepAt].Contradicted && !holdsCurrentHandedOverStep(step.Substeps)
 			}
 			if !folded {
 				for i := substepsAt; i < len(lines); i++ {
@@ -232,6 +232,17 @@ func Layout(s Status, options LayoutOptions) []Line {
 	}
 	addSteps(s.Steps, "", 2, contradictionCheckFor(s.Steps), "")
 	return lines
+}
+
+// holdsCurrentHandedOverStep is whether a step handed over to a subagent, at any level of steps, is
+// current, so that a step grouping it stays open to show the subagent at work.
+func holdsCurrentHandedOverStep(steps []Step) bool {
+	for _, step := range steps {
+		if step.IsHandedOver() && step.IsCurrent() || !step.IsHandedOver() && holdsCurrentHandedOverStep(step.Substeps) {
+			return true
+		}
+	}
+	return false
 }
 
 func stepLine(step Step, indent string, contradicted bool, subagent string) Line {

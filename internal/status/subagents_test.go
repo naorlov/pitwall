@@ -111,3 +111,24 @@ func TestASubagentsStepsKeepTheirOwnNestingUnderTheHandedOverStep(t *testing.T) 
 		t.Fatalf("progress %q", got)
 	}
 }
+
+func TestAStepHandedOverBelowTheTopLevelTakesItsSubstepsFromItsSubagentsFile(t *testing.T) {
+	statusFile := writeStatusAndSubagentFiles(t, "# Steps\n- [>] Mine\n- [ ] Waiting on the photos\n  - [ ] Step 28 → photos\n  - [ ] Group\n    - [ ] Deepest → deep\n",
+		map[string]string{
+			"photos": "# Steps\n- [x] Copy\n- [>] Index\n",
+			"deep":   "# Steps\n- [>] Only\n",
+		})
+	s := Parse(mustRead(t, statusFile))
+	s.ReadSubagentFiles(statusFile)
+	group := s.Steps[1]
+	photos, deep := group.Substeps[0], group.Substeps[1].Substeps[0]
+	if photos.Subagent != "photos" || photos.State != ">" || len(photos.Substeps) != 2 || photos.SubagentFileMtime.IsZero() {
+		t.Errorf("the step handed over at the second level reads %+v", photos)
+	}
+	if deep.Subagent != "deep" || deep.State != ">" || len(deep.Substeps) != 1 {
+		t.Errorf("the step handed over at the third level reads %+v", deep)
+	}
+	if found := s.Contradictions(); len(found) != 0 {
+		t.Errorf("nested handed-over steps are no contradiction: %v", found)
+	}
+}

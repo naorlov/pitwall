@@ -54,11 +54,11 @@ The current step is the top-level step marked `[>]` or `[~]`. It shows its subst
 
 ### A step handed over to a subagent
 
-A top-level step whose line ends with ` → <name>` is handed over to the subagent `<name>`: letters, digits, `.`, `_` and `-`, starting with a letter or digit. Anything else after the arrow, such as `→ not a name!`, is part of an ordinary step's text. ([handed-over](status-format/handed-over.md))
+A step, at any level, whose line ends with ` → <name>` is handed over to the subagent `<name>`: letters, digits, `.`, `_` and `-`, starting with a letter or digit. Anything else after the arrow, such as `→ not a name!`, is part of an ordinary step's text. ([handed-over](status-format/handed-over.md))
 
 The subagent owns the step, and keeps its steps in a file of its own, `agents/<name>.md` in the session's folder, in this same format. The pane reads that file with the status: its steps take the place of the step's substeps, and the step's state follows them, `[>]` while one is in progress, `[~]` while one is paused, `[x]` once all are done, `[ ]` otherwise. Until the file has a step, the step reads as the main agent wrote it.
 
-A handed-over step is not the main agent's current step, whatever its state: it is left out of the contradictions below and of the gate's check that a turn ending with a current step says why. While it is current, it shows the subagent's steps, checked by the same rules as the main agent's, each current one with its own substeps further in, nested as the subagent's file nests them. Until it is done, a line under it gives the subagent's name and, in the pane, how long ago it last wrote its file, or that it has no file yet.
+A handed-over step is not the main agent's current step, whatever its state: it is left out of the contradictions below and of the gate's check that a turn ending with a current step says why. While it is current, it shows the subagent's steps, checked by the same rules as the main agent's, each current one with its own substeps further in, nested as the subagent's file nests them. A step that holds a current handed-over step among its substeps, at any depth, shows its substeps too, so the subagent at work is never folded away. Until it is done, a line under it gives the subagent's name and, in the pane, how long ago it last wrote its file, or that it has no file yet.
 
 ### What makes the steps contradict themselves
 
