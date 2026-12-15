@@ -1,0 +1,32 @@
+# A release made with `task release:manual`, while CI couldn't run, is checked once CI runs again: rebuilt
+# from its tag and compared with what was published, byte for byte, then tested. One that passes says so
+# in its notes; one that fails gets an issue. A published release is never replaced.
+name: Check manual releases
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manual-releases
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: [self-hosted, linux, trusted]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Rebuild, compare and test each manual release not checked yet
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: ci/run.sh --build-image -e GH_TOKEN go run ./scripts/release verify -mark

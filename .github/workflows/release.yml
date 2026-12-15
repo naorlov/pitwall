@@ -1,0 +1,88 @@
+# A tag vX.Y.Z on main, pushed by `task release`, publishes the release: the tests on Linux and macOS,
+# then the tarballs and checksums.txt on GitHub, the tap's formula, the AUR package and the npm
+# packages. A release waits for the MacBook's runner rather than go out untested on macOS.
+#
+# The trusted runner's host holds what publishing needs: go, gh, git, npm and ssh, the AUR account's
+# ssh key in the runner user's ~/.ssh, and these secrets of the repo:
+#   RELEASE_TOKEN  a fine-grained token for naorlov/pitwall (contents and issues: write) and
+#                  naorlov/homebrew-pitwall (contents: write)
+#   NPM_TOKEN      an npm automation token for the @naorlov scope
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  linux:
+    runs-on: [self-hosted, linux, trusted]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ci/run.sh --build-image task test
+
+  macos:
+    runs-on: [self-hosted, macos]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: task test
+
+  publish:
+    needs: [linux, macos]
+    runs-on: [self-hosted, linux, trusted]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build
+        run: ci/run.sh go run ./scripts/release build "${GITHUB_REF_NAME#v}"
+      # The tag's message is the notes `task release` checked were edited.
+      - name: Notes
+        run: git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > dist/notes.md
+      - name: Publish to GitHub, the tap, the AUR and npm
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npmrc=$(mktemp)
+          trap 'rm -f "$npmrc"' EXIT
+          # npm reads the token from the environment, so it is never written to disk.
+          # shellcheck disable=SC2016
+          printf '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n' > "$npmrc"
+          export NPM_CONFIG_USERCONFIG=$npmrc GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.https://github.com.helper GIT_CONFIG_VALUE_0='!gh auth git-credential'
+          go run ./scripts/release publish "${GITHUB_REF_NAME#v}" -notes dist/notes.md
+
+  check:
+    needs: publish
+    runs-on: [self-hosted, linux, trusted]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install the published release as a user would, and check the tap
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: go run ./scripts/release install-check "${GITHUB_REF_NAME#v}"
+      - name: Install it through mise's GitHub backend
+        run: |
+          podman run --rm --init docker.io/library/debian:stable-slim sh -c '
+            set -e
+            apt-get update -qq && apt-get install -qqy curl ca-certificates >/dev/null
+            curl -fsSL https://mise.run | sh
+            ~/.local/bin/mise use -g "github:naorlov/pitwall@${0#v}"
+            ~/.local/bin/mise exec -- pitwall --version' "$GITHUB_REF_NAME"

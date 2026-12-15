@@ -1,0 +1,27 @@
+# The image CI's jobs run in on basilisk, with everything the tests need baked in, so a pull request's
+# job runs with no network. Each runner's user builds it, since rootless podman keeps images per user:
+#   podman build -t localhost/pitwall-ci -f ci/Containerfile .
+# The trusted runner rebuilds it on each push to main; the untrusted one's is rebuilt by hand, so a pull
+# request that adds a Go module fails until it is.
+FROM registry.fedoraproject.org/fedora:44
+
+RUN dnf -y install golang go-task git gh nodejs npm python3 uv tmux procps-ng findutils diffutils \
+    && dnf clean all
+
+# Fedora patches its Go; releases are built with the official toolchain the release script pins, so
+# that one is fetched now, with the modules.
+COPY go.mod go.sum /tmp/modules/
+COPY scripts/release/build.go /tmp/modules/build.go
+RUN cd /tmp/modules \
+    && go mod download \
+    && GOTOOLCHAIN=$(sed -n 's/^const GoToolchain = "\(.*\)"$/\1/p' build.go) go version \
+    && rm -rf /tmp/modules
+RUN uv run --no-project --with pytest --with pytest-xdist python -c 'import pytest, xdist'
+# Fedora names go-task's binary go-task; the Taskfile's tasks call it task. Tests that commit need a
+# git identity.
+RUN ln -s /usr/bin/go-task /usr/local/bin/task \
+    && git config --global user.name 'pitwall CI' \
+    && git config --global user.email ci@pitwall.invalid
+
+ENV GOPROXY=off GOFLAGS=-mod=readonly UV_OFFLINE=1
+WORKDIR /src

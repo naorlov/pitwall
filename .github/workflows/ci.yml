@@ -1,0 +1,178 @@
+# Every job runs on a self-hosted runner: basilisk's `trusted` runner for main, its `untrusted` one for
+# pull requests, and the MacBook's `macos` runner, which never takes pull requests. Pull requests run
+# with no secrets and no network, after the maintainer approves a fork's run.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pull-request:
+    if: github.event_name == 'pull_request'
+    runs-on: [self-hosted, linux, untrusted]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test
+        run: ci/run.sh --network=none task test
+      - name: Cross-build every target
+        run: ci/run.sh --network=none task build:all
+
+  linux:
+    if: github.event_name == 'push'
+    runs-on: [self-hosted, linux, trusted]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test
+        run: ci/run.sh --build-image task test
+      # Released as 0.0.1, a version the AUR's pkgver takes, for the jobs below to install.
+      - name: Cross-build every target
+        run: |
+          ci/run.sh go run ./scripts/release build 0.0.1
+          ci/run.sh go run ./scripts/release package 0.0.1
+          ci/run.sh go run ./scripts/release fixture 0.0.1 -out dist/releases
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  install:
+    needs: linux
+    runs-on: [self-hosted, linux, trusted]
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - registry.fedoraproject.org/fedora:44
+          - docker.io/library/ubuntu:24.04
+          - docker.io/library/debian:stable-slim
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: install.sh and setup from a blank home
+        run: |
+          podman run --rm --init -v "$PWD:/src:ro,Z" -e PITWALL_RELEASES=file:///src/dist/releases ${{ matrix.image }} sh -c '
+            set -e
+            command -v curl >/dev/null || { command -v dnf >/dev/null && dnf -yq install curl; } || { apt-get update -qq && apt-get install -qqy curl; }
+            sh /src/install.sh
+            ~/.local/share/pitwall/build/pitwall --version
+            test -L ~/.claude/bin/pitwall
+            sh /src/install.sh --uninstall --yes
+            test ! -e ~/.local/share/pitwall'
+
+  arm64:
+    needs: linux
+    runs-on: [self-hosted, linux, trusted]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      # Under qemu-user, several times slower than native, so the Go tests and an install, not pytest.
+      - name: Go tests under qemu
+        run: podman run --rm --init --platform linux/arm64 -v "$PWD:/src:Z" -w /src docker.io/library/golang:1.26 go test ./...
+      - name: install.sh from a blank home under qemu
+        run: |
+          podman run --rm --init --platform linux/arm64 -v "$PWD:/src:ro,Z" -e PITWALL_RELEASES=file:///src/dist/releases docker.io/library/debian:stable-slim sh -c '
+            set -e
+            apt-get update -qq && apt-get install -qqy curl
+            sh /src/install.sh
+            ~/.local/share/pitwall/build/pitwall --version'
+
+  arch:
+    needs: linux
+    runs-on: [self-hosted, linux, trusted]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: makepkg, namcap, pacman -U and a first run
+        run: |
+          cp dist/pitwall_0.0.1_linux_amd64.tar.gz dist/packaging/aur/pitwall-0.0.1-x86_64.tar.gz
+          podman run --rm --init -v "$PWD/dist/packaging/aur:/pkg:ro,Z" docker.io/library/archlinux:latest sh -c '
+            set -e
+            pacman -Syu --noconfirm --needed base-devel namcap >/dev/null
+            useradd -m builder
+            cp -r /pkg /home/builder/pkg && chown -R builder /home/builder/pkg && cd /home/builder/pkg
+            su builder -c "makepkg --printsrcinfo" | diff - .SRCINFO
+            su builder -c "makepkg --noconfirm"
+            namcap PKGBUILD pitwall-bin-*.pkg.tar.zst
+            pacman -U --noconfirm pitwall-bin-*.pkg.tar.zst
+            pitwall --version
+            pacman -R --noconfirm pitwall-bin'
+
+  npm:
+    needs: linux
+    runs-on: [self-hosted, linux, trusted]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      # From the packed packages, with no registry: only the platform's binary arrives, and it runs.
+      - name: npm install -g from the packed packages
+        run: |
+          podman run --rm --init --network=none -v "$PWD/dist/packaging/npm:/npm:ro,Z" docker.io/library/node:22-slim sh -c '
+            set -e
+            cd /tmp
+            for package in /npm/*; do cp -r "$package" . && (cd "${package##*/}" && npm pack --silent >/dev/null); done
+            npm install -g --offline ./pitwall-linux-x64/*.tgz
+            npm install -g --offline --omit=optional ./pitwall/*.tgz
+            test "$(ls "$(npm root -g)/@naorlov")" = "$(printf "pitwall\npitwall-linux-x64")"
+            pitwall --version'
+
+  macos:
+    if: github.event_name == 'push'
+    runs-on: [self-hosted, macos]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test
+        run: task test
+      - name: Cross-build every target
+        run: |
+          task build:all -- 0.0.1
+          go run ./scripts/release fixture 0.0.1 -out dist/releases
+      - name: install.sh from a blank home
+        run: |
+          # PATH leaves out /usr/local/bin, so nothing is linked outside the temp home.
+          home=$(mktemp -d)
+          mkdir -p "$home/.local/bin"
+          export HOME=$home PATH="$home/.local/bin:/usr/bin:/bin" PITWALL_RELEASES="file://$PWD/dist/releases"
+          sh install.sh
+          "$home/.local/share/pitwall/build/pitwall" --version
+          sh install.sh --uninstall --yes
+          rm -rf "$home"
