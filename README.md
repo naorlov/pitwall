@@ -639,37 +639,6 @@ result. A long tool call, such as a test suite, still holds it until the call en
 the line turns to `Paused` once it has stopped. Ask what you like meanwhile, then `/resume` lets it
 carry on with the current step. Before it has stopped, `/resume` cancels the pause.
 
-## Commenting from a JetBrains IDE
-
-`jetbrains/` holds a plugin for IntelliJ IDEA, GoLand, PyCharm and the other JetBrains IDEs, from
-2025.3 on, that comments on lines in the editor as the pane's select mode does. Ctrl+Shift+X turns
-comment mode on in every editor: the caret's line, or the lines selected, is highlighted, files are
-read-only, and typing opens a box under the lines starting with what you typed. Enter sends the
-comment, Shift+Enter starts a new line, and Esc closes the box, keeping what you wrote for the next
-time you open it on those lines. Esc in the editor, with no lines selected, or Ctrl+Shift+X again,
-turns comment mode off. Out of it, **Comment for Claude** in the editor's right-click menu opens the
-same box.
-
-The comment goes to the live session of the project's directory through `pitwall queue`: on a file,
-as a comment typed on its lines in the Changes tab; in a diff, on the old side or the new, with the
-revisions it compares; on a plan under review or an artifact, as a comment typed in the Plan or
-Artifacts tab. The status bar shows the session comments go to and whether comment mode is on; with
-several live, a click on it, or the list in the box, picks one.
-
-Gradle fetches a JDK 21 and the IDE to build against itself, about 1.5 GB the first time:
-
-```sh
-cd jetbrains && ./gradlew buildPlugin
-```
-
-Install `jetbrains/build/distributions/pitwall-jetbrains-0.1.0.zip` in each IDE with Settings →
-Plugins → ⚙ → Install Plugin from Disk, and restart it: the plugin changes how the editor takes
-typing, which an IDE sets up only as it starts.
-
-On macOS, Ctrl+Shift+X is free. On Linux and Windows, the IDE's own keymap also gives it to Code
-Review's New Comment, which comments on a GitHub or GitLab pull request reviewed in the editor;
-Settings → Keymap → Comment for Claude Mode moves pitwall's if they clash.
-
 ## Browsing a disk with garage
 
 `garage [--session <session id>] [<folder>]` shows what takes the space in a folder, the home folder
@@ -692,41 +661,6 @@ macOS `T` thins Time Machine's local snapshots, which hold deleted files' space 
 With no `--session`, comments go to the session the pane would follow there: the agent in another
 pane of the Rex tab or tmux window, else the session whose status was written last. The header names
 it, `s` picks another from the sessions with a status, and with none found `c` asks for one first.
-
-## The pane in bb
-
-`bb/` holds a plugin that shows a session's changes and the project's files as a page, **Pitwall**
-in the sidebar of [bb.app](https://getbb.app), an app that runs coding agents, for reviewing them
-with comments on their lines. The session's status, replies, plans and Later list stay in the pane.
-The page's own sidebar picks one of bb's projects, one of its pitwall sessions and a file, and a box
-at the page's foot queues a request for the session as one typed in the pane: Enter sends it,
-Shift+Enter starts a new line. It has two tabs:
-
-- Changes has the pane's four scopes and each file's diff. In the branch scope, a bar above the
-  list shows each repo's range: its base and its source open the menus `/base` and `/source` open
-  in the pane, which typing filters, and Enter takes the entry chosen or what is typed as a revision,
-  a jj revset such as `trunk()` or `@-` in a jj repo. **Swap** swaps the two, **From merge base** and
-  **Base to source** are `/scope branch` and `/scope branch exact`, and **Reset** goes back to the
-  defaults. The range is the session's, in its `ranges` file, so the pane shows it too.
-- Files is a file of the project, read-only.
-
-In a diff or a file, the **+** in the gutter, or line numbers selected and then `c`, opens a comment
-box under the lines: Enter sends the comment through `pitwall queue` to the session chosen,
-Shift+Enter starts a new line, and Esc closes the box, keeping what you wrote. A comment on a diff
-names its side and, in the branch scope, the revisions the pane names; in the commits scope,
-`<commit>^..<commit>`. A diff's file name opens the file at its line, and ⌘-click (Ctrl-click) on a
-name in a file looks for its definition with ripgrep, opening it when there is one.
-
-The page reads through the `--json` commands below, run on the machine the project is on, and reads
-again when a file changes in the project, in pitwall's folder for it, or in a repo the session's
-changes list. It finds `pitwall` at `$PITWALL_BIN`, else `~/.claude/bin/pitwall`, else on `PATH`,
-and needs `rg` for definitions.
-
-bb builds the plugin from its folder on install, with the plugin SDK its `package.json` pins:
-
-```sh
-bb plugin install ./bb      # bb plugin reload pitwall after a change; bb plugin remove pitwall
-```
 
 ## Usage with Rex
 
@@ -895,8 +829,7 @@ for the end-of-turn check and for waking an idle session with a request.
   file. On a plan under review or an artifact, the comment joins its comments as one typed in the
   Plan or Artifacts tab, for the session that owns it to get in its turn; while
   that session runs, `--session` isn't needed, and once it has ended, the session given takes it
-  over. A line the pane gives no comment, such as a blank one, takes none. The
-  [JetBrains plugin](#commenting-from-a-jetbrains-ide) runs it.
+  over. A line the pane gives no comment, such as a blank one, takes none.
 - A front end not written in Go, such as a page in another editor, draws the pane's tabs from
   commands that print JSON, and acts through commands as a request typed in the pane does. Each
   takes `--session <session id>`, else the session it runs in, and the JSON has `[]` for none:
@@ -982,21 +915,6 @@ seconds. Run them once a feature is done, before its last commit:
 
 ```sh
 uv run --no-project --with pytest --with pytest-xdist pytest tests -n auto
-```
-
-The JetBrains plugin's tests run against IntelliJ IDEA 2025.3, its editor headless, and
-`verifyPlugin` checks it against IDEs installed here:
-
-```sh
-cd jetbrains && ./gradlew test
-cd jetbrains && ./gradlew verifyPlugin -PverifyIn=/Applications/GoLand.app,/Applications/PyCharm.app
-```
-
-The bb plugin's tests run its helpers, its host entry against a `pitwall` built from this tree in a
-scratch state dir, and its server entry in the plugin SDK's fake host:
-
-```sh
-cd bb && npm ci && npm test && npm run typecheck
 ```
 
 `plugin/hooks/*.test.tsx` and `request-view-plugin/hooks/*.test.tsx` test the plugins' drawing:
