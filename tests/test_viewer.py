@@ -44,7 +44,7 @@ class Pane:
         program = shlex.quote(str(viewer or pitwall_binary()))
         command = f"env -u XDG_STATE_HOME HOME={shlex.quote(str(home))} XDG_RUNTIME_DIR={shlex.quote(str(home / 'run'))} PATH={shlex.quote(str(home / 'bin'))}:\"$PATH\" TERM=xterm-256color PITWALL_NOTIFY=off {extra_env} {program} {session}"
         self.tmux("new-session", "-d", "-x", str(WIDTH), "-y", str(HEIGHT), command)
-        self.wait_for(lambda text: "updated" in text)
+        self.wait_for(lambda text: re.search(r"\d+[smhd] ago", text) is not None)
 
     def tmux(self, *args: str) -> str:
         return subprocess.run(
@@ -114,7 +114,7 @@ class Pane:
 
 @pytest.fixture(scope="session", autouse=True)
 def pitwall_binary_built() -> None:
-    """Built before any test writes a status, so the build's time doesn't age it: "updated 0s ago" stays so."""
+    """Built before any test writes a status, so the build's time doesn't age it: "0s ago" stays so."""
     pitwall_binary()
 
 
@@ -163,8 +163,8 @@ def test_wheel_down_and_up_scroll_three_rows(pane: Pane) -> None:
 
 
 def without_ticking_times(text: str) -> str:
-    """The screen less the footer's age and the current step's time in the margin, which tick on while a test acts."""
-    return re.sub(r" \d+s$", "", re.sub(r"updated \d+s ago", "updated", text), flags=re.MULTILINE)
+    """The screen less the status's age by the tabs and the current step's time in the margin, which tick on while a test acts."""
+    return re.sub(r" \d+s$", "", re.sub(r"\d+[smhd] ago", "ago", text), flags=re.MULTILINE)
 
 
 def test_clicks_and_drags_neither_scroll_nor_type(pane: Pane) -> None:
