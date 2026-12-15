@@ -14,7 +14,8 @@ import (
 	"pitwall/internal/state"
 )
 
-// Dir is garage's folder in the state root, where it keeps its scans.
+// Dir is garage's folder in the state root: its scans, the entries commented on and the log of
+// deletions.
 func Dir() string { return filepath.Join(state.StateHome(), "garage") }
 
 // SavedScan is a scan kept on disk, so reopening the folder needs no new scan.

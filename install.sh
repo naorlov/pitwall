@@ -9,12 +9,12 @@ else
     git clone -q https://github.com/naorlov/pitwall "$dir"
 fi
 
-# pitwall is one Go binary, built from the clone.
+# pitwall is one Go binary, built from the clone, and garage, its disk browser, another.
 if ! command -v go >/dev/null; then
     echo "pitwall needs Go 1.26 or newer to build; install it from https://go.dev/dl, then run this again."
     exit 1
 fi
-(cd "$dir" && go build -o build/pitwall ./cmd/pitwall)
+(cd "$dir" && go build -o build/pitwall ./cmd/pitwall && go build -o build/garage ./cmd/garage)
 
 # Symlinks each file into the directory, unless what is there already resolves to that file, so a
 # relative link, such as one a dotfiles repo tracks, isn't rewritten as absolute.
@@ -27,7 +27,7 @@ link_into() {
 }
 
 mkdir -p ~/.claude/bin "${XDG_STATE_HOME:-$HOME/.local/state}/pitwall"
-link_into ~/.claude/bin "$dir/build/pitwall" "$dir/bin/pitwall-inbox-wait"
+link_into ~/.claude/bin "$dir/build/pitwall" "$dir/build/garage" "$dir/bin/pitwall-inbox-wait"
 
 # Also on PATH, so `pitwall` runs from anywhere: the first of these that is on PATH and
 # writable, never with sudo.
@@ -36,7 +36,7 @@ for candidate in /usr/local/bin "$HOME/.local/bin" "$HOME/bin"; do
     case ":$PATH:" in *":$candidate:"*) [ -w "$candidate" ] && bin_dir=$candidate && break ;; esac
 done
 if [ -n "$bin_dir" ]; then
-    link_into "$bin_dir" "$dir/build/pitwall" "$dir/bin/pitwall-inbox-wait"
+    link_into "$bin_dir" "$dir/build/pitwall" "$dir/build/garage" "$dir/bin/pitwall-inbox-wait"
 else
     echo "No writable directory on PATH among /usr/local/bin, ~/.local/bin and ~/bin; run pitwall as ~/.claude/bin/pitwall, or add ~/.claude/bin to PATH."
 fi

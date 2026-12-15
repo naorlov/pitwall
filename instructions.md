@@ -169,6 +169,13 @@ typed on it in the pane's list or on it while it was empty; answer it by editing
 and add nothing to its `.answered`. A Google Doc of several tabs is kept as one artifact per tab, `gdoc-<title>--<tab>`; an `@artifact`
 request on the whole Doc names it `gdoc-<title>`.
 
+The user can also comment on files and folders in `garage`, a disk browser like ncdu. Such a comment
+arrives as a request that starts `@disk` and the comment, followed by a line for each entry it is about:
+its path, size, whether it's a file or folder, and when it last changed. Do what the comment asks with
+those paths, and nothing more: never delete or move anything it doesn't ask for. The user can also delete
+entries in `garage` themselves; each such deletion is a line of `~/.local/state/garage/deleted.log`,
+which you read before updating any record you keep of what is on the disk.
+
 When the user puts something off for later, write it as a new file in the Later list of the project
 you work in, which the pane's Later tab shows: the `later/` that `pitwall paths` prints, run in the
 repo the idea is about. Name it

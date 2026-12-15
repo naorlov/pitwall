@@ -26,7 +26,7 @@ curl -fsSL https://raw.githubusercontent.com/naorlov/pitwall/main/install.sh | s
 ```
 
 The script clones the repo to `~/.local/share/pitwall` (set `PITWALL_CLONE_DIR` to change
-that), builds `pitwall` in it, links it into `~/.claude/bin` and into the first writable one of
+that), builds `pitwall` and [`garage`](#browsing-a-disk-with-garage) in it, links them into `~/.claude/bin` and into the first writable one of
 `/usr/local/bin`, `~/.local/bin` and `~/bin` on your PATH (never with sudo), registers the hooks in
 `~/.claude/settings.json`, sets `pitwall statusline` as Claude Code's status line command (wrapping
 the one you had, which still shows), imports [`instructions.md`](instructions.md) into
@@ -669,6 +669,29 @@ typing, which an IDE sets up only as it starts.
 On macOS, Ctrl+Shift+X is free. On Linux and Windows, the IDE's own keymap also gives it to Code
 Review's New Comment, which comments on a GitHub or GitLab pull request reviewed in the editor;
 Settings → Keymap → Comment for Claude Mode moves pitwall's if they clash.
+
+## Browsing a disk with garage
+
+`garage [--session <session id>] [<folder>]` shows what takes the space in a folder, the home folder
+by default, as ncdu does, and sends what you want done with it to an agent session. It counts the
+blocks in use on the folder's disk alone, so other disks and network mounts under it aren't entered,
+and a file with several hard links once. The scan is kept in `~/.local/state/garage/scans`, so the
+folder opens at once next time; the header says how old it is, and `r` scans the folder shown again.
+
+Each row is an entry of the folder, biggest first: its size, a bar against the biggest, its share of
+the folder, how long ago anything in it last changed, and its name, `/` after a folder. `j`/`k` or
+↑/↓ move, `l`, → or Enter open a folder, `h` or ← go back out, and Tab sorts by name, then oldest
+first, then by size again. Space marks entries, and `c` opens a comment box for those marked, or the
+one chosen: Enter queues it for the session as a request, `@disk` and the comment, then a line for
+each entry with its path, size, kind and last change. The entries commented on carry a `•`, kept in
+`comments.jsonl` beside the scans. `d`, Backspace (the Mac's Delete) or forward delete deletes them
+instead, for good, once `y` answers `Delete 3 entries, 1.2 GB? y/n`; any other key keeps them. A
+folder with another disk mounted inside isn't deleted. Each deletion is logged in `deleted.log`, and on
+macOS `T` thins Time Machine's local snapshots, which hold deleted files' space for up to a day.
+
+With no `--session`, comments go to the session the pane would follow there: the agent in another
+pane of the Rex tab or tmux window, else the session whose status was written last. The header names
+it, `s` picks another from the sessions with a status, and with none found `c` asks for one first.
 
 ## The pane in bb
 
