@@ -29,7 +29,7 @@ func TestAShortcutTypedInTheRussianLayoutBecomesTheShortcutOfTheEnglishKeyInTheS
 			t.Fatalf("%q decodes as %v, %v", sent, msgs, err)
 		}
 		msg := tea.KeyPressMsg(shortcutOnEnglishKey(uv.Key(msgs[0].(tea.KeyPressMsg))))
-		if got := keyOf(msg).Name; got != want {
+		if got := KeyOf(msg).Name; got != want {
 			t.Errorf("%q is %q, not %q", sent, got, want)
 		}
 	}
@@ -39,7 +39,7 @@ func TestCyrillicTypedWithoutCtrlOrAltKeepsItsText(t *testing.T) {
 	msgs, _ := decodeTyping("привет")
 	var typed string
 	for _, msg := range msgs {
-		typed += keyOf(tea.KeyPressMsg(shortcutOnEnglishKey(uv.Key(msg.(tea.KeyPressMsg))))).Text
+		typed += KeyOf(tea.KeyPressMsg(shortcutOnEnglishKey(uv.Key(msg.(tea.KeyPressMsg))))).Text
 	}
 	if typed != "привет" {
 		t.Fatalf("typed %q", typed)

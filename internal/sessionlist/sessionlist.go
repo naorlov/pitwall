@@ -75,6 +75,37 @@ func In(dir string, all bool) []Session {
 	return found
 }
 
+// Newest lists the sessions that have a status file, newest status first, at most limit of them,
+// whatever directory they work in.
+func Newest(limit int) []Session {
+	written := map[string]time.Time{}
+	statusFiles := state.SessionStatusFiles()
+	for _, statusFile := range statusFiles {
+		if info, err := os.Stat(statusFile); err == nil {
+			written[statusFile] = info.ModTime()
+		}
+	}
+	statusFiles = slices.DeleteFunc(statusFiles, func(statusFile string) bool { return written[statusFile].IsZero() })
+	slices.SortStableFunc(statusFiles, func(a, b string) int { return written[b].Compare(written[a]) })
+	var found []Session
+	for _, statusFile := range statusFiles[:min(len(statusFiles), limit)] {
+		found = append(found, SessionOf(statusFile, written[statusFile]))
+	}
+	return found
+}
+
+// SessionOf is the session whose status file statusFile is, last active at lastActive.
+func SessionOf(statusFile string, lastActive time.Time) Session {
+	reader := agents.SessionTranscriptReader{SessionID: state.SessionIDOf(statusFile)}
+	reader.IsKimi = agents.IsKimiSession(reader.SessionID)
+	session := Session{ID: reader.SessionID, Agent: "claude", Title: reader.Read(), LastActive: lastActive, Live: agents.SessionRunning(reader.SessionID)}
+	if reader.IsKimi {
+		session.Agent = "kimi"
+	}
+	session.readStatusFile(statusFile)
+	return session
+}
+
 // unresumable are the sessions of dir's project that started in dir and aren't among those found.
 func unresumable(dir string, found []Session) []Session {
 	project := state.ProjectName(dir)

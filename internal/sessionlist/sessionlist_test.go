@@ -82,6 +82,30 @@ func TestTheSessionsOfADirectoryAreItsClaudeAndKimiSessionsNewestFirstWithTheirS
 	}
 }
 
+func TestTheSessionsWithAStatusAreListedNewestStatusFirstFromAnyDirectory(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("KIMI_CODE_HOME", "")
+	now := time.Now()
+	writeFile(t, filepath.Join(home, ".claude", "projects", "-somewhere", "zz-test-titled.jsonl"), `{"type":"ai-title","aiTitle":"Titled"}`+"\n", now)
+	for id, ago := range map[string]time.Duration{"zz-test-titled": time.Hour, "zz-test-newest": time.Minute, "zz-test-oldest": 48 * time.Hour} {
+		statusFile, err := state.CreateSessionFolder(id, home, "# Goal\nGoal of "+id+"\n\n# Steps\n- [x] one\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.Chtimes(statusFile, now.Add(-ago), now.Add(-ago))
+	}
+
+	got := Newest(2)
+	if len(got) != 2 || got[0].ID != "zz-test-newest" || got[1].ID != "zz-test-titled" {
+		t.Fatalf("Newest(2) = %+v", got)
+	}
+	if titled := got[1]; titled.Title != "Titled" || titled.Agent != "claude" || titled.Goal != "Goal of zz-test-titled" || titled.StepsDone != 1 {
+		t.Fatalf("the titled session = %+v", titled)
+	}
+}
+
 func TestAgoSaysTheLargestUnit(t *testing.T) {
 	now := time.Now()
 	for elapsed, want := range map[time.Duration]string{5 * time.Minute: "5m", 3 * time.Hour: "3h", 50 * time.Hour: "2d"} {

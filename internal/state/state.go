@@ -11,13 +11,15 @@ import (
 	"syscall"
 )
 
-func Dir() string {
-	base := os.Getenv("XDG_STATE_HOME")
-	if base == "" {
-		home, _ := os.UserHomeDir()
-		base = filepath.Join(home, ".local", "state")
+func Dir() string { return filepath.Join(StateHome(), "pitwall") }
+
+// StateHome is where programs keep their state: $XDG_STATE_HOME, else ~/.local/state.
+func StateHome() string {
+	if base := os.Getenv("XDG_STATE_HOME"); base != "" {
+		return base
 	}
-	return filepath.Join(base, "pitwall")
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".local", "state")
 }
 
 // StatusFile is a session's status file, status.md in its folder. A session with no folder yet gets

@@ -124,7 +124,7 @@ type Model struct {
 	revisionPicker *revisionPicker
 	// The revisions the menu offers after a typed /base or /source, kept while the line starts with it.
 	inlineRevisionPicker *revisionPicker
-	sessionPicker        *sessionPicker
+	sessionPicker        *SessionPicker
 	textBox              *TextBox
 	opener               string
 	pressedLink          *pressedLink
@@ -392,7 +392,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.keysGoToClaude() && !m.paneKeepsKey(msg.String()) {
 			m.claude.SendKey(uv.KeyPressEvent(msg))
 		} else {
-			m.press(keyOf(msg))
+			m.press(KeyOf(msg))
 		}
 	case tea.PasteMsg:
 		if m.keysGoToClaude() {
@@ -510,7 +510,8 @@ func (m *Model) nameTerminalTab() tea.Cmd {
 	})
 }
 
-func keyOf(msg tea.KeyPressMsg) Key {
+// KeyOf is the key pressed, by Bubble Tea's name for it, with the text it types unless a modifier is held.
+func KeyOf(msg tea.KeyPressMsg) Key {
 	key := msg.Key()
 	if key.Text != "" && key.Mod&(tea.ModCtrl|tea.ModAlt|tea.ModSuper) == 0 {
 		return Key{Name: msg.String(), Text: key.Text}
