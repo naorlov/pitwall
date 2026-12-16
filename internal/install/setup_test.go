@@ -222,14 +222,19 @@ var homeFixtures = map[string]map[string]string{
 
 // Setup in Go leaves each home exactly as today's install.sh does, run once and run again.
 func TestSetupMatchesInstallScript(t *testing.T) {
-	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("no python3 to run install.sh's setup")
+	python, err := exec.LookPath("python3")
+	if err != nil || exec.Command(python, "-c", "import tomllib").Run() != nil {
+		t.Skip("no python3 of 3.11 or later, which install.sh's setup needs for tomllib")
 	}
 	for name, files := range homeFixtures {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
 			install := fakeInstall(t, filepath.Join(root, "share", "pitwall"), Clone)
 			home := testHome(t, root, "claude", "kimi", "pi")
+			// testHome's PATH has only the system's python3, which on macOS is too old.
+			if err := os.Symlink(python, filepath.Join(root, "fake-bin", "python3")); err != nil {
+				t.Fatal(err)
+			}
 			writeFiles(t, home, files)
 			before := filepath.Join(root, "before")
 			copyTree(t, home, before)

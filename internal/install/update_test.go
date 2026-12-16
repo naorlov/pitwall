@@ -211,7 +211,11 @@ func TestSwitchToTheAURNeedsThePackageInstalledFirst(t *testing.T) {
 }
 
 func TestDetectTellsEachInstallKind(t *testing.T) {
-	root := t.TempDir()
+	// Detect resolves links, and on macOS the temporary folder is under /var, a link to /private/var.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	testHome(t, root)
 	clone := fakeInstall(t, filepath.Join(root, "clone"), Clone)
 	os.WriteFile(filepath.Join(clone.Dir, "go.mod"), nil, 0o644)
