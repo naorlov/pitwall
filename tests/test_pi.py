@@ -12,7 +12,20 @@ from pathlib import Path
 import pytest
 from pitwall_binary import REPO, pitwall_binary
 
-pytestmark = pytest.mark.skipif(shutil.which("pi") is None, reason="pi isn't installed")
+
+def pi_version() -> tuple[int, ...] | None:
+    if shutil.which("pi") is None:
+        return None
+    output = subprocess.run(["pi", "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60).stdout
+    return tuple(int(part) for part in output.strip().split("."))
+
+
+# pitwall's setup asks for pi 0.87.0 or newer, the first with agent_before_settle, the hook the gate
+# uses to keep a turn from ending.
+PI_OLDEST_VERSION = (0, 87, 0)
+PI_VERSION = pi_version()
+pytestmark = [pytest.mark.skipif(PI_VERSION is None, reason="pi isn't installed"),
+              pytest.mark.skipif((PI_VERSION or PI_OLDEST_VERSION) < PI_OLDEST_VERSION, reason="pi is older than 0.87.0, which pitwall needs")]
 
 
 class FakeModel(BaseHTTPRequestHandler):

@@ -300,6 +300,23 @@ func TestSetupLinksGarageOnlyWhenItIsBuilt(t *testing.T) {
 	}
 }
 
+func TestSetupSaysWhenPiIsTooOld(t *testing.T) {
+	root := t.TempDir()
+	install := fakeInstall(t, filepath.Join(root, "share", "pitwall"), Clone)
+	testHome(t, root, "pi")
+	old := "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 0.83.0; fi\n"
+	if err := os.WriteFile(filepath.Join(root, "fake-bin", "pi"), []byte(old), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Setup(install, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if notes := strings.Join(report.Notes, "\n"); !strings.Contains(notes, "needs pi 0.87.0 or newer") {
+		t.Errorf("setup notes don't say pi 0.83.0 is too old: %q", notes)
+	}
+}
+
 func TestShellQuoteRoundTrips(t *testing.T) {
 	for _, text := range []string{"", "plain", "it's", `a "b" $c`, "x — y", "~/bin/x --flag"} {
 		got, ok := shellUnquote(shellQuote(text))

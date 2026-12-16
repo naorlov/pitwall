@@ -29,6 +29,8 @@ const (
 	kimiTestedVersion = "2.9.1"
 	kimiOldestVersion = "2.9.0"
 	piTestedVersion   = "1.10.0"
+	// The first pi with agent_before_settle, the hook the gate uses to keep a turn from ending.
+	piOldestVersion = "0.87.0"
 )
 
 // The hook commands an earlier install added, which ran scripts that now only start the binary.
@@ -691,8 +693,12 @@ func (s *setup) pi() error {
 	if err := s.run("pi", "install", s.install.Dir); err != nil {
 		return fmt.Errorf("pi install %s: %w", s.install.Dir, err)
 	}
-	if version := foundVersion(s.commandVersion("pi")); version != "" && CompareVersions(version, piTestedVersion) > 0 {
-		s.report.note("pitwall was tested with pi %s; if pi sessions stop showing in the pane, a newer pi changed its extension API.", piTestedVersion)
+	if version := foundVersion(s.commandVersion("pi")); version != "" {
+		if CompareVersions(version, piOldestVersion) < 0 {
+			s.report.note("pitwall needs pi %s or newer; update it with: npm install -g @earendil-works/pi-coding-agent", piOldestVersion)
+		} else if CompareVersions(version, piTestedVersion) > 0 {
+			s.report.note("pitwall was tested with pi %s; if pi sessions stop showing in the pane, a newer pi changed its extension API.", piTestedVersion)
+		}
 	}
 	piDir := agents.PiAgentDir()
 	// pi's kimi-coding provider uses the Kimi Code subscription, and signs in on kimi.com unless
