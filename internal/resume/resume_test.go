@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -71,6 +73,10 @@ func TestArmRecordsTheWaitAndStartsAOneShotTimer(t *testing.T) {
 		t.Fatalf("the wait is %+v, %v", wait, ok)
 	}
 	ran, _ := os.ReadFile(log)
+	if runtime.GOOS == "darwin" {
+		checkLaunchAgent(t, string(ran), wait.FireAt())
+		return
+	}
 	if !strings.Contains(string(ran), "systemd-run --user --unit=pitwall-resume-zz-test-limited") || !strings.Contains(string(ran), "resume-fire zz-test-limited") {
 		t.Errorf("ran:\n%s", ran)
 	}
@@ -80,6 +86,26 @@ func TestArmRecordsTheWaitAndStartsAOneShotTimer(t *testing.T) {
 	seconds := int(time.Until(wait.FireAt()).Seconds())
 	if !strings.Contains(string(ran), fmt.Sprintf("--on-active=%ds", seconds)) && !strings.Contains(string(ran), fmt.Sprintf("--on-active=%ds", seconds+1)) {
 		t.Errorf("the timer isn't set for the reset plus %v (%ds):\n%s", Margin, seconds, ran)
+	}
+}
+
+// checkLaunchAgent checks what macOS gets in place of systemd-run: a launchd agent that runs resume-fire
+// with the state dir at the minute after at, bootstrapped with launchctl.
+func checkLaunchAgent(t *testing.T, ran string, at time.Time) {
+	t.Helper()
+	if !strings.Contains(ran, "launchctl bootstrap gui/"+strconv.Itoa(os.Getuid())+" "+launchAgentFile("zz-test-limited")) {
+		t.Errorf("the launchd agent wasn't bootstrapped; ran:\n%s", ran)
+	}
+	plist, _ := os.ReadFile(launchAgentFile("zz-test-limited"))
+	minute := at.Local().Truncate(time.Minute).Add(time.Minute)
+	for _, want := range []string{
+		"<string>resume-fire</string>\n\t\t<string>zz-test-limited</string>",
+		"<key>XDG_STATE_HOME</key>\n\t\t<string>" + os.Getenv("XDG_STATE_HOME") + "</string>",
+		fmt.Sprintf("<key>Day</key>\n\t\t<integer>%d</integer>\n\t\t<key>Hour</key>\n\t\t<integer>%d</integer>\n\t\t<key>Minute</key>\n\t\t<integer>%d</integer>", minute.Day(), minute.Hour(), minute.Minute()),
+	} {
+		if !strings.Contains(string(plist), want) {
+			t.Errorf("the launchd agent lacks %q:\n%s", want, plist)
+		}
 	}
 }
 
@@ -129,7 +155,11 @@ func TestFireQueuesNothingAfterTheUserTypedOrWithNoStepInProgressOrTurnedOff(t *
 				t.Errorf("the inbox holds %q", text)
 			}
 			if name == "turned off" {
-				if ran, _ := os.ReadFile(log); !strings.Contains(string(ran), "systemctl --user stop pitwall-resume-zz-test-limited.timer") {
+				stopped := "systemctl --user stop pitwall-resume-zz-test-limited.timer"
+				if runtime.GOOS == "darwin" {
+					stopped = "launchctl bootout gui/" + strconv.Itoa(os.Getuid()) + "/pitwall-resume-zz-test-limited"
+				}
+				if ran, _ := os.ReadFile(log); !strings.Contains(string(ran), stopped) {
 					t.Errorf("the timer wasn't stopped; ran:\n%s", ran)
 				}
 			}
