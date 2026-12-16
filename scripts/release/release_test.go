@@ -365,3 +365,30 @@ func TestManualNoteSaysWhereItWentUntested(t *testing.T) {
 		t.Errorf("got %q", note)
 	}
 }
+
+func TestTagRefusedWithoutMacOSRunner(t *testing.T) {
+	for value, wantRefused := range map[string]bool{"": true, "false": true, "true": false} {
+		err := requireMacOSRunner(func(name string) (string, error) {
+			if name != "MACOS_RUNNER_ENABLED" {
+				t.Errorf("read %s", name)
+			}
+			return value, nil
+		})
+		if refused := err != nil; refused != wantRefused {
+			t.Errorf("MACOS_RUNNER_ENABLED=%q: err %v", value, err)
+		}
+		if err != nil && !strings.Contains(err.Error(), "task release:manual") {
+			t.Errorf("the refusal doesn't point to task release:manual: %v", err)
+		}
+	}
+}
+
+func TestReleaseWorkflowSkipsTagsReleasedByHand(t *testing.T) {
+	workflow, err := os.ReadFile("../../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(workflow), "grep -q '^"+ManualMarker+"'") {
+		t.Errorf("release.yml doesn't look for %q in the tag's message", ManualMarker)
+	}
+}

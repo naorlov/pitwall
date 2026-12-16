@@ -1,6 +1,9 @@
 # A tag vX.Y.Z on main, pushed by `task release`, publishes the release: the tests on Linux and macOS,
 # then the tarballs and checksums.txt on GitHub, the tap's formula, the AUR package and the npm
-# packages. A release waits for the MacBook's runner rather than go out untested on macOS.
+# packages. It needs a macOS runner, which the repo variable MACOS_RUNNER_ENABLED says it has; without
+# one the run fails at once rather than publish untested on macOS, and releases go out by hand with
+# `task release:manual`, which tests macOS over ssh. A tag pushed by `task release:manual` is already
+# published, so the run skips it.
 #
 # The trusted runner's host holds what publishing needs: go, gh, git, npm and ssh, the AUR account's
 # ssh key in the runner user's ~/.ssh, and these secrets of the repo:
@@ -21,7 +24,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  detect-manual-release:
+    runs-on: [self-hosted, linux, trusted]
+    timeout-minutes: 5
+    outputs:
+      manual: ${{ steps.find-marker.outputs.manual }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: find-marker
+        run: |
+          if git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | grep -q '^_Released by hand from '; then
+            echo manual=true >> "$GITHUB_OUTPUT"
+          fi
+
   linux:
+    needs: detect-manual-release
+    if: needs.detect-manual-release.outputs.manual != 'true'
     runs-on: [self-hosted, linux, trusted]
     timeout-minutes: 30
     steps:
@@ -30,7 +51,19 @@ jobs:
           persist-credentials: false
       - run: ci/run.sh --build-image task test
 
+  require-macos-runner:
+    needs: detect-manual-release
+    if: needs.detect-manual-release.outputs.manual != 'true' && vars.MACOS_RUNNER_ENABLED != 'true'
+    runs-on: [self-hosted, linux, trusted]
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "::error::The repo has no macOS runner (MACOS_RUNNER_ENABLED isn't true), so this tag isn't published. Delete it, and release from basilisk with: task release:manual -- ${GITHUB_REF_NAME#v}"
+          exit 1
+
   macos:
+    needs: detect-manual-release
+    if: needs.detect-manual-release.outputs.manual != 'true' && vars.MACOS_RUNNER_ENABLED == 'true'
     runs-on: [self-hosted, macos]
     timeout-minutes: 30
     steps:
