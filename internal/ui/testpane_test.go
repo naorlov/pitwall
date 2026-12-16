@@ -287,7 +287,8 @@ func (p *testPane) Text() string { return strings.Join(p.Rows(), "\n") }
 // changes, and returns it.
 func (p *testPane) WaitFor(matches func(text string) bool) string {
 	p.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	// Long enough for arm64 under qemu, several times slower than native; a match returns at once.
+	deadline := time.Now().Add(30 * time.Second)
 	for {
 		text := p.Text()
 		if matches(text) {
