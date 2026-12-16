@@ -45,10 +45,14 @@ jobs:
           ci/run.sh go run ./scripts/release build 0.0.1
           ci/run.sh go run ./scripts/release package 0.0.1
           ci/run.sh go run ./scripts/release fixture 0.0.1 -out dist/releases
+      # An artifact drops files' modes and hidden files, the npm binary's x bit and the AUR's .SRCINFO,
+      # so dist travels as a tar.
+      - name: Pack dist into dist.tar
+        run: tar -cf dist.tar dist
       - uses: actions/upload-artifact@v4
         with:
           name: dist
-          path: dist
+          path: dist.tar
           retention-days: 7
 
   install:
@@ -69,7 +73,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: dist
-          path: dist
+      - name: Unpack dist
+        run: tar -xf dist.tar
       - name: install.sh and setup from a blank home
         run: |
           podman run --rm --init -v "$PWD:/src:ro,Z" -e PITWALL_RELEASES_URL=file:///src/dist/releases ${{ matrix.image }} sh -c '
@@ -93,7 +98,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: dist
-          path: dist
+      - name: Unpack dist
+        run: tar -xf dist.tar
       # Under qemu-user, several times slower than native, so the Go tests and an install, not pytest.
       - name: Go tests under qemu
         run: podman run --rm --init --platform linux/arm64 -v "$PWD:/src:Z" -w /src docker.io/library/golang:1.26 go test ./...
@@ -116,7 +122,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: dist
-          path: dist
+      - name: Unpack dist
+        run: tar -xf dist.tar
       - name: makepkg, namcap, pacman -U and a first run
         run: |
           cp dist/pitwall_0.0.1_linux_amd64.tar.gz dist/packaging/aur/pitwall-0.0.1-x86_64.tar.gz
@@ -140,7 +147,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: dist
-          path: dist
+      - name: Unpack dist
+        run: tar -xf dist.tar
       # From the packed packages, with no registry: only the platform's binary arrives, and it runs.
       - name: npm install -g from the packed packages
         run: |
