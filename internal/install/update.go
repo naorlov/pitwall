@@ -16,7 +16,8 @@ import (
 
 const (
 	npmPackage  = "@naorlov/pitwall"
-	brewFormula = "naorlov/pitwall/pitwall"
+	brewTap     = "naorlov/pitwall"
+	brewFormula = brewTap + "/pitwall"
 	aurPackage  = "pitwall-bin"
 	sourceRepo  = "https://github.com/naorlov/pitwall"
 )
@@ -236,6 +237,12 @@ func Switch(current Install, to Kind, options Options) (Report, error) {
 	case Homebrew:
 		if !onPath("brew") {
 			return report, errors.New("Homebrew isn't installed: brew isn't on the PATH")
+		}
+		// Newer Homebrew refuses a formula from a tap nobody has trusted; older ones have no trust command.
+		if exec.Command("brew", "help", "trust").Run() == nil {
+			if err := options.runCommand(&report, "brew", "trust", "--tap", brewTap); err != nil {
+				return report, err
+			}
 		}
 		if err := options.runCommand(&report, "brew", "install", brewFormula); err != nil {
 			return report, err

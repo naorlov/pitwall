@@ -200,6 +200,20 @@ func TestSwitchRefusesToMoveACloneWithWorkOfItsOwn(t *testing.T) {
 	}
 }
 
+func TestSwitchToHomebrewTrustsTheTapFirst(t *testing.T) {
+	root := t.TempDir()
+	testHome(t, root)
+	calls := filepath.Join(root, "brew-calls")
+	brew := "#!/bin/sh\necho \"$*\" >> " + calls + "\n[ \"$1\" = install ] && exit 1\nexit 0\n"
+	os.WriteFile(filepath.Join(root, "fake-bin", "brew"), []byte(brew), 0o755)
+	release := fakeInstall(t, filepath.Join(root, "share", "pitwall"), Release)
+	Switch(release, Homebrew, Options{})
+	got, _ := os.ReadFile(calls)
+	if want := "help trust\ntrust --tap naorlov/pitwall\ninstall naorlov/pitwall/pitwall\n"; string(got) != want {
+		t.Fatalf("brew ran %q, want %q", got, want)
+	}
+}
+
 func TestSwitchRefusesKindsNotPublishedYet(t *testing.T) {
 	root := t.TempDir()
 	testHome(t, root)

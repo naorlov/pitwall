@@ -42,7 +42,7 @@ package can't edit `~/.claude`:
 
 | | |
 |---|---|
-| Homebrew, on macOS and Linux | `brew install naorlov/pitwall/pitwall` |
+| Homebrew, on macOS and Linux | `brew trust naorlov/pitwall`, then `brew install naorlov/pitwall/pitwall`; older Homebrew, which has no `brew trust`, needs only `brew install` |
 | mise | `mise use -g 'github:naorlov/pitwall[bin_path=build]'` |
 
 For aqua, add pitwall's registry to `aqua.yaml`:
