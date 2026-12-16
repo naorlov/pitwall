@@ -140,6 +140,8 @@ func (g *testGarage) mustContain(texts ...string) {
 
 func TestTheFolderShowsItsEntriesBiggestFirstWithSizeBarShareAgeAndName(t *testing.T) {
 	g := newTestGarage(t, true)
+	// Only macOS has snapshots to thin, so the test gives every platform some.
+	g.m.thin = func() (string, error) { return "", nil }
 	total := FormatSize(g.m.scan.Tree.Size)
 	g.mustContain(g.root+"/  "+total, "scanned 0m ago · comments go to Clean the disk", "␣ mark", "T thin snapshots")
 	big, photos, notes := g.RowOf("big"), g.RowOf("photos/"), g.RowOf("notes.txt")
