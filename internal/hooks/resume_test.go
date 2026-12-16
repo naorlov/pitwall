@@ -24,6 +24,8 @@ func TestGateSchedulesResumeWhenATurnStopsOnItsUsageLimit(t *testing.T) {
 		"StopFailure with the session limit's message": {`"hook_event_name": "StopFailure", "error": "unknown", "last_assistant_message": "You've hit your session limit · resets 3:45pm"`, "", true},
 		"Stop after the limit error": {`"hook_event_name": "Stop"`,
 			`{"type":"assistant","isApiErrorMessage":true,"message":{"content":[{"type":"text","text":"You've hit your limit · resets 6:30am"}]}}`, true},
+		"Stop after a reply that talks of limits": {`"hook_event_name": "Stop", "last_assistant_message": "The weekly limit resets 22:00, and the session resumes after it."`,
+			`{"type":"assistant","message":{"content":[{"type":"text","text":"The weekly limit resets 22:00."}]}}`, false},
 		"Stop after an ordinary turn": {`"hook_event_name": "Stop"`,
 			`{"type":"assistant","message":{"content":[{"type":"text","text":"Done."}]}}`, false},
 	} {

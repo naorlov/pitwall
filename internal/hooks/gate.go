@@ -100,8 +100,10 @@ func Gate(agent agents.Agent, stdin io.Reader, stdout, stderr io.Writer) int {
 
 // armResumeOnLimit has the session resume once the usage limit it stopped on resets: Claude Code ends
 // the turn on a rate_limit error or the limit's message, its transcript's last entry is that error, or a window is used up.
+// Only StopFailure's last message is an error: Stop's is the agent's own reply, which may well talk of limits.
 func armResumeOnLimit(input agents.HookInput, path string, now time.Time) {
-	stoppedOnLimit := input.Error == "rate_limit" || resume.IsLimitMessage(input.LastAssistantMessage) || resume.StoppedOnLimit(input.TranscriptPath)
+	failedOnLimitMessage := input.HookEventName == "StopFailure" && resume.IsLimitMessage(input.LastAssistantMessage)
+	stoppedOnLimit := input.Error == "rate_limit" || failedOnLimitMessage || resume.StoppedOnLimit(input.TranscriptPath)
 	if input.HookEventName == "StopFailure" && !stoppedOnLimit {
 		return
 	}
