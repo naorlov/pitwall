@@ -1048,8 +1048,11 @@ claude plugin test request-view-plugin
 
 ## Releasing
 
-Releases are tags `vX.Y.Z` on `main`, built and published by CI on basilisk and the MacBook, from the
-tasks in [`Taskfile.yml`](Taskfile.yml), which run on Linux and macOS alike:
+Releases are tags `vX.Y.Z` on `main`, built and published by CI on basilisk and a macOS runner, from
+the tasks in [`Taskfile.yml`](Taskfile.yml), which run on Linux and macOS alike. Until the repo has a
+macOS runner, which the repo variable `MACOS_RUNNER_ENABLED` says it has, releases go out by hand:
+`task release:manual -- 0.4.28` on basilisk tests macOS on the Mac over `ssh mac`, and `task release`
+refuses.
 
 | Task | What it does |
 |---|---|
