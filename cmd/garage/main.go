@@ -16,6 +16,7 @@ import (
 	"pitwall/internal/agents"
 	"pitwall/internal/garage"
 	"pitwall/internal/state"
+	"pitwall/internal/ui"
 )
 
 const usage = `usage: garage [--session <session id>] [<folder>]
@@ -60,7 +61,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, "garage:", err)
 		os.Exit(1)
 	}
-	if _, err := tea.NewProgram(garage.New(root, statusFile)).Run(); err != nil {
+	program := tea.NewProgram(garage.New(root, statusFile), tea.WithOutput(ui.LineFeedAsIndWriter{File: os.Stdout}))
+	if _, err := program.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "garage:", err)
 		os.Exit(1)
 	}

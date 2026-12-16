@@ -2,7 +2,6 @@
 package main
 
 import (
-	"bytes"
 	"cmp"
 	"fmt"
 	"io"
@@ -18,7 +17,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"pitwall/internal/agents"
 	"pitwall/internal/artifacts"
@@ -37,23 +35,6 @@ import (
 	"pitwall/internal/status"
 	"pitwall/internal/ui"
 )
-
-// lineFeedAsIndWriter wraps the renderer's output, sending each line feed as IND (ESC D). The
-// renderer moves down a row with a bare line feed and counts on the column staying put, but a
-// terminal in newline mode (LNM, ANSI mode 20), such as bb.app's (xterm.js with convertEol), also
-// returns the carriage, and resetting the mode would leave the terminal changed after pitwall exits.
-// IND moves down and keeps the column in any mode.
-type lineFeedAsIndWriter struct{ *os.File }
-
-func (t lineFeedAsIndWriter) Write(p []byte) (int, error) {
-	if bytes.IndexByte(p, '\n') < 0 {
-		return t.File.Write(p)
-	}
-	if _, err := t.File.Write(bytes.ReplaceAll(p, []byte{'\n'}, []byte(ansi.Index))); err != nil {
-		return 0, err
-	}
-	return len(p), nil
-}
 
 const usage = `usage: pitwall [<session id> | --resume [<session id>]]
        pitwall claude|kimi|pi [--resume [<session id>]]
@@ -420,7 +401,7 @@ func view(sessionID, agent, resumeSessionID string) int {
 	if address := os.Getenv("PITWALL_PPROF"); address != "" {
 		go http.ListenAndServe(address, nil)
 	}
-	program := tea.NewProgram(model, tea.WithOutput(lineFeedAsIndWriter{os.Stdout}))
+	program := tea.NewProgram(model, tea.WithOutput(ui.LineFeedAsIndWriter{File: os.Stdout}))
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGUSR1)
 	go func() {
