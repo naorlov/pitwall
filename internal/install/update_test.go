@@ -200,7 +200,20 @@ func TestSwitchRefusesToMoveACloneWithWorkOfItsOwn(t *testing.T) {
 	}
 }
 
+func TestSwitchRefusesKindsNotPublishedYet(t *testing.T) {
+	root := t.TempDir()
+	testHome(t, root)
+	release := fakeInstall(t, filepath.Join(root, "share", "pitwall"), Release)
+	for kind := range UnpublishedKinds {
+		if _, err := Switch(release, kind, Options{}); err == nil || !strings.Contains(err.Error(), "isn't published") {
+			t.Errorf("%s: err %v", kind, err)
+		}
+	}
+}
+
 func TestSwitchToTheAURNeedsThePackageInstalledFirst(t *testing.T) {
+	defer func(unpublished map[Kind]bool) { UnpublishedKinds = unpublished }(UnpublishedKinds)
+	UnpublishedKinds = nil
 	root := t.TempDir()
 	testHome(t, root)
 	os.WriteFile(filepath.Join(root, "fake-bin", "pacman"), []byte("#!/bin/sh\nexit 1\n"), 0o755)

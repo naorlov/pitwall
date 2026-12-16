@@ -43,8 +43,6 @@ package can't edit `~/.claude`:
 | | |
 |---|---|
 | Homebrew, on macOS and Linux | `brew install naorlov/pitwall/pitwall` |
-| Arch Linux, from the AUR | `yay -S pitwall-bin`, or any AUR helper |
-| npm | `npm install -g @naorlov/pitwall` |
 | mise | `mise use -g 'github:naorlov/pitwall[bin_path=build]'` |
 
 For aqua, add pitwall's registry to `aqua.yaml`:
@@ -100,7 +98,7 @@ which every run rewrites. Kimi Code sessions started afterwards get a status fil
 prompt. See [Kimi Code](#kimi-code) for what differs from Claude Code.
 
 With [pi](https://pi.dev) on your PATH, setup installs pitwall's install folder as a pi package
-(`pi install`; elsewhere `pi install npm:@naorlov/pitwall`), whose extension, `pi/pitwall.ts`,
+(`pi install`), whose extension, `pi/pitwall.ts`,
 asks pitwall's hooks and wakes an idle pi with what you type in the pane. It links
 `~/.pi/agent/AGENTS.md` to `instructions.md` as for Kimi Code, and makes pi's default provider
 `kimi-coding`, your Kimi Code subscription, unless you chose one. Sign pi in to it once with
@@ -255,8 +253,6 @@ How pitwall updates depends on how it was installed:
 | `install.sh`, from a release | `pitwall update`, or run `install.sh` again |
 | `install.sh --source`, a clone | `pitwall update`, or `/update` in a pane, below |
 | Homebrew | `brew upgrade pitwall` |
-| The AUR | your AUR helper, such as `yay -Syu pitwall-bin` |
-| npm | `npm install -g @naorlov/pitwall@latest` |
 | mise | `mise upgrade` |
 
 After an update from a package manager, pitwall reruns its setup itself the next time you run it, when
@@ -304,8 +300,6 @@ A package manager can't touch `~/.claude`, so take pitwall out of it first, then
 | Installed with | Uninstall with |
 |---|---|
 | Homebrew | `pitwall uninstall --keep-binary`, then `brew uninstall pitwall` |
-| The AUR | `pitwall uninstall --keep-binary`, then `sudo pacman -R pitwall-bin` |
-| npm | `pitwall uninstall --keep-binary`, then `npm uninstall -g @naorlov/pitwall` |
 
 ## Settings
 

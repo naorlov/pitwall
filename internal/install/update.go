@@ -195,11 +195,18 @@ func swapInPlace(current Install, options Options, report *Report, make func(dir
 	return nil
 }
 
+// UnpublishedKinds are the package kinds with no pitwall package yet. The AUR's pitwall-bin is
+// another project's, so `yay -S pitwall-bin` would install that.
+var UnpublishedKinds = map[Kind]bool{AUR: true, NPM: true}
+
 // Switch moves the install to another kind: it installs the new kind beside the old, sets it up,
 // checks that it answers, and only then moves the old one aside. On failure the old install is set
 // up again and the new one removed.
 func Switch(current Install, to Kind, options Options) (Report, error) {
 	var report Report
+	if UnpublishedKinds[to] {
+		return report, fmt.Errorf("pitwall isn't published to %s yet", to)
+	}
 	if current.Kind == to {
 		return report, fmt.Errorf("pitwall is installed as %s already", to)
 	}
