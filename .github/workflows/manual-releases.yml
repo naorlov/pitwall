@@ -10,8 +10,10 @@ on:
     - cron: '17 6 * * *'
   workflow_dispatch:
 
+# The verify step adds a line to release notes and opens an issue in this repo, so the workflow's own token is enough.
 permissions:
-  contents: read
+  contents: write
+  issues: write
 
 concurrency:
   group: manual-releases
@@ -28,5 +30,5 @@ jobs:
           persist-credentials: false
       - name: Rebuild, compare and test each manual release not checked yet
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: ci/run.sh --build-image -e GH_TOKEN go run ./scripts/release verify -mark
