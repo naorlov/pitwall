@@ -25,6 +25,7 @@ package() {
   install -d "$pkgdir/usr/lib/pitwall" "$pkgdir/usr/bin"
   bsdtar -xf "$srcdir/pitwall-${pkgver}-${CARCH}.tar.gz" -C "$pkgdir/usr/lib/pitwall"
   ln -s /usr/lib/pitwall/build/pitwall "$pkgdir/usr/bin/pitwall"
+  ln -s /usr/lib/pitwall/build/garage "$pkgdir/usr/bin/garage"
   ln -s /usr/lib/pitwall/bin/pitwall-inbox-wait "$pkgdir/usr/bin/pitwall-inbox-wait"
   install -Dm644 "$pkgdir/usr/lib/pitwall/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

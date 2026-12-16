@@ -33,6 +33,7 @@ class Pitwall < Formula
     # under the opt path, which stays the same across upgrades.
     pkgshare.install Dir["*"], ".claude-plugin"
     bin.install_symlink pkgshare/"build/pitwall"
+    bin.install_symlink pkgshare/"build/garage"
     bin.install_symlink pkgshare/"bin/pitwall-inbox-wait"
   end
 

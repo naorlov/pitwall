@@ -138,16 +138,16 @@ func TestPackIsTheSameEveryTimeAndKeepsTheRepoLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	when := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
-	first, err := Pack(files, []byte("binary"), when)
+	first, err := Pack(files, map[string][]byte{"build/pitwall": []byte("pitwall"), "build/garage": []byte("garage")}, when)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, _ := Pack(files, []byte("binary"), when)
+	second, _ := Pack(files, map[string][]byte{"build/pitwall": []byte("pitwall"), "build/garage": []byte("garage")}, when)
 	if !bytes.Equal(first, second) {
 		t.Fatal("packing the same files twice gave different bytes")
 	}
 	entries := readTarball(t, first)
-	for _, want := range []string{"build/pitwall", "instructions.md", "bin/pitwall-inbox-wait", ".claude-plugin/marketplace.json", "pi/pitwall.ts", "package.json", "install.sh", "plugin/", "request-view-plugin/"} {
+	for _, want := range []string{"build/pitwall", "build/garage", "instructions.md", "bin/pitwall-inbox-wait", ".claude-plugin/marketplace.json", "pi/pitwall.ts", "package.json", "install.sh", "plugin/", "request-view-plugin/"} {
 		if _, ok := entries[want]; !ok {
 			t.Errorf("the tarball has no %s", want)
 		}
@@ -239,7 +239,7 @@ func fakeRelease(t *testing.T, version string) Release {
 	var tarballs []string
 	for _, target := range Targets {
 		goos, goarch, _ := strings.Cut(target, "/")
-		packed, err := Pack(files, []byte("binary for "+target), time.Unix(0, 0))
+		packed, err := Pack(files, map[string][]byte{"build/pitwall": []byte("pitwall for " + target), "build/garage": []byte("garage for " + target)}, time.Unix(0, 0))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -305,7 +305,7 @@ func TestPackagesPointAtTheRelease(t *testing.T) {
 		t.Errorf("the darwin arm64 package is for %v %v", platform["os"], platform["cpu"])
 	}
 	binary, err := os.ReadFile(filepath.Join(out, "npm", "pitwall-darwin-arm64", "build", "pitwall"))
-	if err != nil || string(binary) != "binary for darwin/arm64" {
+	if err != nil || string(binary) != "pitwall for darwin/arm64" {
 		t.Errorf("the darwin arm64 package holds %q, %v", binary, err)
 	}
 	info, _ := os.Stat(filepath.Join(out, "npm", "pitwall-darwin-arm64", "build", "pitwall"))

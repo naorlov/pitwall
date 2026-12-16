@@ -176,13 +176,17 @@ func writeNPMPackages(r Release, out string) error {
 	}
 	main := filepath.Join(out, "pitwall")
 	manifest := npmManifest(repoManifest, npmScope+"/pitwall", r.Version)
-	manifest["bin"] = map[string]string{"pitwall": "bin/pitwall.cjs"}
+	manifest["bin"] = map[string]string{"pitwall": "bin/pitwall.cjs", "garage": "bin/garage.cjs"}
 	manifest["optionalDependencies"] = optional
 	manifest["files"] = []string{"bin", "pi/pitwall.ts", "README.md", "LICENSE"}
 	if err := writeJSON(filepath.Join(main, "package.json"), manifest); err != nil {
 		return err
 	}
-	for from, to := range map[string]string{"packaging/npm/pitwall.cjs": "bin/pitwall.cjs", "pi/pitwall.ts": "pi/pitwall.ts", "README.md": "README.md", "LICENSE": "LICENSE"} {
+	for _, copied := range [][2]string{
+		{"packaging/npm/pitwall.cjs", "bin/pitwall.cjs"}, {"packaging/npm/pitwall.cjs", "bin/garage.cjs"},
+		{"pi/pitwall.ts", "pi/pitwall.ts"}, {"README.md", "README.md"}, {"LICENSE", "LICENSE"},
+	} {
+		from, to := copied[0], copied[1]
 		mode := os.FileMode(0o644)
 		if strings.HasPrefix(to, "bin/") {
 			mode = 0o755

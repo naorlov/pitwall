@@ -32,8 +32,9 @@ var ReleasePaths = []string{
 	"package.json", "install.sh", "LICENSE", "README.md",
 }
 
-// BinaryPath is where the binary sits in a tarball, as in a clone, where `go build` puts it.
-const BinaryPath = "build/pitwall"
+// ReleaseBinaries are the commands a tarball holds, each at build/<name>, as in a clone, where `go build`
+// puts them.
+var ReleaseBinaries = []string{"pitwall", "garage"}
 
 func buildCommand(args []string) error {
 	flags := flag.NewFlagSet("build", flag.ExitOnError)
@@ -83,11 +84,15 @@ func Build(version, dist string, targets []string) ([]string, error) {
 		if !ok {
 			return tarballs, fmt.Errorf("target %q isn't os/arch", target)
 		}
-		binary, err := buildBinary(version, goos, goarch)
-		if err != nil {
-			return tarballs, err
+		binaries := map[string][]byte{}
+		for _, name := range ReleaseBinaries {
+			binary, err := buildBinary(version, goos, goarch, name)
+			if err != nil {
+				return tarballs, err
+			}
+			binaries["build/"+name] = binary
 		}
-		packed, err := Pack(files, binary, modTime)
+		packed, err := Pack(files, binaries, modTime)
 		if err != nil {
 			return tarballs, err
 		}
@@ -109,19 +114,19 @@ func TarballName(version, goos, goarch string) string {
 	return fmt.Sprintf("pitwall_%s_%s_%s.tar.gz", version, goos, goarch)
 }
 
-func buildBinary(version, goos, goarch string) ([]byte, error) {
+func buildBinary(version, goos, goarch, name string) ([]byte, error) {
 	temp, err := os.MkdirTemp("", "pitwall-build-")
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(temp)
-	output := filepath.Join(temp, "pitwall")
+	output := filepath.Join(temp, name)
 	build := exec.Command("go", "build", "-trimpath", "-buildvcs=false",
-		"-ldflags", "-s -w -X main.version="+version, "-o", output, "./cmd/pitwall")
+		"-ldflags", "-s -w -X main.version="+version, "-o", output, "./cmd/"+name)
 	build.Env = append(cleanGoEnv(), "CGO_ENABLED=0", "GOOS="+goos, "GOARCH="+goarch, "GOTOOLCHAIN="+GoToolchain)
 	build.Stdout, build.Stderr = os.Stderr, os.Stderr
 	if err := build.Run(); err != nil {
-		return nil, fmt.Errorf("building %s/%s: %w", goos, goarch, err)
+		return nil, fmt.Errorf("building %s for %s/%s: %w", name, goos, goarch, err)
 	}
 	return os.ReadFile(output)
 }
@@ -180,11 +185,15 @@ func commitTime() (time.Time, error) {
 	return time.Unix(epoch, 0).UTC(), err
 }
 
-// Pack packs the files, read from the working directory, and the binary as BinaryPath into a
-// gzipped tarball with no top folder, every entry sorted, owned by root and dated modTime.
-func Pack(files []releaseFile, binary []byte, modTime time.Time) ([]byte, error) {
-	contents := map[string][]byte{BinaryPath: binary}
-	modes := map[string]int64{BinaryPath: 0o755}
+// Pack packs the files, read from the working directory, and the binaries, by their paths in the
+// tarball, into a gzipped tarball with no top folder, every entry sorted, owned by root and dated
+// modTime.
+func Pack(files []releaseFile, binaries map[string][]byte, modTime time.Time) ([]byte, error) {
+	contents := map[string][]byte{}
+	modes := map[string]int64{}
+	for path, binary := range binaries {
+		contents[path], modes[path] = binary, 0o755
+	}
 	for _, file := range files {
 		data, err := os.ReadFile(filepath.FromSlash(file.name))
 		if err != nil {
