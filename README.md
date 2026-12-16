@@ -25,12 +25,12 @@ ships. MIT licensed.
 curl -fsSL https://raw.githubusercontent.com/naorlov/pitwall/main/install.sh | sh
 ```
 
-The script downloads the latest release for your system (Linux or macOS, on x86-64 or arm64),
-checks it against the release's `checksums.txt`, unpacks it into `~/.local/share/pitwall` (set
+The script downloads the latest release for your system (Linux or macOS, on x86-64 or arm64), checks
+it against the release's `checksums.txt`, unpacks it into `~/.local/share/pitwall` (set
 `PITWALL_CLONE_DIR` to change that, and `PITWALL_VERSION` for a release other than the latest), links
-`pitwall` and [`garage`](#browsing-a-disk-with-garage) into `~/.claude/bin` and into the first writable one of `/usr/local/bin`, `~/.local/bin` and
-`~/bin` on your PATH (never with sudo), and runs `pitwall setup`. It needs only curl or wget, tar, and
-sha256sum or shasum: no Go, git or Python.
+`pitwall` and [`garage`](#browsing-a-disk-with-garage) into `~/.claude/bin` and into the first
+writable one of `/usr/local/bin`, `~/.local/bin` and `~/bin` on your PATH (never with sudo), and runs
+`pitwall setup`. It needs only curl or wget, tar, and sha256sum or shasum: no Go, git or Python.
 
 Or install it with a package manager, then run `pitwall` once, which offers to set itself up, since a
 package can't edit `~/.claude`:
@@ -283,12 +283,12 @@ pitwall uninstall
 
 takes out what setup put in: the hooks and the status line in `~/.claude/settings.json` (putting back
 the status line pitwall wrapped), the import in `~/.claude/CLAUDE.md`, pitwall's block in Kimi Code's
-`config.toml` and in each `AGENTS.md`, the plugins and pi's package, the links, and the install folder,
-except a clone with changes or commits of its own. It edits each file only where pitwall wrote, saves
-a copy of each first in `~/.local/share/pitwall-backups/<date-time>/`, and with `--dry-run` only says
-what it would change. It keeps your plans, artifacts and Later list in `~/.local/state/pitwall`;
-`--purge` removes those too, after asking. With no `pitwall` left on your PATH, `install.sh --uninstall`
-runs it:
+`config.toml` and in each `AGENTS.md`, the plugins and pi's package, the links to pitwall and garage,
+and the install folder, except a clone with changes or commits of its own. It edits each file only
+where pitwall wrote, saves a copy of each first in `~/.local/share/pitwall-backups/<date-time>/`, and
+with `--dry-run` only says what it would change. It keeps your plans, artifacts and Later list in
+`~/.local/state/pitwall`; `--purge` removes those too, after asking. With no `pitwall` left on your
+PATH, `install.sh --uninstall` runs it:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/naorlov/pitwall/main/install.sh | sh -s -- --uninstall

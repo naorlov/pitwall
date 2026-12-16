@@ -367,7 +367,7 @@ func (u *uninstall) links() error {
 		if i > 0 && u.KeepBinary {
 			break
 		}
-		for _, name := range []string{"pitwall", "pitwall-inbox-wait"} {
+		for _, name := range []string{"pitwall", "garage", "pitwall-inbox-wait"} {
 			path := filepath.Join(dir, name)
 			if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 || !u.owned(path) {
 				continue

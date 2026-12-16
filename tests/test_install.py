@@ -37,7 +37,7 @@ def tarball(files: dict[str, str]) -> bytes:
 def publish(releases: Path, version: str, latest: bool = True, files: dict[str, str] | None = None) -> None:
     """Lays out a release under releases as GitHub serves them: download/v<version>/<asset>, and the
     latest's checksums.txt also at latest/download/."""
-    files = files or {"build/pitwall": FAKE_PITWALL, "bin/pitwall-inbox-wait": "#!/bin/sh\n", "instructions.md": f"v{version}\n"}
+    files = files or {"build/pitwall": FAKE_PITWALL, "build/garage": "#!/bin/sh\n", "bin/pitwall-inbox-wait": "#!/bin/sh\n", "instructions.md": f"v{version}\n"}
     folder = releases / "download" / f"v{version}"
     folder.mkdir(parents=True)
     sums = []
@@ -77,6 +77,7 @@ def test_install_unpacks_the_latest_release_links_it_and_runs_setup(tmp_path):
     assert (install / "instructions.md").read_text() == "v0.4.28\n"
     assert (home / ".claude" / "bin" / "pitwall").resolve() == (install / "build" / "pitwall").resolve()
     assert (home / "bin" / "pitwall").resolve() == (install / "build" / "pitwall").resolve()
+    assert (home / "bin" / "garage").resolve() == (install / "build" / "garage").resolve()
     assert calls(home) == ["setup"]
 
 
@@ -151,7 +152,7 @@ def test_install_updates_a_clone_from_source(tmp_path, git_dir):
     fake_tool(home, "go", f"mkdir -p build && cat > build/pitwall <<'EOF'\n{FAKE_PITWALL}EOF\nchmod +x build/pitwall\n")
     installed = run_install(home, releases, PITWALL_CLONE_DIR=str(clone))
     assert installed.returncode == 0, installed.stderr
-    assert (home / "tool-calls").read_text().splitlines() == [f"git -C {clone} pull -q --ff-only", "go build -o build/pitwall ./cmd/pitwall"]
+    assert (home / "tool-calls").read_text().splitlines() == [f"git -C {clone} pull -q --ff-only", "go build -o build/pitwall ./cmd/pitwall", "go build -o build/garage ./cmd/garage"]
     assert (home / ".claude" / "bin" / "pitwall").resolve() == (clone / "build" / "pitwall").resolve()
     assert calls(home) == ["setup"]
 

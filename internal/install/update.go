@@ -272,10 +272,12 @@ func buildClone(dir string) error {
 	if !onPath("go") {
 		return errors.New("pitwall needs Go 1.26 or newer to build; install it from https://go.dev/dl")
 	}
-	build := exec.Command("go", "build", "-o", "build/pitwall", "./cmd/pitwall")
-	build.Dir = dir
-	if output, err := build.CombinedOutput(); err != nil {
-		return fmt.Errorf("go build: %v: %s", err, output)
+	for _, name := range []string{"pitwall", "garage"} {
+		build := exec.Command("go", "build", "-o", "build/"+name, "./cmd/"+name)
+		build.Dir = dir
+		if output, err := build.CombinedOutput(); err != nil {
+			return fmt.Errorf("go build: %v: %s", err, output)
+		}
 	}
 	return nil
 }

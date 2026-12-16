@@ -139,8 +139,14 @@ func writable(dir string) bool {
 	return true
 }
 
+// linkedFiles are what setup links onto the PATH: pitwall, garage where the install has it built,
+// and pitwall-inbox-wait.
 func linkedFiles(install Install) []string {
-	return []string{install.Binary, filepath.Join(install.Dir, "bin", "pitwall-inbox-wait")}
+	files := []string{install.Binary}
+	if garage := filepath.Join(install.Dir, "build", "garage"); exists(garage) {
+		files = append(files, garage)
+	}
+	return append(files, filepath.Join(install.Dir, "bin", "pitwall-inbox-wait"))
 }
 
 func (s *setup) links() error {

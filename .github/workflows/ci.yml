@@ -78,6 +78,7 @@ jobs:
             sh /src/install.sh
             ~/.local/share/pitwall/build/pitwall --version
             test -L ~/.claude/bin/pitwall
+            test -L ~/.claude/bin/garage
             sh /src/install.sh --uninstall --yes
             test ! -e ~/.local/share/pitwall'
 
@@ -174,5 +175,7 @@ jobs:
           export HOME=$home PATH="$home/.local/bin:/usr/bin:/bin" PITWALL_RELEASES_URL="file://$PWD/dist/releases"
           sh install.sh
           "$home/.local/share/pitwall/build/pitwall" --version
+          test -L "$home/.local/bin/garage"
           sh install.sh --uninstall --yes
+          test ! -e "$home/.local/bin/garage"
           rm -rf "$home"

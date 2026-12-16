@@ -132,7 +132,13 @@ install_source() {
 
 link_binary() {
     mkdir -p ~/.claude/bin "${XDG_STATE_HOME:-$HOME/.local/state}/pitwall"
-    link_into ~/.claude/bin "$dir/build/pitwall" "$dir/build/garage" "$dir/bin/pitwall-inbox-wait"
+    # Link garage only if this install built it, as pitwall setup does.
+    set -- "$dir/build/pitwall"
+    if [ -e "$dir/build/garage" ]; then
+        set -- "$@" "$dir/build/garage"
+    fi
+    set -- "$@" "$dir/bin/pitwall-inbox-wait"
+    link_into ~/.claude/bin "$@"
     # Also on PATH, so `pitwall` runs from anywhere: the first of these that is on PATH and
     # writable, never with sudo.
     bin_dir=
@@ -140,7 +146,7 @@ link_binary() {
         case ":$PATH:" in *":$candidate:"*) [ -w "$candidate" ] && bin_dir=$candidate && break ;; esac
     done
     if [ -n "$bin_dir" ]; then
-        link_into "$bin_dir" "$dir/build/pitwall" "$dir/build/garage" "$dir/bin/pitwall-inbox-wait"
+        link_into "$bin_dir" "$@"
     else
         say "No writable directory on PATH among /usr/local/bin, ~/.local/bin and ~/bin; run pitwall as ~/.claude/bin/pitwall, or add ~/.claude/bin to PATH."
     fi

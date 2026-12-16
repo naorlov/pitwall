@@ -218,7 +218,8 @@ case "$PITWALL_INSTALLER" in
 http*) curl -fsSL "$PITWALL_INSTALLER" | sh ;;
 *) sh "$PITWALL_INSTALLER" ;;
 esac
-"$HOME/.local/share/pitwall/build/pitwall" --version`
+"$HOME/.local/share/pitwall/build/pitwall" --version
+test -L "$HOME/.claude/bin/garage"`
 	env := []string{"PITWALL_INSTALLER=" + installer, "PITWALL_RELEASES_URL=" + base, "PITWALL_VERSION=" + version}
 	local := strings.HasPrefix(installer, "/") || strings.HasPrefix(base, "file://")
 	if _, err := exec.LookPath("podman"); err == nil && !local {

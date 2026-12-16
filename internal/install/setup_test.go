@@ -32,6 +32,7 @@ func fakeInstall(t *testing.T, dir string, kind Kind) Install {
 	for path, text := range map[string]string{
 		"instructions.md":        "## Live session status\n\nWatch the status.\n",
 		"build/pitwall":          "#!/bin/sh\necho pitwall\n",
+		"build/garage":           "#!/bin/sh\necho garage\n",
 		"bin/pitwall-inbox-wait": "#!/bin/sh\n",
 		"package.json":           "{}\n",
 	} {
@@ -58,18 +59,19 @@ func testHome(t *testing.T, root string, agentNames ...string) string {
 	return home
 }
 
-// runInstallScript runs today's install.sh, from the point after it clones and builds, on the
-// install folder.
+// runInstallScript runs the last install.sh that set the agents up itself, in Python, as clone
+// installs ran it before releases, from the point after it clones and builds, on the install folder.
 func runInstallScript(t *testing.T, install Install) string {
 	t.Helper()
-	script, err := os.ReadFile("testdata/install-0.4.27.sh")
+	script, err := os.ReadFile("testdata/install-with-python-setup.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(script)
 	start := strings.Index(text, "if [ -d \"$dir/.git\" ]")
-	end := strings.Index(text, "(cd \"$dir\" && go build -o build/pitwall ./cmd/pitwall)\n")
-	text = text[:start] + text[end+len("(cd \"$dir\" && go build -o build/pitwall ./cmd/pitwall)\n"):]
+	build := strings.Index(text, "(cd \"$dir\" && go build")
+	end := build + strings.Index(text[build:], "\n") + 1
+	text = text[:start] + text[end:]
 	command := exec.Command("sh", "-c", text+"\npython3 - <<'EOF'"+addNewerHooksScript+"EOF\n")
 	command.Env = append(os.Environ(), "PITWALL_CLONE_DIR="+install.Dir)
 	output, err := command.CombinedOutput()
@@ -272,6 +274,24 @@ func TestSetupDryRunChangesNothing(t *testing.T) {
 	diffSnapshots(t, before, snapshot(t, home))
 	if len(report.Changes) == 0 || ReadRecord() != nil {
 		t.Fatalf("changes %q, record %v", report.Changes, ReadRecord())
+	}
+}
+
+func TestSetupLinksGarageOnlyWhenItIsBuilt(t *testing.T) {
+	root := t.TempDir()
+	install := fakeInstall(t, filepath.Join(root, "share", "pitwall"), Clone)
+	os.Remove(filepath.Join(install.Dir, "build", "garage"))
+	home := testHome(t, root, "claude")
+	if _, err := Setup(install, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{".claude/bin", ".local/bin"} {
+		if _, err := os.Lstat(filepath.Join(home, dir, "garage")); err == nil {
+			t.Errorf("%s/garage is linked to a garage that isn't built", dir)
+		}
+		if _, err := os.Stat(filepath.Join(home, dir, "pitwall")); err != nil {
+			t.Errorf("%s/pitwall: %v", dir, err)
+		}
 	}
 }
 
