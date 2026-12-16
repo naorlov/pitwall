@@ -161,8 +161,10 @@ jobs:
             test "$(ls "$(npm root -g)/@naorlov")" = "$(printf "pitwall\npitwall-linux-x64")"
             pitwall --version'
 
+  # Runs once the repo variable MACOS_RUNNER_ENABLED is `true`, set when the MacBook's runner is registered: a job
+  # waiting for a runner that doesn't exist holds every later run of main behind it.
   macos:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && vars.MACOS_RUNNER_ENABLED == 'true'
     runs-on: [self-hosted, macos]
     timeout-minutes: 30
     steps:
