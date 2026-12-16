@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -253,8 +254,16 @@ func manualCommand(args []string) error {
 	dist := flags.String("dist", "dist", "where the notes are, and where the release is built")
 	untested := flags.String("untested", "", "release although the other platform, linux or macos, couldn't be tested")
 	host := flags.String("host", "", "the ssh host that tests the other platform (default: mac from Linux, basilisk from macOS)")
+	to := flags.String("to", strings.Join(Channels, ","), "the channels to publish to")
 	dryRun := flags.Bool("dry-run", false, "run the checks, tests and build, and print the tag and publishing, without running them")
 	parseFlags(flags, args)
+	selected := strings.Split(*to, ",")
+	// Checked before anything is tagged, since Publish only finds an unknown channel after the tag is pushed.
+	for _, channel := range selected {
+		if !slices.Contains(Channels, channel) {
+			return fmt.Errorf("no channel %q; the channels are %s", channel, strings.Join(Channels, ", "))
+		}
+	}
 	platform, defaultHost := otherPlatform()
 	if *host == "" {
 		*host = defaultHost
@@ -293,7 +302,7 @@ func manualCommand(args []string) error {
 	if err != nil {
 		return err
 	}
-	return Publish(release, markedFile, Channels, run)
+	return Publish(release, markedFile, selected, run)
 }
 
 // ManualNote is the line a manual release's notes end with, which CI's check of manual releases

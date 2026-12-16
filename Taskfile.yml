@@ -48,6 +48,6 @@ tasks:
       - '{{.RELEASE}} install-check {{.CLI_ARGS}}'
 
   release:manual:
-    desc: 'release from this machine when CI cannot: task release:manual -- 0.4.28 [--untested macos|linux]'
+    desc: 'release from this machine when CI cannot: task release:manual -- 0.4.28 [--untested macos|linux] [--to github,tap]'
     cmds:
       - '{{.RELEASE}} manual {{.CLI_ARGS}}'
