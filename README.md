@@ -339,7 +339,8 @@ A pane exits when its terminal closes, even where the hangup signal is ignored.
 The pane shows how much of the account's rate-limit windows is used, dimmed, at the end of the tabs'
 line: `42%/2h10m@5h`, 42% of the 5-hour window used with 2h10m of it gone. A window used faster than
 its time goes by shows in the warning colour. The 5-hour window always shows; the 7-day one, and Kimi
-Code's monthly one, only once its use runs 10 points ahead of its time. `/usage-view` steps through
+Code's monthly one, only once its use runs 10 points ahead of its time. With no 5-hour window, as
+on Claude's Ultra plan, the 7-day one always shows. `/usage-view` steps through
 the ways to word them: as above, with the time gone in percent too (`42/43@5h`), or as how far from
 an even pace (`+1@5h`; below zero is ahead of pace). `/usage-place` steps through where they show:
 the tabs' line, the footer, both, or nowhere. Either takes the one wanted after it, as

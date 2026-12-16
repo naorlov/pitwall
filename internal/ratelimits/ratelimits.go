@@ -135,11 +135,18 @@ func (w Window) Text(view string, now time.Time) string {
 }
 
 // WindowsToShow are the windows the pane shows: the 5-hour one always, a longer one only once its use runs
-// ahead of its time by longWindowShownAtDelta.
+// ahead of its time by longWindowShownAtDelta. With no 5-hour window, as on Claude's Ultra plan, the 7-day
+// one shows always instead.
 func WindowsToShow(windows []Window, now time.Time) []Window {
+	alwaysShown := "7d"
+	for _, window := range windows {
+		if window.Name == "5h" {
+			alwaysShown = "5h"
+		}
+	}
 	var shown []Window
 	for _, window := range windows {
-		if window.Name == "5h" || window.Delta(now) <= longWindowShownAtDelta {
+		if window.Name == alwaysShown || window.Delta(now) <= longWindowShownAtDelta {
 			shown = append(shown, window)
 		}
 	}

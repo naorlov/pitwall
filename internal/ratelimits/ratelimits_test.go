@@ -46,6 +46,14 @@ func TestLongerWindowsShowOnlyOnceTenPointsAheadOfTheirTime(t *testing.T) {
 	}
 }
 
+func TestSevenDayWindowShowsAlwaysWithNoFiveHourWindow(t *testing.T) {
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	behind := Window{"7d", 7 * 24 * time.Hour, 1, now.Add(84 * time.Hour)}
+	if shown := WindowsToShow([]Window{behind}, now); len(shown) != 1 || shown[0].Name != "7d" {
+		t.Errorf("shown: %v", shown)
+	}
+}
+
 func TestSavedRateLimitsReadBackAndNoFolderIsMade(t *testing.T) {
 	stateDir := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", stateDir)
