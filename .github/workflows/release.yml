@@ -36,6 +36,8 @@ jobs:
           persist-credentials: false
       - id: find-marker
         run: |
+          # checkout leaves the tag that started the run as a lightweight tag, without its message.
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
           if git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | grep -q '^_Released by hand from '; then
             echo manual=true >> "$GITHUB_OUTPUT"
           fi
