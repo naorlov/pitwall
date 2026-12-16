@@ -178,6 +178,9 @@ func tagCommand(args []string) error {
 	dist := flags.String("dist", "dist", "where the notes are")
 	dryRun := flags.Bool("dry-run", false, "run the checks and print the tag and push, without running them")
 	parseFlags(flags, args)
+	if err := requireMacOSRunner(readRepoVariable); err != nil {
+		return err
+	}
 	if err := checkCommand([]string{"-version", *version, "-dist", *dist}); err != nil {
 		return err
 	}
@@ -188,6 +191,31 @@ func tagCommand(args []string) error {
 		return err
 	}
 	return tagAndPush(*version, filepath.Join(*dist, NotesFile), runner{dryRun: *dryRun})
+}
+
+// requireMacOSRunner refuses a release from a tag while the repo has no macOS runner, since
+// release.yml would then fail without publishing.
+func requireMacOSRunner(read func(name string) (string, error)) error {
+	value, err := read("MACOS_RUNNER_ENABLED")
+	if err != nil {
+		return err
+	}
+	if value != "true" {
+		return errors.New("the repo has no macOS runner (MACOS_RUNNER_ENABLED isn't true), so CI can't test and publish a tag; release from here with: task release:manual -- <version>")
+	}
+	return nil
+}
+
+// readRepoVariable reads a GitHub Actions variable of the repo, "" when it isn't set.
+func readRepoVariable(name string) (string, error) {
+	output, err := exec.Command("gh", "variable", "get", name, "--repo", strings.TrimPrefix(repoURL, "https://github.com/")).CombinedOutput()
+	if err != nil {
+		if strings.Contains(string(output), "not found") {
+			return "", nil
+		}
+		return "", fmt.Errorf("gh variable get %s: %w\n%s", name, err, output)
+	}
+	return strings.TrimSpace(string(output)), nil
 }
 
 func tagAndPush(version, notes string, run runner) error {
@@ -289,7 +317,11 @@ func testRemotely(host string) error {
 	if err != nil {
 		return err
 	}
+	// A plain ssh session doesn't read the login profile that puts Homebrew, and so task and go, on PATH.
 	script := fmt.Sprintf(`set -e
+for brew in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+	if [ -x "$brew" ]; then eval "$("$brew" shellenv)"; break; fi
+done
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 git clone -q %s "$dir"
