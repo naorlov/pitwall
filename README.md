@@ -32,6 +32,11 @@ it against the release's `checksums.txt`, unpacks it into `~/.local/share/pitwal
 writable one of `/usr/local/bin`, `~/.local/bin` and `~/bin` on your PATH (never with sudo), and runs
 `pitwall setup`. It needs only curl or wget, tar, and sha256sum or shasum: no Go, git or Python.
 
+On macOS, a tarball downloaded in a browser rather than by the script won't run as is: the binaries
+aren't notarized, and macOS blocks a download the browser marked as from the internet. Clear the mark
+on the folder you unpacked it into first, with `xattr -dr com.apple.quarantine <folder>`.
+install.sh, Homebrew and npm don't set the mark, so their installs run as they are.
+
 Or install it with a package manager, then run `pitwall` once, which offers to set itself up, since a
 package can't edit `~/.claude`:
 
