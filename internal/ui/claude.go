@@ -115,6 +115,11 @@ func (m *Model) piCdOrRename(command, argument string) {
 	m.askToSwitchAgent(agentSwitch{agent: "pi", resumeSessionID: m.sessionID(), dir: dir})
 }
 
+func homeDir() string {
+	home, _ := os.UserHomeDir()
+	return home
+}
+
 // workingDirectory is the directory the session last worked in, else the pane's.
 func (m *Model) workingDirectory() string {
 	if m.sessionReader.LatestCwd != "" {

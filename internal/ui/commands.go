@@ -29,6 +29,8 @@ func nextOf(choices []string, choice string) string {
 
 // CommandContext is what decides which slash commands apply now.
 type CommandContext struct {
+	// Where the pane trusts the agent's folder by itself: one of autoTrustPlaces.
+	AutoTrust                                                                      string
 	PlanUnderReview, PlanShown, Selecting, CentredScrolling, ChangesShown, Queued  bool
 	PlanDraftShown, HasThoughts, LaterShown, IdeaAtCaret, RepliesShown, HasReplies bool
 	HasRounds                                                                      bool
@@ -403,6 +405,8 @@ func settingCommands(c CommandContext) []settingCommand {
 		{"/project-place", projectPlaces, c.ProjectPlace, map[string]string{"top": "Show the session's project on the tabs' line", "agent-frame": "Show the session's project on the frame of " + agent + "'s tab",
 			"footer": "Show the session's project in the footer", "top-plan-artifacts-later": "Show the session's project on the tabs' line only in Plan, Artifacts and Later",
 			"none": "Hide the session's project"}, "a place"},
+		{"/auto-trust", autoTrustPlaces, c.AutoTrust, map[string]string{"off": "Leave " + agent + "'s question whether to trust its folder to you",
+			"home": "Answer " + agent + "'s trust question in the home directory, as /trust would"}, "a place"},
 		{"/notify", NotifyLevels, c.NotifyLevel, map[string]string{"questions": "Notify on questions only", "all": "Also notify when " + agent + " stops with steps left", "off": "Stop notifying"}, "a level"},
 	}
 }

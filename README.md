@@ -817,12 +817,13 @@ there and types the requests. `/cd` and `/rename` are Claude Code's own commands
 doesn't offer them.
 
 Before it works in a folder it hasn't been told to trust, the agent the pane started, Claude Code or
-Kimi Code, asks whether to trust it. The pane never answers that itself, and types no request while
+Kimi Code, asks whether to trust it. The pane doesn't answer that itself unless told to, and types no request while
 the question shows: Claude Code's cursor starts on the choice that exits. The footer and Waiting on
 you say the agent is asking. Answer it in the agent's tab (Ctrl+T), or type `/trust`: the pane moves
 the agent's cursor to the choice that trusts the folder one arrow key at a time, waiting for the
 cursor to move after each, and presses Enter only once it is there; if three keys don't get it
-there, it stops and says so, with no Enter pressed.
+there, it stops and says so, with no Enter pressed. `/auto-trust home` has the pane do that by
+itself whenever the agent asks in your home directory; `/auto-trust off`, the default, stops it.
 
 Kimi Code's session files are undocumented, so pitwall reads them as Kimi Code 2.9.1 writes them,
 and the tests run on a session recorded from that version.

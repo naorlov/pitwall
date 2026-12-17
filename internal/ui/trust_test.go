@@ -124,3 +124,37 @@ func readText(path string) string {
 	text, _ := os.ReadFile(path)
 	return string(text)
 }
+
+func TestAutoTrustHomeAnswersTheTrustQuestionInTheHomeDirectory(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(1, "")
+	p.Write(p.Transcript("home"), fmt.Sprintf(`{"type": "user", "cwd": %q}`+"\n", homeDir()))
+	keys := filepath.Join(p.scratchDir, "keys")
+	p.OpenWithClaude(trustQuestionRecorder(claudesTrustQuestion, [2]string{"No, exit", "Yes, I trust this folder"}, keys, true))
+	p.model.autoTrust = "home"
+	for deadline := time.Now().Add(5 * time.Second); !strings.HasSuffix(readText(keys), "\r"); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("Enter never pressed; keys sent: %q", readText(keys))
+		}
+		p.Advance(50 * time.Millisecond)
+		p.Rows()
+	}
+}
+
+func TestAutoTrustHomeLeavesAnotherDirectoryToTheUser(t *testing.T) {
+	p := newParallelTestPane(t)
+	p.WriteSteps(1, "")
+	p.Write(p.Transcript("work"), `{"type": "user", "cwd": "/work/app"}`+"\n")
+	keys := filepath.Join(p.scratchDir, "keys")
+	p.OpenWithClaude(trustQuestionRecorder(claudesTrustQuestion, [2]string{"No, exit", "Yes, I trust this folder"}, keys, true))
+	p.model.autoTrust = "home"
+	p.WaitFor(contains("asks whether to trust this folder"))
+	for range 5 {
+		p.Advance(time.Second)
+		p.Rows()
+		time.Sleep(20 * time.Millisecond)
+	}
+	if sent := readText(keys); sent != "" {
+		t.Fatalf("keys sent outside home: %q", sent)
+	}
+}

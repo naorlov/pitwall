@@ -264,6 +264,7 @@ func (m *Model) settingsLines() []settingsLine {
 		updateCheck = "on"
 	}
 	lines = append(lines, settingsLine{text: "Look for new pitwall commits: " + updateCheck, do: m.toggleUpdateCheck})
+	action("Auto-trust: "+m.autoTrust, "/auto-trust")
 	return lines
 }
 

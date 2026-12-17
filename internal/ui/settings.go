@@ -20,6 +20,9 @@ type settings struct {
 	UsagePlace string `json:"usage_place,omitempty"`
 	// Where the session's project shows: one of projectPlaces, the first when unset.
 	ProjectPlace string `json:"project_place,omitempty"`
+	// Where the pane answers the agent's question whether to trust its folder by itself: one of
+	// autoTrustPlaces, the first when unset.
+	AutoTrust string `json:"auto_trust,omitempty"`
 	// How many times a tab was jumped to with Alt and its letter, counted until the hint stops.
 	TabJumps int `json:"tab_jumps,omitempty"`
 }
@@ -28,6 +31,10 @@ type settings struct {
 // through them: the tabs' line, the Claude tab's frame, the footer, the tabs' line only in Plan,
 // Artifacts and Later, or nowhere.
 var projectPlaces = []string{"top", "agent-frame", "footer", "top-plan-artifacts-later", "none"}
+
+// autoTrustPlaces are where the pane trusts the agent's folder by itself, in the order /auto-trust
+// steps through them: nowhere, or when the agent works in the home directory.
+var autoTrustPlaces = []string{"off", "home"}
 
 // defaultSettingsPath is settings.json, shared with the other machines the state dir syncs with,
 // unless this machine keeps its settings to itself.
@@ -49,6 +56,9 @@ func readSettings(path string) settings {
 	}
 	if indexOf(projectPlaces, saved.ProjectPlace) < 0 {
 		saved.ProjectPlace = projectPlaces[0]
+	}
+	if indexOf(autoTrustPlaces, saved.AutoTrust) < 0 {
+		saved.AutoTrust = autoTrustPlaces[0]
 	}
 	return saved
 }
@@ -86,6 +96,12 @@ func (m *Model) setUsageView(view string) {
 func (m *Model) setUsagePlace(place string) {
 	m.usagePlace = place
 	m.saveSetting(func(saved *settings) { saved.UsagePlace = m.usagePlace })
+}
+
+// setAutoTrust has the pane trust the agent's folder by itself where place says, and saves that.
+func (m *Model) setAutoTrust(place string) {
+	m.autoTrust = place
+	m.saveSetting(func(saved *settings) { saved.AutoTrust = m.autoTrust })
 }
 
 // setProjectPlace shows the session's project in place, and saves that.

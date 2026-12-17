@@ -73,9 +73,11 @@ type Model struct {
 	switchError   string
 	// The agent the pane started asks whether to trust its folder, as its screen read last frame;
 	// trustRun is /trust on its way to the choice that trusts it, and trustError why it gave up.
-	trustAsked    bool
-	trustRun      *trustRun
-	trustError    string
+	trustAsked bool
+	trustRun   *trustRun
+	trustError string
+	// Where the pane answers that question by itself: one of autoTrustPlaces.
+	autoTrust     string
 	line          *InputLine
 	sessionReader *agents.SessionTranscriptReader
 	stepTimes     *StepTimes
@@ -348,6 +350,7 @@ func newModel(path string, agent agents.Process) *Model {
 		usageView:                saved.UsageView,
 		usagePlace:               saved.UsagePlace,
 		projectPlace:             saved.ProjectPlace,
+		autoTrust:                saved.AutoTrust,
 		tabJumps:                 saved.TabJumps,
 		settingsFile:             defaultSettingsPath(),
 		opener:                   linkOpener(),
