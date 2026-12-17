@@ -40,7 +40,7 @@ func TestCtrlCCopiesTheLinesSelectedAsThePlanHasThemAndDoesNotEndThePane(t *test
 	if got, want := p.copied(), "Keep the plan apart from the status.\n\n## Open questions\n- [ ] Keep every approved plan?\n- [x] Name of the file"; got != want {
 		t.Fatalf("copied %q, want %q", got, want)
 	}
-	if p.model.quitting || p.model.ctrlCPressed {
+	if p.model.quitting || p.model.pendingQuitKey != "" {
 		t.Fatal("Ctrl+C with lines selected counts towards ending the pane")
 	}
 	p.WaitFor(contains("copied 5 lines"))

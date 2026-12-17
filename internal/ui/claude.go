@@ -266,8 +266,8 @@ func (m *Model) claudeNotice() string {
 		return m.switchError
 	case m.trustError != "":
 		return m.trustError
-	case m.ctrlCPressed:
-		return "Ctrl+C again ends " + agent
+	case m.pendingQuitKey != "":
+		return m.pendingQuitKey + " again ends " + agent
 	case m.keysGoToClaude() && m.keysHandedToClaude:
 		return "Keys go to " + agent + ": Ctrl+K gives them back"
 	case m.trustAsked:

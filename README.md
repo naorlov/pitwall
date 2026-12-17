@@ -163,7 +163,7 @@ With no Claude session beside it, `pitwall` starts Claude Code itself, in the wo
 so one command in any terminal, such as an editor's, gives the whole setup. `pitwall --resume`
 starts it on the directory's last session instead. Claude runs as itself, in a pseudo-terminal the
 pane owns: its login, settings, hooks and plugins work as usual. It ends with the pane, and the pane
-with it; Ctrl+C twice ends both. Without `claude` on the PATH but with `kimi`, `pitwall` starts Kimi
+with it; Ctrl+C or Ctrl+D twice, or `/exit`, ends both. Without `claude` on the PATH but with `kimi`, `pitwall` starts Kimi
 Code instead (see [Kimi Code](#kimi-code)); with neither, it follows the most recently updated status
 file, as before. `pitwall claude` and `pitwall kimi`, each with `--resume` if you like, start that
 agent whatever runs beside the pane.
@@ -198,7 +198,8 @@ the Claude tab, where keys go to Claude until it moves on. Ctrl+K in the tab han
 Claude, for anything the pane doesn't cover, until Ctrl+K again. The tab's border shows the directory Claude
 last worked in; `/cd <dir>` and `/rename <name>` type Claude Code's own `/cd` and `/rename` into it.
 `/new` starts a new session, typing the agent's own command for it: `/clear` into Claude Code,
-`/new` into Kimi Code and pi. The pane follows the agent onto it, and the old session stays, to resume.
+`/new` into Kimi Code and pi. The pane follows the agent onto it, and the old session stays, to resume. `/session-id` shows the
+session's id and copies it.
 
 The pane types each request into Claude's own input, as one pasted message, rather than leaving it
 in the inbox for the plugin or `pitwall inbox-wait`: Claude Code queues a message typed while it

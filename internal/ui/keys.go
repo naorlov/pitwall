@@ -40,8 +40,8 @@ func (m *Model) press(key Key) {
 	m.tabsFocused = m.tabsFocused && key.Is("left", "right")
 	recent := slices.Clone(m.line.History[max(len(m.line.History)-9, 0):])
 	slices.Reverse(recent)
-	ctrlCPressed, pendingSwitch := m.ctrlCPressed, m.pendingSwitch
-	m.ctrlCPressed, m.pendingSwitch, m.switchError = false, nil, ""
+	pendingQuitKey, pendingSwitch := m.pendingQuitKey, m.pendingSwitch
+	m.pendingQuitKey, m.pendingSwitch, m.switchError = "", nil, ""
 	if pendingSwitch == nil && m.settingsView != nil && m.textBox == nil && m.pressInSettings(key) {
 		return
 	}
@@ -57,8 +57,8 @@ func (m *Model) press(key Key) {
 	case pendingSwitch != nil:
 	case key.Is("ctrl+c") && m.frame.selecting && tab != "Claude":
 		m.copyToClipboard(m.textToCopy(false))
-	case key.Is("ctrl+c") && m.claude != nil && !ctrlCPressed:
-		m.ctrlCPressed = true
+	case key.Is("ctrl+c") && m.claude != nil && pendingQuitKey != "Ctrl+C":
+		m.pendingQuitKey = "Ctrl+C"
 	case key.Is("ctrl+c"):
 		m.quitting = true
 	case key.Is("ctrl+k") && m.claude != nil && tab == "Claude":
@@ -167,6 +167,11 @@ func (m *Model) press(key Key) {
 		m.toggleSelectedBox()
 	case key.Is("ctrl+d") && (f.roundsShown || m.frame.context.HasRounds):
 		m.toggleRounds()
+	// As in a shell, on an empty line Ctrl+D quits, where it means nothing else.
+	case key.Is("ctrl+d") && m.line.Draft == "" && m.claude != nil && pendingQuitKey != "Ctrl+D":
+		m.pendingQuitKey = "Ctrl+D"
+	case key.Is("ctrl+d") && m.line.Draft == "":
+		m.quitting = true
 	case key.Is("ctrl+g") && f.hasThoughts:
 		m.toggleThoughts()
 	case m.tabsFocused && key.Is("left", "right"):
@@ -756,6 +761,14 @@ func (m *Model) run(command string) {
 		return
 	}
 	switch command {
+	case "/exit":
+		m.quitting = true
+		return
+	case "/session-id":
+		m.line.Clear()
+		m.textBox = &TextBox{"Session id, copied", []string{m.sessionID()}}
+		m.copyToClipboard(m.sessionID())
+		return
 	case "/accept-move", "/decline-move":
 		m.line.Clear()
 		m.answerOffer(command == "/accept-move")

@@ -179,6 +179,12 @@ func SlashCommands(c CommandContext) []Command {
 			Command{"/agent kimi", "End " + agent + " and start Kimi Code in its place; --resume for the directory's last session"},
 			Command{"/agent pi", "End " + agent + " and start pi in its place; --resume for the directory's last session"})
 	}
+	if c.HasStartedAgent {
+		found = append(found, Command{"/exit", "Quit the pane, ending " + agent})
+	} else {
+		found = append(found, Command{"/exit", "Quit the pane"})
+	}
+	found = append(found, Command{"/session-id", "Show this session's id, and copy it"})
 	found = append(found, Command{"/sessions", "List this directory's past sessions, to take one up in " + agent + "'s place"},
 		Command{"/settings", "Show what runs in the background, such as sync, and the choices the panes keep"})
 	if c.SyncSetUp {
@@ -301,7 +307,7 @@ var HelpText = []string{
 	"When {agent} writes a plan for review, it shows here in place of the status: ↑↓ pick a line, and what you type is a comment on it. Comments go to {agent} one at a time, and the plan updates as {agent} answers, the lines changed marked until Ctrl+Y marks each reviewed; the plan holds still while you type. Ctrl+D shows what each comment changed. With several plans under review, ← lists them all. /build hands the plan shown back to be implemented.",
 	"+ New plan in the list of plans, or /new-plan, opens a draft to write your thoughts for a plan in, saved as you type; Esc leaves the text for the commands, and Ctrl+A or /ready hands it to {agent} to make a plan of.",
 	"Later holds ideas put off for later in this repo, as a list saved as you type: Enter starts the next idea, Tab makes a line a detail of the one above, Shift+← folds an idea's details and Shift+→ opens them, and Ctrl+A moves the idea at the caret into a new draft, or a stashed plan back under review. Ctrl+R or Esc goes to the input line for requests and commands. /stash in a draft puts it there, and /stash on a plan sets it aside there, whole.",
-	"When the pane started Claude itself, the Claude tab shows Claude's own screen, read-only; while Claude waits for a key, Ctrl+T goes there and keys go to Claude, and Ctrl+K there hands it every key until Ctrl+K again. Requests are typed into Claude's input; to a Kimi with no session yet, the first one is its first prompt. While the agent asks whether to trust its folder, no request is typed: answer it in its tab, or /trust picks the choice that trusts it. Ctrl+C twice ends Claude and the pane.",
+	"When the pane started Claude itself, the Claude tab shows Claude's own screen, read-only; while Claude waits for a key, Ctrl+T goes there and keys go to Claude, and Ctrl+K there hands it every key until Ctrl+K again. Requests are typed into Claude's input; to a Kimi with no session yet, the first one is its first prompt. While the agent asks whether to trust its folder, no request is typed: answer it in its tab, or /trust picks the choice that trusts it. Ctrl+C or Ctrl+D twice, or /exit, ends Claude and the pane.",
 	"/sessions lists the directory's past sessions, with the goal and steps of each, and Enter takes one up in {agent}'s place.",
 	"/settings shows what runs in the background and how it last went: the sync with your other machines, the check for new pitwall commits, the Google Docs and the widgets; and the choices the panes keep. ↑↓ pick a line and Enter acts on it, such as syncing now; Esc closes it.",
 	"The end of the tabs' line shows how much of the account's rate limits is used, such as 42%/2h10m@5h: 42% of the 5-hour window with 2h10m of it gone, in the warning colour when used faster than its time goes by. /usage-view words it another way, and /usage-place moves it. Before it is the session's project, which /project-place moves.",
@@ -322,6 +328,7 @@ var ShortcutsText = []string{
 	"Ctrl+A      build the plan shown; /reject rejects it; in a draft, hand it to {agent}; in Later, the idea to a draft or a stashed plan back to review",
 	"Ctrl+G      a plan's thoughts, the draft it was made from, and back",
 	"Ctrl+D      in a plan you commented on, what each comment changed; again, the plan",
+	"Ctrl+D      on an empty line, quit the pane, as Ctrl+C or /exit does; twice when the pane started the agent",
 	"Ctrl+Y      in a plan, mark the changed line as reviewed and go to the next",
 	"Ctrl+Shift+Y in a plan, mark every changed line reviewed, as /review-all does",
 	"Ctrl+Y      in an artifact, mark the hunk of changed lines at the selection reviewed and go to the next",

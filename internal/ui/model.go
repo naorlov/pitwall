@@ -64,8 +64,8 @@ type Model struct {
 	keysHandedToClaude bool
 	// Requests pasted into Claude's input that Enter hasn't yet been seen to send.
 	unsentRequests *unsentRequests
-	// Ctrl+C was the last key, so another ends the Claude the pane started.
-	ctrlCPressed bool
+	// The quit key (Ctrl+C or Ctrl+D) pressed last; the same key again ends the Claude the pane started.
+	pendingQuitKey string
 	// StartAgent starts the agent /agent switches to; pendingSwitch is that switch while the pane asks
 	// first, the agent being in the middle of a turn, and switchError why the last one failed.
 	StartAgent    AgentStarter
