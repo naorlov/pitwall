@@ -56,5 +56,7 @@ func TestSessionIDShowsAndCopiesTheSessionsID(t *testing.T) {
 	p.Open()
 	p.Type("/session-id")
 	p.Press("Enter")
-	p.WaitFor(func(text string) bool { return strings.Contains(text, p.session) && strings.Contains(text, "copied 1 line") })
+	p.WaitFor(func(text string) bool {
+		return strings.Contains(text, p.session) && strings.Contains(text, "copied 1 line")
+	})
 }
