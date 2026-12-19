@@ -1,6 +1,7 @@
 package handover
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -82,16 +83,26 @@ func TestCommentsOnTwoPlansAreHandedOverOneAtATimeInTheOrderTheyWereWritten(t *t
 	}
 }
 
-func TestCommentsOnAnotherSessionsPlanAreNotHandedOver(t *testing.T) {
+func TestCommentsOnAnotherSessionsPlanAreTakenOverOnceItEnds(t *testing.T) {
 	newStateDir(t)
 	statusFile := session(t, "zz-test-mine")
 	plan := filepath.Join(plans.PlansDir(statusFile), "theirs.md")
 	writeFile(t, plan, "# Theirs\n")
 	state.SetOwner(plans.OwnerFile(plan), "zz-test-theirs")
 	queue(t, plan, "why?", time.Now())
+	record := filepath.Join(os.Getenv("HOME"), ".claude", "sessions", fmt.Sprintf("%d.json", os.Getpid()))
+	writeFile(t, record, `{"sessionId":"zz-test-theirs"}`)
 	Comments(statusFile, time.Now())
 	if got := state.TakeInbox(statusFile); got != "" {
-		t.Fatalf("another session's plan was handed over: %q", got)
+		t.Fatalf("the plan of a session that runs was handed over: %q", got)
+	}
+	os.Remove(record)
+	Comments(statusFile, time.Now())
+	if got := state.TakeInbox(statusFile); got != "@plan-comment theirs 1: why?" {
+		t.Fatalf("hand-over once its session ended: %q", got)
+	}
+	if owner := state.Owner(plans.OwnerFile(plan)); owner != "zz-test-mine" {
+		t.Fatalf("the plan is owned by %q", owner)
 	}
 }
 

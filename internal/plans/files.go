@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"pitwall/internal/agents"
 	"pitwall/internal/state"
 )
 
@@ -152,7 +153,7 @@ func OwnerFile(plan string) string {
 }
 
 // PlansUnderReview are the session's plans under review, by name: in the project's plans, those
-// the session wrote, or that no session has claimed yet. Before session folders, the older
+// the session wrote, or that no running session owns, which a comment on it then claims. Before session folders, the older
 // single-plan file <session id>.plan first, then those in the session's PlansDir.
 func PlansUnderReview(statusFile string) []string {
 	var files []string
@@ -162,7 +163,7 @@ func PlansUnderReview(statusFile string) []string {
 	named, _ := filepath.Glob(filepath.Join(PlansDir(statusFile), "*.md"))
 	slices.Sort(named)
 	for _, file := range named {
-		if owner := state.Owner(OwnerFile(file)); decisionOf(file) == "" && (owner == "" || owner == state.SessionIDOf(statusFile)) {
+		if owner := state.Owner(OwnerFile(file)); decisionOf(file) == "" && (owner == "" || owner == state.SessionIDOf(statusFile) || !agents.SessionRunning(owner)) {
 			files = append(files, file)
 		}
 	}

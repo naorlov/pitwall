@@ -95,9 +95,9 @@ func planComments(statusFile string, planFiles []string, now time.Time) {
 	if round == nil {
 		return
 	}
-	// The session given a comment on a plan no session owns, such as one written on another machine,
-	// owns it from then on, so the rest go to the same agent.
-	if state.InSessionFolder(statusFile) && state.Owner(plans.OwnerFile(next)) == "" {
+	// The session given a comment on a plan no running session owns, such as one written on another
+	// machine, owns it from then on, so the rest go to the same agent.
+	if owner := state.Owner(plans.OwnerFile(next)); state.InSessionFolder(statusFile) && owner != state.SessionIDOf(statusFile) {
 		state.SetOwner(plans.OwnerFile(next), state.SessionIDOf(statusFile))
 	}
 	state.AppendRequest(state.SessionFile(statusFile, "inbox"), rounds.Request(plans.Name(next), *round))

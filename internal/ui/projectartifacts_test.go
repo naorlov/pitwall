@@ -54,7 +54,8 @@ func TestACommentOnAnArtifactWhoseSessionEndedIsTakenOverByTheSessionItIsTypedIn
 }
 
 func TestTheProjectsDecidedPlansFromEverySessionAreListedTheSessionsOwnFirst(t *testing.T) {
-	p := newParallelTestPane(t)
+	p := newTestPaneInItsOwnHome(t)
+	p.Write(filepath.Join(p.home, ".claude", "sessions", fmt.Sprintf("%d.json", os.Getpid())), `{"sessionId":"other"}`)
 	p.WriteSteps(2, "")
 	plansDir := filepath.Dir(p.SessionFile(".plans/x.md"))
 	p.Write(filepath.Join(plansDir, "1-mine.approved.md"), "# Mine\n")
@@ -63,13 +64,15 @@ func TestTheProjectsDecidedPlansFromEverySessionAreListedTheSessionsOwnFirst(t *
 	p.Write(filepath.Join(plansDir, "2-theirs.approved.owner"), "other\n")
 	p.Write(filepath.Join(plansDir, "under-review.md"), "# Under their review\n")
 	p.Write(filepath.Join(plansDir, "under-review.owner"), "other\n")
+	p.Write(filepath.Join(plansDir, "orphaned.md"), "# Its session ended\n")
+	p.Write(filepath.Join(plansDir, "orphaned.owner"), "ended\n")
 	p.Open()
 	p.Type("/plan")
 	p.Press("Enter")
 	p.Press("C-b")
-	text := p.WaitFor(contains("✓ Mine", "✓ Theirs"))
+	text := p.WaitFor(contains("✓ Mine", "✓ Theirs", "Its session ended"))
 	if strings.Index(text, "✓ Mine") > strings.Index(text, "✓ Theirs") || strings.Contains(text, "Under their review") {
-		t.Fatalf("the session's own decided plan isn't first, or another's plan under review is listed:\n%s", text)
+		t.Fatalf("the session's own decided plan isn't first, or a running session's plan under review is listed:\n%s", text)
 	}
 }
 
