@@ -14,7 +14,7 @@ func TestWindowTextInEachView(t *testing.T) {
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
 	// 2h10m of the 5 hours gone, 42% used: 43% of the time, so one point under pace.
 	window := Window{"5h", 5 * time.Hour, 42, now.Add(2*time.Hour + 50*time.Minute)}
-	for view, want := range map[string]string{"window": "42%/2h10m@5h", "percent": "42/43@5h", "delta": "+1@5h"} {
+	for view, want := range map[string]string{"window": "42%/2h10m@5h", "percent": "42/43@5h", "delta": "+1@5h", "clock": "42%/2:10@5h"} {
 		if got := window.Text(view, now); got != want {
 			t.Errorf("%s: got %q, want %q", view, got, want)
 		}
@@ -26,6 +26,9 @@ func TestWindowTextInEachView(t *testing.T) {
 	ahead := Window{"7d", 7 * 24 * time.Hour, 60, now.Add(4 * 24 * time.Hour)}
 	if got := ahead.Text("window", now); got != "60%/3d@7d" {
 		t.Errorf("days: got %q", got)
+	}
+	if got := (Window{"7d", 7 * 24 * time.Hour, 16, now.Add(4*24*time.Hour + 20*time.Hour)}).Text("clock", now); got != "16%/2:04@7d" {
+		t.Errorf("days and hours: got %q", got)
 	}
 	if got := ahead.Text("delta", now); got != "-17@7d" {
 		t.Errorf("ahead: got %q", got)

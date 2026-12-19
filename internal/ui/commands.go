@@ -399,7 +399,8 @@ func settingCommands(c CommandContext) []settingCommand {
 	agent := c.AgentName
 	return []settingCommand{
 		{"/usage-view", ratelimits.Views, c.UsageView, map[string]string{"window": "Word the rate limits as used and time passed: 42%/2h10m@5h",
-			"percent": "Word the rate limits as used and time passed, in percent: 42/50@5h", "delta": "Word the rate limits as how far ahead of pace: +8@5h"}, "a wording"},
+			"percent": "Word the rate limits as used and time passed, in percent: 42/50@5h", "delta": "Word the rate limits as how far ahead of pace: +8@5h",
+			"clock": "Word the rate limits as used and time passed, as days:hours or hours:minutes: 16%/2:04@7d"}, "a wording"},
 		{"/usage-place", ratelimits.Places, c.UsagePlace, map[string]string{"top": "Show the rate limits on the tabs' line", "footer": "Show the rate limits in the footer",
 			"both": "Show the rate limits on the tabs' line and in the footer", "none": "Hide the rate limits"}, "a place"},
 		{"/project-place", projectPlaces, c.ProjectPlace, map[string]string{"top": "Show the session's project on the tabs' line", "agent-frame": "Show the session's project on the frame of " + agent + "'s tab",

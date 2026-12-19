@@ -34,7 +34,7 @@ const FileName = "ratelimits.json"
 const StaleAfter = 10 * time.Minute
 
 // Views are the ways the pane words a window, in the order /usage-view steps through them.
-var Views = []string{"window", "percent", "delta"}
+var Views = []string{"window", "percent", "delta", "clock"}
 
 // Places are where the pane shows the windows, in the order /usage-place steps through them.
 var Places = []string{"top", "footer", "both", "none"}
@@ -119,7 +119,7 @@ func (w Window) Delta(now time.Time) int {
 	return int(math.Round(w.elapsedPercent(now) - w.UsedPercent))
 }
 
-// Text words the window the way view says: 42%/2h10m@5h, 42/50@5h or +8@5h.
+// Text words the window the way view says: 42%/2h10m@5h, 42/50@5h, +8@5h or 42%/2:10@5h.
 func (w Window) Text(view string, now time.Time) string {
 	used := int(math.Round(w.UsedPercent))
 	switch view {
@@ -130,6 +130,8 @@ func (w Window) Text(view string, now time.Time) string {
 			return fmt.Sprintf("%+d@%s", delta, w.Name)
 		}
 		return "0@" + w.Name
+	case "clock":
+		return fmt.Sprintf("%d%%/%s@%s", used, clockDuration(w.elapsed(now)), w.Name)
 	}
 	return fmt.Sprintf("%d%%/%s@%s", used, compactDuration(w.elapsed(now)), w.Name)
 }
@@ -168,4 +170,13 @@ func compactDuration(d time.Duration) string {
 		return fmt.Sprintf("%dh", hours)
 	}
 	return fmt.Sprintf("%dm", minutes)
+}
+
+// clockDuration is 2:10 for hours and minutes, or 3:04 for days and hours once a day has gone.
+func clockDuration(d time.Duration) string {
+	minutes := int(d.Minutes())
+	if minutes >= 24*60 {
+		return fmt.Sprintf("%d:%02d", minutes/(24*60), minutes/60%24)
+	}
+	return fmt.Sprintf("%d:%02d", minutes/60, minutes%60)
 }

@@ -343,7 +343,8 @@ its time goes by shows in the warning colour. The 5-hour window always shows; th
 Code's monthly one, only once its use runs 10 points ahead of its time. With no 5-hour window, as
 on Claude's Ultra plan, the 7-day one always shows. `/usage-view` steps through
 the ways to word them: as above, with the time gone in percent too (`42/43@5h`), or as how far from
-an even pace (`+1@5h`; below zero is ahead of pace). `/usage-place` steps through where they show:
+an even pace (`+1@5h`; below zero is ahead of pace), or with the time gone as days:hours, or
+hours:minutes under a day (`16%/2:04@7d`). `/usage-place` steps through where they show:
 the tabs' line, the footer, both, or nowhere. Either takes the one wanted after it, as
 `/usage-place top`. Both choices are kept in `settings.json` as
 `usage_view` and `usage_place`. A figure more than 10 minutes old is dimmed whole.
